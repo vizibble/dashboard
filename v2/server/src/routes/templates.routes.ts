@@ -10,7 +10,7 @@ import {
   listTemplatesController,
   replaceTemplateParametersController,
   updateTemplateController,
-} from "@/controllers/templates";
+} from "@/controllers/templates.controllers";
 import { requireOrganisationMember } from "@/middleware/require-organisation-member";
 import { requireUser } from "@/middleware/require-user";
 import { requirePermission } from "@/lib/permissions";

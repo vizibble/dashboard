@@ -2,7 +2,7 @@ import type { NextFunction, Request, Response } from "express";
 
 import { ApiError } from "@/lib/api-error";
 import { textParam } from "@/lib/http";
-import { findMembershipQuery } from "@/models/members";
+import { findMembershipQuery } from "@/models/members.models";
 
 declare global {
   namespace Express {

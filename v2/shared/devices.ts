@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { idSchema, nameSchema } from "./common";
 
+// Requests
+
 export const createDeviceSchema = z
   .object({
     name: nameSchema,
@@ -23,6 +25,7 @@ export const updateDeviceSchema = z
 export type UpdateDeviceInput = z.infer<typeof updateDeviceSchema>;
 
 // Responses
+
 export const deviceSchema = z.object({
   id: z.string(),
   name: z.string(),

@@ -1,15 +1,13 @@
-import { MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react';
-import { useMemo, useState } from 'react';
+import { useRef } from 'react';
 
-import { useOrganisationContext } from '@/app/pages/(organisation)/context';
-import { CustomParameterForm } from '@/app/pages/templates/shared/components/custom-parameter-form';
+import { CustomParameterDialog } from '@/app/pages/templates/shared/components/custom-parameter-dialog';
 import { ParameterSearchResults } from '@/app/pages/templates/shared/components/parameter-search-results';
 import { SelectedParameterList } from '@/app/pages/templates/shared/components/selected-parameter-list';
-import { useFetchMetricDefinitions } from '@/app/pages/templates/shared/hooks/use-template-queries';
-import { parameterFromDefinition, searchDefinitions } from '@/app/pages/templates/shared/lib/parameters';
+import { parameterSearchContext } from '@/app/pages/templates/shared/context/parameter-search-context';
+import { useParameterSearch } from '@/app/pages/templates/shared/hooks/use-parameter-search';
 import type { TemplateParameterInput } from '@/app/pages/templates/shared/types';
-import { Button } from '@/app/shared/components/ui/button';
-import { Input } from '@/app/shared/components/ui/input';
+import { SearchInput } from '@/app/shared/components/search-input';
+import { cn } from '@/app/shared/utils/cn';
 
 type ParameterPickerProps = {
   value: TemplateParameterInput[];
@@ -17,93 +15,43 @@ type ParameterPickerProps = {
   disabled?: boolean;
 };
 
-/**
- * Search the parameter catalogue and add parameters to a template.
- * Anything missing from the catalogue can be created as a custom parameter on the spot.
- */
-export function ParameterPicker({ value, onChange, disabled }: ParameterPickerProps) {
-  const { organisation } = useOrganisationContext();
+export function ParameterPicker({ value, onChange, disabled = false }: ParameterPickerProps) {
+  const containerRef = useRef<HTMLDivElement>(null);
 
-  const { data: definitions = [], isPending } = useFetchMetricDefinitions(organisation.id);
+  const search = useParameterSearch({ value, onChange, containerRef });
 
-  const [query, setQuery] = useState('');
-
-  const [isCreating, setIsCreating] = useState(false);
-
-  const selectedKeys = useMemo(() => new Set(value.map((parameter) => parameter.key)), [value]);
-
-  const results = useMemo(
-    () => searchDefinitions(definitions, query, selectedKeys),
-    [definitions, query, selectedKeys],
-  );
-
-  const add = (parameter: TemplateParameterInput) => {
-    onChange([...value, parameter]);
-    setQuery('');
-  };
+  const { isOpen, inputProps, dialogProps, remove } = search;
 
   return (
-    <div className="space-y-3">
-      <div className="space-y-2">
-        <div className="relative">
-          <MagnifyingGlassIcon
-            size={15}
-            className="text-muted-foreground pointer-events-none absolute top-1/2 left-3 -translate-y-1/2"
-            aria-hidden="true"
-          />
-          <Input
-            type="search"
-            value={query}
-            onChange={(event) => setQuery(event.target.value)}
-            placeholder="Search parameters, e.g. temperature, RPM, pressure…"
+    <parameterSearchContext.Provider value={{ ...search, disabled }}>
+      <div className="relative space-y-4">
+        <div ref={containerRef} className="relative z-30">
+          <SearchInput
+            {...inputProps}
+            disabled={disabled}
+            placeholder="Search catalogue metrics (e.g. pressure, RPM, °C)…"
             aria-label="Search parameters"
-            className="pl-9"
-            disabled={disabled}
+            className={cn(
+              'bg-background transition-all',
+              isOpen && 'border-primary ring-primary/20 shadow-xs ring-2',
+            )}
           />
+
+          {isOpen && <ParameterSearchResults />}
+
+          <CustomParameterDialog {...dialogProps} />
         </div>
 
+        {/* Dimmed while searching so the results popover reads as the focus. */}
         <div
-          className="max-h-56 overflow-y-auto rounded-md border"
-          role="listbox"
-          aria-label="Available parameters"
+          className={cn(
+            'transition-[opacity,filter] duration-150',
+            isOpen && 'pointer-events-none opacity-40 blur-[1px] select-none',
+          )}
         >
-          <ParameterSearchResults
-            results={results}
-            query={query}
-            isPending={isPending}
-            disabled={disabled}
-            onSelect={(definition) => add(parameterFromDefinition(definition))}
-          />
+          <SelectedParameterList parameters={value} disabled={disabled} onRemove={remove} />
         </div>
-
-        {isCreating ? (
-          <CustomParameterForm
-            initialLabel={query}
-            takenKeys={selectedKeys}
-            onCancel={() => setIsCreating(false)}
-            onCreated={(parameter) => {
-              add(parameter);
-              setIsCreating(false);
-            }}
-          />
-        ) : (
-          <Button
-            type="button"
-            variant="ghost"
-            size="sm"
-            disabled={disabled}
-            onClick={() => setIsCreating(true)}
-          >
-            <PlusIcon /> Create a custom parameter
-          </Button>
-        )}
       </div>
-
-      <SelectedParameterList
-        parameters={value}
-        disabled={disabled}
-        onRemove={(key) => onChange(value.filter((item) => item.key !== key))}
-      />
-    </div>
+    </parameterSearchContext.Provider>
   );
 }

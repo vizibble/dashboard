@@ -34,13 +34,14 @@ export function Toaster() {
           <Toast key={id} {...props} forceMount asChild>
             <motion.li
               layout="position"
-              initial={{ opacity: 0, y: 16 }}
+              initial={{ opacity: 0, y: 16, scale: 0.96 }}
               animate={{
                 opacity: 1,
                 y: 0,
-                transition: { ...transition.enter, duration: 0.26 },
+                scale: 1,
+                transition: { ...transition.enter, duration: 0.24 },
               }}
-              exit={{ opacity: 0, scale: 0.98, transition: transition.exit }}
+              exit={{ opacity: 0, scale: 0.96, y: -6, transition: transition.exit }}
               transition={{ layout: spring.indicator }}
             >
               <div className="grid gap-1">

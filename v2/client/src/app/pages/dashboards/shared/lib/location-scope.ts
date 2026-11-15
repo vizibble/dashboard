@@ -1,10 +1,11 @@
 import type { Device } from '@/app/pages/devices/shared/types';
 import { getLocationPath, getLocationPathLabel } from '@/app/pages/locations/shared/lib/get-location-path';
+import { getLocationType } from '@/app/pages/locations/shared/lib/location-type';
 import type { Location } from '@/app/pages/locations/shared/types';
 
-export type LocationOption = { id: string; label: string };
+export type LocationOption = { id: string; label: string; location: Location };
 
-/** Locations labelled with their full path, sorted alphabetically. */
+/** Locations labelled with their full path and type, sorted alphabetically. */
 export function toLocationOptions(
   locations: Location[],
   locationsById: Map<string, Location>,
@@ -12,7 +13,8 @@ export function toLocationOptions(
   return locations
     .map((location) => ({
       id: location.id,
-      label: getLocationPathLabel(location, locationsById),
+      label: `${getLocationPathLabel(location, locationsById)} · ${getLocationType(location).label}`,
+      location,
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
 }
@@ -48,13 +50,23 @@ function isWithin(location: Location | undefined, ancestorId: string, locationsB
 /**
  * Locations and devices the dashboard bar can filter by: everything inside the dashboard's
  * location (or the whole organisation), with devices narrowed by the chosen location.
+ * A template dashboard offers only the template's devices and no location filter, because
+ * analytics scopes combine as a union and a location would pull in other templates' devices.
  */
 export function dashboardFilterOptions(
   locations: Location[],
   devices: Device[],
   dashboardLocationId: string | null,
   filterLocationId: string | null,
+  dashboardTemplateId: string | null = null,
 ) {
+  if (dashboardTemplateId) {
+    return {
+      locationOptions: [],
+      deviceOptions: devices.filter((device) => device.template_id === dashboardTemplateId),
+    };
+  }
+
   const byId = new Map(locations.map((location) => [location.id, location]));
 
   const inScope = new Set<string>();

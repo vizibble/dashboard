@@ -5,6 +5,7 @@ import { useDeviceStatus } from '@/app/pages/dashboards/shared/hooks/use-dashboa
 import { formatRelative } from '@/app/pages/dashboards/shared/lib/format';
 import { descendantLocationIds } from '@/app/pages/dashboards/shared/lib/location-scope';
 import type { DashboardTarget, DeviceStatus } from '@/app/pages/dashboards/shared/types';
+import { useFetchDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
 import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
 import { Indicator } from '@/app/shared/components/layout/page-header';
 
@@ -16,22 +17,32 @@ const LABEL = {
   never: 'Never connected',
 } as const;
 
-/** Descendant location ids, so a parent location counts devices in its children. */
-function useLocationScope(target: DashboardTarget) {
+/**
+ * Ids of the devices the strip counts: those under the location (with its descendants) or
+ * using the template. `null` means every device in the organisation.
+ */
+function useScopedDeviceIds(target: DashboardTarget) {
   const { organisation } = useOrganisationContext();
 
   const { data: locations = [] } = useFetchLocations(organisation.id);
 
-  if (target.scope !== 'location') {
-    return null;
+  const { data: devices = [] } = useFetchDevices(organisation.id);
+
+  if (target.scope === 'location') {
+    const locationIds = descendantLocationIds(locations, target.locationId);
+
+    return new Set(devices.filter((device) => locationIds.has(device.location_id)).map(({ id }) => id));
+  }
+  if (target.scope === 'template') {
+    return new Set(devices.filter((device) => device.template_id === target.templateId).map(({ id }) => id));
   }
 
-  return descendantLocationIds(locations, target.locationId);
+  return null;
 }
 
 /**
  * Connectivity comes only from when a device last sent data, never from metric values.
- * Shown above organisation and location dashboards, and as a status line for a device.
+ * Shown above organisation, location and template dashboards, and as a status line for a device.
  */
 export function DeviceStatusStrip({
   target,
@@ -48,7 +59,7 @@ export function DeviceStatusStrip({
 
   const offlineAfterSeconds = status?.offline_after_seconds;
 
-  const locationIds = useLocationScope(target);
+  const scopedIds = useScopedDeviceIds(target);
 
   if (isPending) {
     return null;
@@ -69,7 +80,7 @@ export function DeviceStatusStrip({
     );
   }
 
-  const scoped = locationIds ? devices.filter((device) => locationIds.has(device.location_id)) : devices;
+  const scoped = scopedIds ? devices.filter((device) => scopedIds.has(device.id)) : devices;
 
   const count = (status: DeviceStatus['status']) =>
     scoped.filter((device) => device.status === status).length;

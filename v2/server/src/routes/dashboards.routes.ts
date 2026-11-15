@@ -11,7 +11,7 @@ import {
   updateDashboardController,
   updateLayoutController,
   updateWidgetController,
-} from "@/controllers/dashboards";
+} from "@/controllers/dashboards.controllers";
 import { requireOrganisationMember } from "@/middleware/require-organisation-member";
 import { requireUser } from "@/middleware/require-user";
 import { requirePermission } from "@/lib/permissions";

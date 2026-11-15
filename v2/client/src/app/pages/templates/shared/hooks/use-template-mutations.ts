@@ -11,7 +11,7 @@ import {
 import { templateQueries } from '@/app/pages/templates/shared/queries';
 import type {
   CreateMetricDefinitionInput,
-  CreateTemplateInput,
+  CreateTemplateValues,
   Template,
   TemplateParameterInput,
   UpdateTemplateInput,
@@ -32,7 +32,7 @@ export function useCreateTemplate(organisationId: string) {
   const storeTemplate = useStoreTemplate(organisationId);
 
   return useMutation({
-    mutationFn: (values: CreateTemplateInput) => createTemplate(organisationId, values),
+    mutationFn: (values: CreateTemplateValues) => createTemplate(organisationId, values),
     onSuccess: storeTemplate,
   });
 }

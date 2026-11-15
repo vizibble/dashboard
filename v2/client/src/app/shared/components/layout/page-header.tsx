@@ -35,7 +35,7 @@ type PageHeaderProps = {
 };
 
 /**
- * Sticky page head (ERPNext-style): title + status on the left, actions on the right.
+ * Sticky page head: title + status on the left, actions on the right.
  * Must be the first child of <PageContainer>.
  */
 export function PageHeader({ title, description, status, back, actions, menu, className }: PageHeaderProps) {
@@ -49,9 +49,14 @@ export function PageHeader({ title, description, status, back, actions, menu, cl
       {back && (
         <Link
           to={back.to}
-          className="text-muted-foreground hover:text-foreground focus-visible:ring-ring mb-1 inline-flex max-w-full items-center gap-1 rounded-sm text-xs font-medium focus-visible:ring-2 focus-visible:outline-none"
+          className="group text-muted-foreground hover:text-foreground focus-visible:ring-ring mb-1 inline-flex max-w-full items-center gap-1 rounded-sm text-xs font-medium transition-colors duration-(--motion-fast) focus-visible:ring-2 focus-visible:outline-none"
         >
-          <ArrowLeftIcon size={12} weight="bold" aria-hidden="true" />
+          <ArrowLeftIcon
+            size={12}
+            weight="bold"
+            aria-hidden="true"
+            className="ease-enter transition-transform duration-(--motion-fast) group-hover:-translate-x-0.5"
+          />
           <span className="truncate">{back.label}</span>
         </Link>
       )}
@@ -64,8 +69,8 @@ export function PageHeader({ title, description, status, back, actions, menu, cl
         </div>
         {(actions || (menu && menu.length > 0)) && (
           <div className="flex shrink-0 items-center gap-2">
-            {menu && menu.length > 0 && <PageMenu items={menu} />}
             {actions}
+            {menu && menu.length > 0 && <PageMenu items={menu} />}
           </div>
         )}
       </div>

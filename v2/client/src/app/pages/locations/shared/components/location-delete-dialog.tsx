@@ -1,4 +1,5 @@
 import { WarningCircleIcon } from '@phosphor-icons/react';
+import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
@@ -15,11 +16,9 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/app/shared/components/ui/dialog';
-import { Input } from '@/app/shared/components/ui/input';
 import { Spinner } from '@/app/shared/components/ui/spinner';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/error-message';
-import { useMemo, useState } from 'react';
 
 export function LocationDeleteDialog() {
   const navigate = useNavigate();
@@ -33,8 +32,6 @@ export function LocationDeleteDialog() {
   const { data: locations = [] } = useFetchLocations(organisation.id);
 
   const { mutateAsync, isPending: isDeleting } = useDeleteLocation(organisation.id);
-
-  const [confirmName, setConfirmName] = useState('');
 
   const location = targetId ? locations.find((item) => item.id === targetId) : null;
 
@@ -50,13 +47,10 @@ export function LocationDeleteDialog() {
 
   const hasChildren = directChildCount > 0;
 
-  const isNameConfirmed = Boolean(location && confirmName.trim() === location.name);
-
-  const canConfirm = !hasChildren && isNameConfirmed;
+  const canConfirm = !hasChildren;
 
   const handleOpenChange = (open: boolean) => {
     if (!open && !isDeleting) {
-      setConfirmName('');
       closeDialog();
     }
   };
@@ -69,7 +63,6 @@ export function LocationDeleteDialog() {
 
     try {
       await mutateAsync(id);
-      setConfirmName('');
       closeDialog();
       toast({
         variant: 'success',
@@ -82,7 +75,7 @@ export function LocationDeleteDialog() {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to delete location',
+        title: 'Unable to delete Location',
         description: getErrorMessage(cause),
       });
     }
@@ -92,59 +85,37 @@ export function LocationDeleteDialog() {
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
         <DialogHeader className="px-6 pt-6">
-          <DialogTitle className="pt-2">Delete location?</DialogTitle>
+          <DialogTitle className="flex items-center gap-2 pt-2">Delete Location?</DialogTitle>
           <DialogDescription>
-            This action cannot be undone. It will permanently remove this location from your organization.
+            This action cannot be undone. It will permanently remove this Location from your organization.
           </DialogDescription>
         </DialogHeader>
 
-        <div className="space-y-4 px-6 pt-4">
-          {hasChildren ? (
+        {hasChildren && (
+          <div className="px-6 pt-4">
             <div
               role="alert"
               className="border-destructive/30 bg-destructive/10 text-destructive flex items-start gap-3 rounded-lg border p-3.5 text-xs leading-relaxed"
             >
               <WarningCircleIcon size={18} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
               <div>
-                <p className="text-destructive font-semibold">Cannot delete location with children</p>
+                <p className="text-destructive font-semibold">
+                  Cannot delete an area that contains sub-locations
+                </p>
                 <p className="text-muted-foreground mt-1">
-                  This location currently contains{' '}
+                  This area currently contains{' '}
                   <span className="text-foreground font-semibold">
                     {directChildCount} {directChildCount === 1 ? 'sub-location' : 'sub-locations'}
                   </span>
-                  . You must remove or reassign all sub-locations before this location can be deleted.
+                  . Remove or reassign them before deleting this area.
                 </p>
               </div>
             </div>
-          ) : (
-            <div className="space-y-3">
-              <p className="text-muted-foreground text-xs leading-relaxed">
-                To confirm deletion, please enter the name of the location{' '}
-                <strong className="text-foreground select-all">&quot;{location?.name}&quot;</strong> below:
-              </p>
-              <Input
-                type="text"
-                value={confirmName}
-                onChange={(e) => setConfirmName(e.target.value)}
-                placeholder={location?.name}
-                aria-label={`Enter "${location?.name}" to confirm deletion`}
-                disabled={isDeleting}
-                className="text-sm"
-              />
-            </div>
-          )}
-        </div>
+          </div>
+        )}
 
         <DialogFooter className="border-border mt-6 gap-2 border-t px-6 py-4 sm:justify-end">
-          <Button
-            type="button"
-            variant="outline"
-            disabled={isDeleting}
-            onClick={() => {
-              setConfirmName('');
-              closeDialog();
-            }}
-          >
+          <Button type="button" disabled={isDeleting} onClick={closeDialog}>
             Cancel
           </Button>
           <Button
@@ -159,7 +130,7 @@ export function LocationDeleteDialog() {
                 Deleting...
               </>
             ) : (
-              'Delete location'
+              'Delete Location'
             )}
           </Button>
         </DialogFooter>

@@ -1,51 +1,4 @@
-import { IconBase, type Icon, type IconWeight } from '@phosphor-icons/react';
-import { forwardRef, type ReactElement, type ReactNode } from 'react';
-
-const STROKE: Record<IconWeight, number> = {
-  thin: 8,
-  light: 12,
-  regular: 18,
-  bold: 26,
-  fill: 18,
-  duotone: 18,
-};
-
-const TINT_OPACITY: Partial<Record<IconWeight, number>> = {
-  duotone: 0.22,
-  fill: 0.4,
-};
-
-function createCustomIcon(name: string, outline: ReactNode, tint: ReactNode): Icon {
-  const weights = new Map<IconWeight, ReactElement>();
-
-  (Object.keys(STROKE) as IconWeight[]).forEach((w) => {
-    weights.set(
-      w,
-      <>
-        {TINT_OPACITY[w] !== undefined && (
-          <g fill="currentColor" stroke="none" opacity={TINT_OPACITY[w]}>
-            {tint}
-          </g>
-        )}
-        <g
-          fill="none"
-          stroke="currentColor"
-          strokeWidth={STROKE[w]}
-          strokeLinecap="round"
-          strokeLinejoin="round"
-        >
-          {outline}
-        </g>
-      </>,
-    );
-  });
-
-  const Component: Icon = forwardRef((props, ref) => <IconBase ref={ref} {...props} weights={weights} />);
-
-  Component.displayName = name;
-
-  return Component;
-}
+import { createCustomIcon } from '@/app/shared/components/icons/custom-icon';
 
 /** Soft 4-point sparkle, the little "cute" accent. */
 const Sparkle = ({ cx, cy, r }: { cx: number; cy: number; r: number }) => (
@@ -99,13 +52,14 @@ export const CustomTemplateIcon = createCustomIcon(
   card,
 );
 
-/* Locations: chubby pin with a heart inside */
-const pin = <path d="M128 228 C128 228 48 164 48 100 A80 80 0 0 1 208 100 C208 164 128 228 128 228 Z" />;
+const locationPin = (
+  <path d="M128 228 C128 228 48 164 48 100 A80 80 0 0 1 208 100 C208 164 128 228 128 228 Z" />
+);
 
 export const CustomLocationIcon = createCustomIcon(
   'CustomLocationIcon',
   <>
-    {pin}
+    {locationPin}
     <path
       d="M128 126 C100 108 92 90 100 78 C108 66 126 70 128 86 C130 70 148 66 156 78 C164 90 156 108 128 126 Z"
       fill="currentColor"
@@ -113,5 +67,5 @@ export const CustomLocationIcon = createCustomIcon(
       strokeWidth={6}
     />
   </>,
-  pin,
+  locationPin,
 );

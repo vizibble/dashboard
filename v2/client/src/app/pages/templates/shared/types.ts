@@ -1,6 +1,7 @@
 export type {
   CreateMetricDefinitionInput,
   CreateTemplateInput,
+  CreateTemplateValues,
   MetricDataType,
   MetricDefinition,
   Template,

@@ -7,6 +7,7 @@ import { useDeviceActions } from '@/app/pages/devices/shared/hooks/use-device-ac
 import type { Device } from '@/app/pages/devices/shared/types';
 import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
 import { getLocationPathLabel } from '@/app/pages/locations/shared/lib/get-location-path';
+import { LocationTypeIcon } from '@/app/pages/locations/shared/lib/location-type';
 import { useFetchTemplate } from '@/app/pages/templates/shared/hooks/use-template-queries';
 import { DATA_TYPE_LABELS } from '@/app/pages/templates/shared/lib/parameters';
 import type { TemplateParameter } from '@/app/pages/templates/shared/types';
@@ -97,9 +98,13 @@ export function DeviceDetails({ device }: { device: Device }) {
               {device.template_name}
             </Link>
           </FormField>
-          <FormField label="Location">
+          <FormField label="Spot">
             {location && (
-              <Link to={`/locations/${location.id}`} className="hover:text-primary">
+              <Link
+                to={`/locations/${location.id}`}
+                className="hover:text-primary inline-flex items-center gap-1.5"
+              >
+                <LocationTypeIcon location={location} size={16} className="text-primary shrink-0" />
                 {locationPath}
               </Link>
             )}

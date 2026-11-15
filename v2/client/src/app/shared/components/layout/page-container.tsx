@@ -4,12 +4,12 @@ import { cn } from '@/app/shared/utils/cn';
 
 interface PageContainerProps extends React.HTMLAttributes<HTMLDivElement> {
   children: React.ReactNode;
-  size?: 'narrow' | 'default' | 'wide' | 'full';
+  size?: 'narrow' | 'normal' | 'wide' | 'full';
 }
 
 const sizeClasses = {
   narrow: 'max-w-4xl',
-  default: 'max-w-6xl',
+  normal: 'max-w-6xl',
   wide: 'max-w-7xl',
   full: 'max-w-full',
 };
@@ -18,7 +18,7 @@ const sizeClasses = {
  * Standard page frame: <PageHeader> first (it sticks to the top), then the page body.
  * Owns the horizontal gutter and vertical rhythm — pages add no outer padding of their own.
  */
-export function PageContainer({ children, className, size = 'default', ...props }: PageContainerProps) {
+export function PageContainer({ children, className, size = 'full', ...props }: PageContainerProps) {
   return (
     <div
       className={cn(

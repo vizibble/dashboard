@@ -6,7 +6,8 @@
       "server",
       "client",
       "shared",
-      "Vera"
+      "Vera",
+      "infra"
     ],
     "catalog": {
       "better-auth": "^1.7.20",
@@ -15,7 +16,15 @@
       "@types/bun": "^1.4.3"
     }
   },
+  "scripts": {
+    "format": "bun --filter '*' format"
+  },
   "overrides": {
     "jose": "^6.2.17"
+  },
+  "devDependencies": {
+    "prettier-plugin-organize-imports": "^4.3.0",
+    "prettier-plugin-sh": "^0.20.2",
+    "prettier-plugin-tailwindcss": "^0.8.1"
   }
 }

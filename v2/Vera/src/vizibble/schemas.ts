@@ -226,7 +226,7 @@ export const templateParameterSchema = z.object({
   data_type: z.enum(metricDataTypes),
   unit: z.string().nullable(),
   symbol: z.string().nullable(),
-  metric_definition_id: z.string().nullable(),
+  metric_definition_id: z.string(),
 });
 
 export const templateSchema = z.object({
@@ -244,7 +244,6 @@ export const metricDefinitionSchema = z.object({
   unit: z.string().nullable(),
   symbol: z.string().nullable(),
   data_type: z.enum(metricDataTypes),
-  category: z.string().nullable(),
 });
 
 export const widgetSchema = z.object({

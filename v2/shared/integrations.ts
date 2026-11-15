@@ -4,7 +4,7 @@ import { idSchema, metricKeySchema, timestampSchema } from "./common";
 import { connectivityStatuses } from "./analytics";
 import { timeRanges } from "./dashboards";
 
-// --- Integration management (signed-in user) ------------------------------------------
+// Integration management (signed-in user)
 
 export const createWhatsappLinkCodeSchema = z
   .object({ organisation_id: z.string().trim().min(1).max(255) })
@@ -55,7 +55,7 @@ export type WhatsappConnection = z.infer<typeof whatsappConnectionSchema>;
 export type IntegrationsOverview = z.infer<typeof integrationsOverviewSchema>;
 export type WhatsappLinkCode = z.infer<typeof whatsappLinkCodeSchema>;
 
-// --- Integration API (Vera) ------------------------------------------------------------
+// Integration API (Vera)
 
 export const organisationAccessSchema = z.object({
   id: z.string(),

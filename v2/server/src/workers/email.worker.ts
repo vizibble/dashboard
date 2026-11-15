@@ -13,6 +13,7 @@ export function startEmailWorker(): Worker<EmailJob> {
     },
     {
       connection: createRedisConnection(),
+      skipVersionCheck: true,
       concurrency: 5,
       limiter: { max: 10, duration: 1_000 },
     },

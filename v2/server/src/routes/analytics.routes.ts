@@ -7,7 +7,7 @@ import {
   listDeviceStatusController,
   runAnalyticsController,
   updateSettingsController,
-} from "@/controllers/analytics";
+} from "@/controllers/analytics.controllers";
 import { requireOrganisationMember } from "@/middleware/require-organisation-member";
 import { requireUser } from "@/middleware/require-user";
 import { requirePermission } from "@/lib/permissions";

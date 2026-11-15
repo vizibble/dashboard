@@ -9,9 +9,9 @@ import type {
 
 export const DATA_TYPE_LABELS: Record<MetricDataType, string> = {
   number: 'Decimal',
-  integer: 'Whole number',
-  boolean: 'On / Off',
-  string: 'Text',
+  integer: 'Integer',
+  boolean: 'Boolean',
+  string: 'String',
 };
 
 /** Data types in the order they are offered. */
@@ -42,7 +42,7 @@ export function toParameterKey(label: string) {
 
 type ParameterFields = Pick<TemplateParameterInput, 'key' | 'label' | 'data_type' | 'unit' | 'symbol'>;
 
-function buildParameterInput(metricDefinitionId: string | null | undefined, source: ParameterFields) {
+function buildParameterInput(metricDefinitionId: string, source: ParameterFields) {
   const parameter: TemplateParameterInput = {
     metric_definition_id: metricDefinitionId,
     key: source.key,
@@ -63,14 +63,20 @@ export function toParameterInput(parameter: TemplateParameter): TemplateParamete
   return buildParameterInput(parameter.metric_definition_id, parameter);
 }
 
-/** Catalogue entries not yet selected that match the search term (first 8). */
+export const PARAMETER_RESULTS_ID = 'parameter-search-results';
+
+/** DOM id of a search result option, shared by the input's aria-activedescendant and the option. */
+export function parameterOptionId(index: number) {
+  return `param-option-${index}`;
+}
+
+/** Catalogue entries not yet selected that match the search term. */
 export function searchDefinitions(definitions: MetricDefinition[], query: string, selectedKeys: Set<string>) {
   const term = query.trim().toLowerCase();
 
   return definitions
     .filter((definition) => !selectedKeys.has(definition.key))
-    .filter((definition) => matchesTerm(definition, term))
-    .slice(0, 8);
+    .filter((definition) => matchesTerm(definition, term));
 }
 
 function matchesTerm(definition: MetricDefinition, term: string) {
@@ -80,11 +86,17 @@ function matchesTerm(definition: MetricDefinition, term: string) {
   if (definition.label.toLowerCase().includes(term)) {
     return true;
   }
+  if (definition.unit?.toLowerCase().includes(term)) {
+    return true;
+  }
+  if (definition.symbol?.toLowerCase().includes(term)) {
+    return true;
+  }
   if (definition.key.includes(term)) {
     return true;
   }
 
-  return Boolean(definition.category?.toLowerCase().includes(term));
+  return false;
 }
 
 /** How many of the template's saved parameters are missing from the edited list. */

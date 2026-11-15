@@ -67,15 +67,15 @@ function DropdownMenuContent({
                 'bg-popover text-popover-foreground z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border p-1 shadow-md',
                 className,
               )}
-              initial={{ opacity: 0, scale: 0.97, ...from }}
+              initial={{ opacity: 0, scale: 0.96, ...from }}
               animate={{
                 opacity: 1,
                 scale: 1,
                 x: 0,
                 y: 0,
-                transition: { duration: 0.15, ease: transition.enter.ease },
+                transition: { duration: 0.14, ease: transition.enter.ease },
               }}
-              exit={{ opacity: 0, scale: 0.97, transition: transition.exit }}
+              exit={{ opacity: 0, scale: 0.96, ...from, transition: transition.exit }}
             >
               {children}
             </motion.div>
@@ -131,7 +131,7 @@ function DropdownMenuCheckboxItem({
     >
       <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
-          <CheckIcon className="size-4" />
+          <CheckIcon className="ease-enter animate-in zoom-in-50 size-4 duration-(--motion-fast)" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}
@@ -159,7 +159,7 @@ function DropdownMenuRadioItem({
     >
       <span className="pointer-events-none absolute left-2 flex size-3.5 items-center justify-center">
         <DropdownMenuPrimitive.ItemIndicator>
-          <CircleIcon className="size-2 fill-current" />
+          <CircleIcon className="ease-enter animate-in zoom-in-50 size-2 fill-current duration-(--motion-fast)" />
         </DropdownMenuPrimitive.ItemIndicator>
       </span>
       {children}

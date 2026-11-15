@@ -1,4 +1,6 @@
 import { cn } from '@/app/shared/utils/cn';
+import { transition } from '@/app/shared/utils/motion';
+import { AnimatePresence, motion } from 'motion/react';
 import type * as React from 'react';
 import { Label } from './label';
 
@@ -56,7 +58,7 @@ function FieldLabel({ className, required, children, ...props }: FieldLabelProps
     <Label
       data-slot="field-label"
       className={cn(
-        'text-foreground text-sm leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
+        'text-foreground mb-1 cursor-pointer text-sm leading-none font-medium peer-disabled:cursor-not-allowed peer-disabled:opacity-70',
         className,
       )}
       {...props}
@@ -105,22 +107,25 @@ function FieldSeparator({ className, children, ...props }: FieldSeparatorProps) 
   );
 }
 
-type FieldErrorProps = React.ComponentProps<'p'>;
+type FieldErrorProps = React.ComponentPropsWithoutRef<typeof motion.p>;
 
 function FieldError({ className, children, ...props }: FieldErrorProps) {
-  if (!children) {
-    return null;
-  }
-
   return (
-    <p
-      role="alert"
-      data-slot="field-error"
-      className={cn('text-destructive text-xs font-medium', className)}
-      {...props}
-    >
-      {children}
-    </p>
+    <AnimatePresence>
+      {children && (
+        <motion.p
+          role="alert"
+          data-slot="field-error"
+          className={cn('text-destructive animate-error-shake text-xs font-medium', className)}
+          initial={{ opacity: 0, y: -3 }}
+          animate={{ opacity: 1, y: 0, transition: transition.enter }}
+          exit={{ opacity: 0, y: -3, transition: transition.exit }}
+          {...props}
+        >
+          {children}
+        </motion.p>
+      )}
+    </AnimatePresence>
   );
 }
 

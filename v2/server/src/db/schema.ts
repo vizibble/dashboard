@@ -414,7 +414,6 @@ export const metricDefinition = pgTable(
     unit: text("unit"),
     symbol: text("symbol"),
     dataType: text("data_type").notNull(),
-    category: text("category"),
     createdAt: timestamp("created_at", { withTimezone: true })
       .defaultNow()
       .notNull(),
@@ -478,27 +477,20 @@ export const templateMetric = pgTable(
     templateVersionId: text("template_version_id")
       .notNull()
       .references(() => templateVersion.id, { onDelete: "cascade" }),
-    key: text("key").notNull(),
-    dataType: text("data_type").notNull(),
-    unit: text("unit"),
-    symbol: text("symbol"),
-    label: text("label").notNull(),
-    metricDefinitionId: text("metric_definition_id").references(
-      () => metricDefinition.id,
-      { onDelete: "set null" },
-    ),
+    metricDefinitionId: text("metric_definition_id")
+      .notNull()
+      .references(() => metricDefinition.id, { onDelete: "restrict" }),
   },
   (table) => [
-    unique("template_metrics_version_id_key_unique").on(
+    unique("template_metrics_version_id_metric_definition_id_unique").on(
       table.templateVersionId,
-      table.key,
-    ),
-    check(
-      "template_metrics_data_type_check",
-      sql`${table.dataType} in ('number', 'integer', 'string', 'boolean')`,
+      table.metricDefinitionId,
     ),
     index("template_metrics_template_version_id_idx").on(
       table.templateVersionId,
+    ),
+    index("template_metrics_metric_definition_id_idx").on(
+      table.metricDefinitionId,
     ),
   ],
 );
@@ -595,6 +587,7 @@ export const dashboard = pgTable(
     scope: text("scope").notNull(),
     locationId: text("location_id"),
     deviceId: text("device_id"),
+    templateId: text("template_id"),
     createdBy: text("created_by").references(() => user.id, {
       onDelete: "set null",
     }),
@@ -627,9 +620,14 @@ export const dashboard = pgTable(
       columns: [table.organizationId, table.deviceId],
       foreignColumns: [device.organizationId, device.id],
     }).onDelete("cascade"),
+    foreignKey({
+      name: "dashboards_template_same_organization_fk",
+      columns: [table.organizationId, table.templateId],
+      foreignColumns: [deviceTemplate.organizationId, deviceTemplate.id],
+    }).onDelete("cascade"),
     check(
       "dashboards_scope_check",
-      sql`${table.scope} in ('organisation', 'location', 'device')`,
+      sql`${table.scope} in ('organisation', 'location', 'device', 'template')`,
     ),
     check(
       "dashboards_visibility_check",
@@ -637,9 +635,10 @@ export const dashboard = pgTable(
     ),
     check(
       "dashboards_scope_target_check",
-      sql`(${table.scope} = 'organisation' and ${table.locationId} is null and ${table.deviceId} is null)
-        or (${table.scope} = 'location' and ${table.locationId} is not null and ${table.deviceId} is null)
-        or (${table.scope} = 'device' and ${table.deviceId} is not null and ${table.locationId} is null)`,
+      sql`(${table.scope} = 'organisation' and num_nonnulls(${table.locationId}, ${table.deviceId}, ${table.templateId}) = 0)
+        or (${table.scope} = 'location' and ${table.locationId} is not null and num_nonnulls(${table.deviceId}, ${table.templateId}) = 0)
+        or (${table.scope} = 'device' and ${table.deviceId} is not null and num_nonnulls(${table.locationId}, ${table.templateId}) = 0)
+        or (${table.scope} = 'template' and ${table.templateId} is not null and num_nonnulls(${table.locationId}, ${table.deviceId}) = 0)`,
     ),
     check(
       "dashboards_custom_range_check",
@@ -655,7 +654,7 @@ export const dashboard = pgTable(
       .on(
         table.organizationId,
         table.scope,
-        sql`coalesce(${table.locationId}, ${table.deviceId}, '')`,
+        sql`coalesce(${table.locationId}, ${table.deviceId}, ${table.templateId}, '')`,
       )
       .where(sql`${table.isDefault}`),
     index("dashboards_organization_scope_idx").on(
@@ -999,7 +998,18 @@ export const templateMetricRelations = relations(templateMetric, ({ one }) => ({
     fields: [templateMetric.templateVersionId],
     references: [templateVersion.id],
   }),
+  definition: one(metricDefinition, {
+    fields: [templateMetric.metricDefinitionId],
+    references: [metricDefinition.id],
+  }),
 }));
+
+export const metricDefinitionRelations = relations(
+  metricDefinition,
+  ({ many }) => ({
+    templateMetrics: many(templateMetric),
+  }),
+);
 
 export const deviceRelations = relations(device, ({ one, many }) => ({
   location: one(location, {

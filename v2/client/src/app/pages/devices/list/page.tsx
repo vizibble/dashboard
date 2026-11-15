@@ -1,4 +1,4 @@
-import { CpuIcon, PlusIcon } from '@phosphor-icons/react';
+import { PlusIcon } from '@phosphor-icons/react';
 import { useMemo, useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
@@ -49,7 +49,7 @@ export function DevicesListPage() {
   const deviceSkeletonColumns = [
     { id: 'name', header: 'Name', skeletonClassName: 'w-32' },
     { id: 'template', header: 'Template', skeletonClassName: 'w-24' },
-    { id: 'location', header: 'Location', skeletonClassName: 'w-28' },
+    { id: 'location', header: 'Spot', skeletonClassName: 'w-28' },
     {
       id: 'actions',
       header: <span className="sr-only">Actions</span>,
@@ -82,7 +82,6 @@ export function DevicesListPage() {
       return (
         <ListMessage>
           <EmptyState
-            icon={CpuIcon}
             title="No devices registered"
             description="Register your first device to start collecting telemetry."
             action={
@@ -108,7 +107,7 @@ export function DevicesListPage() {
     <PageContainer>
       <PageHeader
         title="Devices"
-        description="Register and manage the devices connected to your organisation."
+        description="Manage the devices from your organisation."
         actions={
           can.create && (
             <Button size="sm" onClick={openCreate}>
@@ -118,7 +117,7 @@ export function DevicesListPage() {
         }
       />
       <ListView
-        search={{ value: search, onChange: setSearch, placeholder: 'Search by name, template or location…' }}
+        search={{ value: search, onChange: setSearch, placeholder: 'Search templates…' }}
         count={{ shown: visibleDevices.length, total: devices.length }}
         isRefetching={!isLoading && isFetching}
       >

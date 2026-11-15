@@ -9,9 +9,13 @@ export function useCreateLocation(organisationId: string) {
 
   return useMutation({
     mutationFn: (values: LocationFormValues) => createLocation(organisationId, values),
+
     onSuccess: async (location) => {
       queryClient.setQueryData(locationQueries.detail(organisationId, location.id).queryKey, location);
-      await queryClient.invalidateQueries({ queryKey: locationQueries.list(organisationId).queryKey });
+
+      await queryClient.invalidateQueries({
+        queryKey: locationQueries.list(organisationId).queryKey,
+      });
     },
   });
 }
@@ -22,9 +26,13 @@ export function useRenameLocation(organisationId: string) {
   return useMutation({
     mutationFn: ({ locationId, values }: { locationId: string; values: LocationRenameValues }) =>
       updateLocation(organisationId, locationId, values),
+
     onSuccess: async (location) => {
       queryClient.setQueryData(locationQueries.detail(organisationId, location.id).queryKey, location);
-      await queryClient.invalidateQueries({ queryKey: locationQueries.list(organisationId).queryKey });
+
+      await queryClient.invalidateQueries({
+        queryKey: locationQueries.list(organisationId).queryKey,
+      });
     },
   });
 }
@@ -32,14 +40,38 @@ export function useRenameLocation(organisationId: string) {
 export function useDeleteLocation(organisationId: string) {
   const queryClient = useQueryClient();
 
+  const listQueryKey = locationQueries.list(organisationId).queryKey;
+
   return useMutation({
     mutationFn: (locationId: string) => deleteLocation(organisationId, locationId),
-    onSuccess: async (_, locationId) => {
+
+    onMutate: async (locationId) => {
+      await queryClient.cancelQueries({ queryKey: listQueryKey });
+
+      const previousLocations = queryClient.getQueryData(listQueryKey);
+
+      queryClient.setQueryData(listQueryKey, (locations) =>
+        locations?.filter((location) => location.id !== locationId),
+      );
+
+      return { previousLocations };
+    },
+
+    onError: (_error, _locationId, context) => {
+      if (context?.previousLocations !== undefined) {
+        queryClient.setQueryData(listQueryKey, context.previousLocations);
+      }
+    },
+
+    onSuccess: (_result, locationId) => {
       queryClient.removeQueries({
         queryKey: locationQueries.detail(organisationId, locationId).queryKey,
         exact: true,
       });
-      await queryClient.invalidateQueries({ queryKey: locationQueries.list(organisationId).queryKey });
+    },
+
+    onSettled: async () => {
+      await queryClient.invalidateQueries({ queryKey: listQueryKey });
     },
   });
 }

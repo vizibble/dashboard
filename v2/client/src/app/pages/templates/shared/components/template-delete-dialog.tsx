@@ -8,6 +8,7 @@ import { ConfirmDialog } from '@/app/shared/components/confirm-dialog';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/error-message';
 
+/** ?action=delete&id=… — confirm template deletion. */
 export function TemplateDeleteDialog() {
   const navigate = useNavigate();
 
@@ -19,31 +20,34 @@ export function TemplateDeleteDialog() {
 
   const { data: templates = [] } = useFetchTemplates(organisation.id);
 
-  const { mutateAsync, isPending: isDeleting } = useDeleteTemplate(organisation.id);
+  const { mutateAsync: deleteTemplate, isPending: isDeleting } = useDeleteTemplate(organisation.id);
 
-  const template =
-    action === 'delete' && targetId ? templates.find((item) => item.id === targetId) : undefined;
+  const isOpen = action === 'delete' && Boolean(targetId);
+
+  const template = isOpen ? templates.find((item) => item.id === targetId) : undefined;
 
   const handleDelete = async () => {
-    if (!template) {
-      return;
-    }
+    if (!template) return;
+
     try {
-      await mutateAsync(template.id);
+      await deleteTemplate(template.id);
+
       closeDialog();
+
       toast({
         variant: 'success',
         title: 'Template deleted',
         description: `"${template.name}" has been deleted.`,
       });
+
       if (activeTemplateId === template.id) {
         void navigate('/templates', { replace: true });
       }
-    } catch (cause: unknown) {
+    } catch (error) {
       toast({
         variant: 'destructive',
         title: 'Unable to delete template',
-        description: getErrorMessage(cause),
+        description: getErrorMessage(error),
       });
     }
   };
@@ -54,7 +58,11 @@ export function TemplateDeleteDialog() {
       onClose={closeDialog}
       onConfirm={() => void handleDelete()}
       title="Delete template?"
-      description={`"${template?.name}" will be deleted. Templates that devices still use can't be deleted.`}
+      description={
+        template
+          ? `"${template.name}" will be deleted. Templates that devices still use can't be deleted.`
+          : ''
+      }
       confirmLabel="Delete template"
       destructive
       isPending={isDeleting}

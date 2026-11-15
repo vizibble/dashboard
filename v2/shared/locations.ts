@@ -2,6 +2,8 @@ import { z } from "zod";
 
 import { idSchema, nameSchema } from "./common";
 
+// Requests
+
 export const createLocationSchema = z
   .object({
     name: nameSchema,
@@ -10,17 +12,18 @@ export const createLocationSchema = z
   })
   .strict();
 
-export type CreateLocationInput = z.infer<typeof createLocationSchema>;
-export type CreateLocationFormInput = z.input<typeof createLocationSchema>;
-
 export const renameLocationSchema = z
   .object({
     name: nameSchema,
   })
   .strict();
+
+export type CreateLocationInput = z.infer<typeof createLocationSchema>;
+export type CreateLocationFormInput = z.input<typeof createLocationSchema>;
 export type RenameLocationInput = z.infer<typeof renameLocationSchema>;
 
 // Responses
+
 export const locationSchema = z.object({
   id: z.string(),
   organization_id: z.string(),

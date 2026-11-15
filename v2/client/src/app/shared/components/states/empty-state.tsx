@@ -1,13 +1,19 @@
-import { Button } from '@/app/shared/components/ui/button';
-import { cn } from '@/app/shared/utils/cn';
+import { motion, useReducedMotion } from 'motion/react';
 import type * as React from 'react';
 
+import { Button } from '@/app/shared/components/ui/button';
+import { cn } from '@/app/shared/utils/cn';
+import { transition } from '@/app/shared/utils/motion';
+
+type IconComponent = React.ComponentType<{ className?: string }>;
+
 export type EmptyStateProps = {
-  icon?: React.ComponentType<{ className?: string }>;
+  icon?: IconComponent;
   title: string;
   description?: string;
   action?: React.ReactNode;
   secondaryAction?: React.ReactNode;
+  variant?: 'plain' | 'card';
   className?: string;
 };
 
@@ -17,26 +23,45 @@ export function EmptyState({
   description,
   action,
   secondaryAction,
+  variant = 'plain',
   className,
 }: EmptyStateProps) {
+  const reduceMotion = useReducedMotion();
+
   return (
-    <div className={cn('flex flex-col items-center justify-center px-4 py-12 text-center', className)}>
+    <motion.div
+      initial={{ opacity: 0, y: reduceMotion ? 0 : 6 }}
+      animate={{ opacity: 1, y: 0, transition: transition.enter }}
+      className={cn(
+        'flex flex-col items-center justify-center px-6 text-center',
+        variant === 'card' ? 'bg-muted/20 min-h-60 rounded-xl border border-dashed py-12' : 'py-16',
+        className,
+      )}
+    >
       {Icon && (
-        <div className="bg-muted text-muted-foreground mb-3 flex size-12 items-center justify-center rounded-xl shadow-xs">
-          <Icon className="size-6" aria-hidden="true" />
+        <div className="relative mb-5">
+          <div className="bg-primary/10 absolute inset-0 rounded-2xl blur-xl" />
+          <div className="bg-card relative flex size-14 items-center justify-center rounded-2xl border shadow-sm">
+            <Icon className="text-muted-foreground size-6" aria-hidden="true" />
+          </div>
         </div>
       )}
-      <p className="text-foreground text-sm font-medium">{title}</p>
+
+      <h3 className="text-foreground text-base font-semibold tracking-tight">{title}</h3>
+
       {description && (
-        <p className="text-muted-foreground mx-auto mt-1 max-w-sm text-xs leading-relaxed">{description}</p>
+        <p className="text-muted-foreground mt-2 max-w-sm text-sm leading-relaxed text-balance">
+          {description}
+        </p>
       )}
+
       {(action || secondaryAction) && (
-        <div className="mt-4 flex flex-wrap items-center justify-center gap-2">
+        <div className="mt-6 flex flex-wrap items-center justify-center gap-2">
           {action}
           {secondaryAction}
         </div>
       )}
-    </div>
+    </motion.div>
   );
 }
 
@@ -49,19 +74,36 @@ export function EmptySearchResult({
   onClear?: () => void;
   className?: string;
 }) {
+  const reduceMotion = useReducedMotion();
+
   return (
-    <div className={cn('flex flex-col items-center justify-center px-4 py-10 text-center', className)}>
-      <p className="text-foreground text-sm font-medium">
-        {query ? <>No results found for &ldquo;{query}&rdquo;</> : 'No matching results'}
+    <motion.div
+      role="status"
+      initial={{ opacity: 0, y: reduceMotion ? 0 : 6 }}
+      animate={{ opacity: 1, y: 0, transition: transition.enter }}
+      className={cn('flex flex-col items-center justify-center px-6 py-12 text-center', className)}
+    >
+      <h3 className="text-foreground max-w-full text-base font-semibold tracking-tight">
+        {query ? (
+          <>
+            No results for <span className="text-foreground">&ldquo;{query}&rdquo;</span>
+          </>
+        ) : (
+          'No matching results'
+        )}
+      </h3>
+
+      <p className="text-muted-foreground mt-2 max-w-sm text-sm leading-relaxed text-balance">
+        {query
+          ? 'Try a different search term or check the spelling.'
+          : 'Try adjusting your search or removing some filters.'}
       </p>
-      <p className="text-muted-foreground mt-1 text-xs">
-        Try adjusting your search terms or clearing active filters.
-      </p>
+
       {onClear && (
-        <Button variant="outline" size="sm" onClick={onClear} className="mt-4">
-          Clear filters
+        <Button size="sm" onClick={onClear} className="mt-5">
+          {query ? 'Clear search' : 'Clear filters'}
         </Button>
       )}
-    </div>
+    </motion.div>
   );
 }

@@ -76,7 +76,7 @@ export const telemetryQuerySchema = z
 export type IngestTelemetryInput = z.infer<typeof ingestTelemetrySchema>;
 export type TelemetryQuery = z.infer<typeof telemetryQuerySchema>;
 
-// --- Responses ---------------------------------------------------------------
+// Responses
 
 export const telemetryReadingSchema = z.object({
   id: z.string(),

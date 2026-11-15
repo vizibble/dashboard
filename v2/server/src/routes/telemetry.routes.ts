@@ -5,7 +5,7 @@ import { rateLimit } from "express-rate-limit";
 import {
   ingestTelemetryController,
   listTelemetryController,
-} from "@/controllers/telemetry";
+} from "@/controllers/telemetry.controllers";
 import { requireOrganisationMember } from "@/middleware/require-organisation-member";
 import { requireUser } from "@/middleware/require-user";
 import { requirePermission } from "@/lib/permissions";

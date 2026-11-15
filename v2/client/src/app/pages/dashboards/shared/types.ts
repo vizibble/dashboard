@@ -29,11 +29,12 @@ export type {
 } from '@vizibble/shared/dashboards';
 export type { OrganisationSettings } from '@vizibble/shared/settings';
 
-/** Where a dashboard lives. Organisation dashboards have no target. */
+/** Where a dashboard lives. Organisation dashboards have no target; template dashboards span the template's devices. */
 export type DashboardTarget =
   | { scope: 'organisation' }
   | { scope: 'location'; locationId: string }
-  | { scope: 'device'; deviceId: string };
+  | { scope: 'device'; deviceId: string }
+  | { scope: 'template'; templateId: string };
 
 /** Filters chosen in the dashboard bar. They apply to every widget that doesn't override them. */
 export type DashboardFilters = {

@@ -39,12 +39,12 @@ WhatsApp ─ Meta webhook ─► BullMQ ─► agent ───────┘   
 ## Run locally
 
 ```sh
-bun install                         # from the repository root (Vera is a workspace member)
-cp Vera/.env.example Vera/.env      # fill in
+bun install                    # from the repository root (Vera is a workspace member)
+cp Vera/.env.example Vera/.env # fill in
 cd Vera
-bun run db:migrate                  # Vera's own database
-bun run dev                         # API: MCP, WhatsApp webhook, /health
-bun run worker:dev                  # WhatsApp worker
+bun run db:migrate # Vera's own database
+bun run dev        # API: MCP, WhatsApp webhook, /health
+bun run worker:dev # WhatsApp worker
 ```
 
 On the main server, set `AI_INTEGRATIONS_ENABLED=true`, `VERA_MCP_URL`, `VERA_SERVICE_TOKEN` (same value as Vera's `VIZIBBLE_SERVICE_TOKEN`) and optionally `VERA_WHATSAPP_NUMBER`. Then run its migrations.

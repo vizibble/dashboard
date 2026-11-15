@@ -70,18 +70,23 @@ function DialogContent({
                 'bg-background fixed top-[50%] left-[50%] z-50 grid w-full max-w-[calc(100%-2rem)] translate-x-[-50%] translate-y-[-50%] gap-4 rounded-2xl border p-6 shadow-xl sm:max-w-lg',
                 className,
               )}
-              initial={{ opacity: 0, y: 8, scale: 0.97 }}
+              initial={{ opacity: 0, y: 8, scale: 0.96 }}
               animate={{
                 opacity: 1,
                 y: 0,
                 scale: 1,
-                transition: { duration: 0.26, ease: transition.enter.ease },
+                transition: transition.dialog,
               }}
-              exit={{ opacity: 0, scale: 0.97, transition: transition.exit }}
+              exit={{
+                opacity: 0,
+                y: 6,
+                scale: 0.96,
+                transition: transition.exit,
+              }}
             >
               {children}
               {showClose && (
-                <DialogPrimitive.Close className="text-muted-foreground hover:text-foreground hover:bg-accent focus-visible:ring-ring/50 transition-interactive press absolute top-2 right-2 flex size-8 cursor-pointer items-center justify-center rounded-md outline-none focus-visible:ring-[3px] disabled:pointer-events-none">
+                <DialogPrimitive.Close className="text-muted-foreground hover:text-foreground hover:bg-accent/50 focus-visible:ring-ring/50 transition-interactive press tap-target absolute top-3 right-3 flex size-8 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-[3px] disabled:pointer-events-none">
                   <XIcon className="size-4" />
                   <span className="sr-only">Close</span>
                 </DialogPrimitive.Close>

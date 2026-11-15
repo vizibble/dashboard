@@ -1,5 +1,5 @@
-import express, { Router } from "express";
 import { sql } from "drizzle-orm";
+import express, { Router } from "express";
 import { z } from "zod";
 
 import { env } from "@/config/env";

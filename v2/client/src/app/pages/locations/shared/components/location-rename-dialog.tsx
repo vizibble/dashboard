@@ -81,7 +81,7 @@ export function LocationRenameDialog() {
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isRenaming && closeDialog()}>
       <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
         <DialogHeader className="border-b px-6 py-5">
-          <DialogTitle>Rename location</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">Rename Location</DialogTitle>
         </DialogHeader>
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} noValidate>
           <div className="px-6 py-5">
@@ -94,7 +94,9 @@ export function LocationRenameDialog() {
                 // eslint-disable-next-line jsx-a11y/no-autofocus
                 autoFocus
                 maxLength={160}
-                placeholder="e.g. Main Plant, Building A, Server Room"
+                placeholder={
+                  location?.can_have_children ? 'e.g. Main Plant, Building A' : 'e.g. Assembly Line 2'
+                }
                 aria-invalid={Boolean(errors.name)}
                 disabled={isRenaming}
                 {...register('name')}
@@ -103,7 +105,7 @@ export function LocationRenameDialog() {
             </Field>
           </div>
           <DialogFooter className="border-t px-6 py-4">
-            <Button type="button" variant="outline" disabled={isRenaming} onClick={closeDialog}>
+            <Button type="button" variant="destructive" disabled={isRenaming} onClick={closeDialog}>
               Cancel
             </Button>
             <Button type="submit" disabled={isRenaming || !isDirty}>

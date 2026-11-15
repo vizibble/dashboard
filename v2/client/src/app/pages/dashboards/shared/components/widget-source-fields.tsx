@@ -9,6 +9,7 @@ import { SOURCE_MODES } from '@/app/pages/dashboards/shared/lib/widget-input';
 import type { DashboardDetail } from '@/app/pages/dashboards/shared/types';
 import { useFetchDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
 import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
+import { getLocationType, LocationTypeIcon } from '@/app/pages/locations/shared/lib/location-type';
 import { Field, FieldLabel } from '@/app/shared/components/ui/field';
 import {
   Select,
@@ -37,14 +38,23 @@ export function WidgetSourceFields({ dashboard, editor }: WidgetSourceFieldsProp
     if (dashboard.device_id) {
       return devices.filter((device) => device.id === dashboard.device_id);
     }
+    if (dashboard.template_id) {
+      return devices.filter((device) => device.template_id === dashboard.template_id);
+    }
 
     return devices;
-  }, [dashboard.device_id, devices]);
+  }, [dashboard.device_id, dashboard.template_id, devices]);
 
   const locationOptions = useMemo(
     () => toLocationOptions(locations, new Map(locations.map((location) => [location.id, location]))),
     [locations],
   );
+
+  const dashboardLocation = locations.find((location) => location.id === dashboard.location_id);
+
+  const dashboardLocationLabel = dashboardLocation
+    ? getLocationType(dashboardLocation).label.toLowerCase()
+    : 'location';
 
   const toggleDevice = (deviceId: string, checked: boolean) => {
     if (checked) {
@@ -72,11 +82,10 @@ export function WidgetSourceFields({ dashboard, editor }: WidgetSourceFieldsProp
             </SelectTrigger>
             <SelectContent>
               <SelectItem value="dashboard">
-                {dashboard.scope === 'location' ? 'All devices at this location' : 'All devices'} (follows
-                dashboard filters)
+                {dashboardDevicesLabel(dashboard.scope, dashboardLocationLabel)} (follows dashboard filters)
               </SelectItem>
               <SelectItem value="devices">Choose devices</SelectItem>
-              <SelectItem value="location">Choose a location</SelectItem>
+              {dashboard.scope !== 'template' && <SelectItem value="location">Choose a location</SelectItem>}
             </SelectContent>
           </Select>
         </Field>
@@ -117,6 +126,7 @@ export function WidgetSourceFields({ dashboard, editor }: WidgetSourceFieldsProp
             <SelectContent>
               {locationOptions.map((location) => (
                 <SelectItem key={location.id} value={location.id}>
+                  <LocationTypeIcon location={location.location} className="text-primary" />
                   {location.label}
                 </SelectItem>
               ))}
@@ -126,4 +136,11 @@ export function WidgetSourceFields({ dashboard, editor }: WidgetSourceFieldsProp
       )}
     </>
   );
+}
+
+function dashboardDevicesLabel(scope: DashboardDetail['scope'], locationLabel: string) {
+  if (scope === 'location') return `All devices in this ${locationLabel}`;
+  if (scope === 'template') return 'All devices using this template';
+
+  return 'All devices';
 }

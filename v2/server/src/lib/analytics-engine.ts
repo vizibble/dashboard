@@ -23,6 +23,7 @@ import {
   devicesWithDataQuery,
   findOrganisationDeviceIdsQuery,
   findOrganisationLocationIdsQuery,
+  findOrganisationTemplateIdsQuery,
   latestReadingsQuery,
   rawReadingsQuery,
   resolveMetricQuery,
@@ -31,7 +32,7 @@ import {
   type RawValueRow,
   type ResolvedMetric,
   type ScopeDevice,
-} from "@/models/analytics";
+} from "@/models/analytics.models";
 
 /**
  * The central telemetry query engine. Every dashboard widget, whatever it draws, goes
@@ -48,9 +49,10 @@ type Scope = ParsedAnalyticsQuery["scope"];
 
 /** Rejects ids that are not this organisation's, then expands locations to devices. */
 export async function resolveScope(organisationId: string, scope: Scope) {
-  const [deviceIds, locationIds] = await Promise.all([
+  const [deviceIds, locationIds, templateIds] = await Promise.all([
     findOrganisationDeviceIdsQuery(organisationId, scope.device_ids),
     findOrganisationLocationIdsQuery(organisationId, scope.location_ids),
+    findOrganisationTemplateIdsQuery(organisationId, scope.template_ids),
   ]);
   if (deviceIds.length !== new Set(scope.device_ids).size) {
     throw new ApiError(400, "One or more devices were not found");
@@ -58,11 +60,15 @@ export async function resolveScope(organisationId: string, scope: Scope) {
   if (locationIds.length !== new Set(scope.location_ids).size) {
     throw new ApiError(400, "One or more locations were not found");
   }
+  if (templateIds.length !== new Set(scope.template_ids).size) {
+    throw new ApiError(400, "One or more templates were not found");
+  }
   return resolveScopeDevicesQuery(
     organisationId,
     {
       deviceIds,
       locationIds,
+      templateIds,
       includeChildLocations: scope.include_child_locations,
     },
     MAX_SCOPE_DEVICES,

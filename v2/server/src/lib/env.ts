@@ -63,6 +63,11 @@ function getAiIntegrations() {
 
 // Application configuration
 export const env = {
+  NODE_ENV: (process.env.NODE_ENV || "development") as
+    "development" | "production" | "test",
+  isProduction: process.env.NODE_ENV === "production",
+  isDevelopment: process.env.NODE_ENV !== "production",
+
   PORT: getPort("PORT"),
 
   // Client

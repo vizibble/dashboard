@@ -1,10 +1,10 @@
-import { createRemoteJWKSet, errors, jwtVerify } from "jose";
 import {
   OAuthError,
   OAuthErrorCode,
   type AuthInfo,
   type OAuthTokenVerifier,
 } from "@modelcontextprotocol/server";
+import { createRemoteJWKSet, errors, jwtVerify } from "jose";
 
 import { urls } from "@/config/env";
 

@@ -1,9 +1,9 @@
 import { z } from "zod";
 
 import {
+  comparisonHighlights,
   describeMissing,
   describeRange,
-  comparisonHighlights,
   ensureResult,
   idInput,
   locationPaths,
@@ -474,13 +474,11 @@ const getTelemetry = defineTool({
       range: describeRange(result),
       bucket_size: result.range.bucket_size,
       highlights: seriesHighlights(points),
-      points: points
-        .slice(-500)
-        .map((p) => ({
-          at: p.t.toISOString(),
-          value: p.value,
-          readings: p.count,
-        })),
+      points: points.slice(-500).map((p) => ({
+        at: p.t.toISOString(),
+        value: p.value,
+        readings: p.count,
+      })),
       truncated: result.truncated || points.length > 500,
       missing: describeMissing(result),
     };

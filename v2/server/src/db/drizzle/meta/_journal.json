@@ -71,6 +71,27 @@
       "when": 1794346505649,
       "tag": "0009_ai_integrations",
       "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794686889985,
+      "tag": "0010_blushing_karma",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794688498458,
+      "tag": "0011_third_micromacro",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794761131555,
+      "tag": "0012_dashboard_template_scope",
+      "breakpoints": true
     }
   ]
 }

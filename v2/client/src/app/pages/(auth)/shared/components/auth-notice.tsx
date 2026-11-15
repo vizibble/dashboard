@@ -10,12 +10,20 @@ type AuthNoticeProps = {
 };
 
 const toneStyles = {
-  default: 'bg-accent text-accent-foreground',
-  success: 'bg-status-healthy-bg text-status-healthy-fg',
-  destructive: 'bg-destructive/10 text-destructive',
+  default: {
+    icon: 'bg-accent text-accent-foreground ring-border/50',
+    accent: 'bg-accent',
+  },
+  success: {
+    icon: 'bg-status-healthy-bg text-status-healthy-fg ring-status-healthy-fg/10',
+    accent: 'bg-status-healthy-fg',
+  },
+  destructive: {
+    icon: 'bg-destructive/10 text-destructive ring-destructive/10',
+    accent: 'bg-destructive',
+  },
 };
 
-// Status screen used by the verification and password-reset flows
 export function AuthNotice({
   icon: IconComponent,
   tone = 'default',
@@ -23,18 +31,30 @@ export function AuthNotice({
   children,
   actions,
 }: AuthNoticeProps) {
+  const styles = toneStyles[tone];
+
   return (
-    <div className="flex flex-col gap-6">
-      <div className="space-y-4">
-        <span className={`inline-flex size-11 items-center justify-center rounded-xl ${toneStyles[tone]}`}>
-          <IconComponent className="size-5" weight="duotone" aria-hidden="true" />
-        </span>
-        <div className="space-y-1.5">
-          <h1 className="text-2xl font-semibold tracking-tight">{title}</h1>
-          <div className="text-muted-foreground space-y-2 text-sm leading-relaxed">{children}</div>
+    <section className="flex flex-col gap-8" aria-labelledby="auth-notice-title">
+      <div className="space-y-5">
+        <div
+          className={`inline-flex size-14 items-center justify-center rounded-2xl ring-1 ring-inset ${styles.icon}`}
+        >
+          <IconComponent className="size-7" weight="duotone" aria-hidden="true" />
+        </div>
+
+        <div className="space-y-2">
+          <h1
+            id="auth-notice-title"
+            className="text-foreground text-2xl font-semibold tracking-tight sm:text-[28px]"
+          >
+            {title}
+          </h1>
+
+          <div className="text-muted-foreground max-w-md space-y-3 text-sm leading-6">{children}</div>
         </div>
       </div>
+
       {actions && <div className="flex flex-col gap-3">{actions}</div>}
-    </div>
+    </section>
   );
 }

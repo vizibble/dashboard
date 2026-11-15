@@ -66,7 +66,7 @@ function SidebarLink({ item }: { item: NavItem }) {
             'transition-interactive press focus-visible:outline-none',
             'focus-visible:ring-ring focus-visible:ring-2',
             isActive
-              ? 'bg-accent text-accent-foreground'
+              ? 'text-accent-foreground'
               : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
           ].join(' ')}
         >

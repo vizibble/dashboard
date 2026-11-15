@@ -1,4 +1,3 @@
-import { Router } from "express";
 import { requireBearerAuth } from "@modelcontextprotocol/express";
 import { toNodeHandler } from "@modelcontextprotocol/node";
 import {
@@ -6,6 +5,7 @@ import {
   McpServer,
   type McpRequestContext,
 } from "@modelcontextprotocol/server";
+import { Router } from "express";
 
 import { urls } from "@/config/env";
 import { logger, withLogContext } from "@/lib/logger";

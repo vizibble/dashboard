@@ -5,6 +5,7 @@ import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useFetchDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
 import type { Device } from '@/app/pages/devices/shared/types';
 import { CustomDeviceIcon } from '@/app/shared/components/icons/nav-icons';
+import { EmptyState } from '@/app/shared/components/states/empty-state';
 import { Button } from '@/app/shared/components/ui/button';
 import { Spinner } from '@/app/shared/components/ui/spinner';
 
@@ -19,20 +20,14 @@ export function LocationDevicesSection({ locationId }: LocationDevicesSectionPro
 
   const devices = allDevices.filter((device) => device.location_id === locationId);
 
-  const error = fetchError ? 'Unable to load devices for this location.' : null;
+  const error = fetchError ? 'Unable to load devices for this spot.' : null;
 
   return (
     <section aria-labelledby="devices-heading" className="space-y-4">
       <div className="flex items-center justify-between">
         <h2 id="devices-heading" className="text-foreground text-sm font-semibold tracking-tight">
-          Assigned Devices
+          Devices
         </h2>
-        <Button variant="outline" size="sm" asChild className="h-8 gap-1.5 px-3 text-xs">
-          <Link to="/devices" aria-label="Go to devices page to assign or manage devices">
-            <PlusIcon size={13} weight="bold" aria-hidden="true" />
-            <span>Manage in Devices</span>
-          </Link>
-        </Button>
       </div>
 
       <LocationDevicesContent isLoading={isLoading} error={error} devices={devices} />
@@ -49,7 +44,7 @@ interface LocationDevicesContentProps {
 function LocationDevicesContent({ isLoading, error, devices }: LocationDevicesContentProps) {
   if (isLoading) {
     return (
-      <div className="border-border/70 bg-card flex min-h-[160px] items-center justify-center rounded-lg border p-6 shadow-xs">
+      <div className="border-border/70 bg-card flex min-h-40 items-center justify-center rounded-lg border p-6 shadow-xs">
         <div className="text-muted-foreground flex items-center gap-2.5 text-xs">
           <Spinner className="size-4" />
           <span>Loading devices...</span>
@@ -68,21 +63,19 @@ function LocationDevicesContent({ isLoading, error, devices }: LocationDevicesCo
 
   if (devices.length === 0) {
     return (
-      <div className="border-border/70 bg-card rounded-lg border border-dashed p-8 text-center shadow-xs">
-        <div className="border-border/60 bg-muted/40 text-muted-foreground mx-auto mb-3 flex size-10 items-center justify-center rounded-lg border">
-          <CustomDeviceIcon size={22} weight="duotone" className="text-primary" />
-        </div>
-        <p className="text-foreground text-sm font-medium">No devices assigned to this terminal space</p>
-        <p className="text-muted-foreground mx-auto mt-1 max-w-sm text-xs leading-relaxed">
-          Attach IoT sensors, controllers, or edge devices to this space to begin collecting telemetry.
-        </p>
-        <Button size="sm" variant="outline" asChild className="mt-4 h-8 gap-1.5 px-3 text-xs">
-          <Link to="/devices">
-            <PlusIcon size={14} weight="bold" aria-hidden="true" />
-            <span>Assign device</span>
-          </Link>
-        </Button>
-      </div>
+      <EmptyState
+        title="No devices added yet"
+        description="Add devices to this location."
+        variant="card"
+        action={
+          <Button size="sm" asChild className="h-8 gap-1.5 px-3 text-xs">
+            <Link to="/devices">
+              <PlusIcon size={14} weight="bold" aria-hidden="true" />
+              <span>Add device</span>
+            </Link>
+          </Button>
+        }
+      />
     );
   }
 

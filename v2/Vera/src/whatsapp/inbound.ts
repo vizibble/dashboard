@@ -1,6 +1,6 @@
+import { eq, sql } from "drizzle-orm";
 import type { Redis } from "ioredis";
 import OpenAI from "openai";
-import { eq, sql } from "drizzle-orm";
 
 import {
   resumeAgent,

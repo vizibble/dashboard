@@ -1,7 +1,9 @@
 import { CheckCircleIcon, InfoIcon, WarningCircleIcon, WarningIcon } from '@phosphor-icons/react';
+import { motion } from 'motion/react';
 import type * as React from 'react';
 
 import { cn } from '@/app/shared/utils/cn';
+import { transition } from '@/app/shared/utils/motion';
 
 export type StatusBannerProps = {
   variant: 'destructive' | 'success' | 'warning' | 'info';
@@ -35,19 +37,23 @@ export function StatusBanner({ variant, title, children, className }: StatusBann
   }
 
   return (
-    <div
+    <motion.div
       role={variant === 'destructive' ? 'alert' : 'status'}
       className={cn(
-        'flex items-center gap-1.5 rounded-lg border px-3.5 py-3 text-sm transition-colors',
+        'flex items-center gap-2 rounded-lg border px-3.5 py-3 text-sm transition-colors',
+        variant === 'destructive' && 'animate-error-shake',
         styles,
         className,
       )}
+      initial={{ opacity: 0, y: -4, scale: 0.99 }}
+      animate={{ opacity: 1, y: 0, scale: 1, transition: transition.enter }}
+      exit={{ opacity: 0, scale: 0.99, transition: transition.exit }}
     >
       {icon}
       <div className="space-y-0.5">
         {title && <p className="leading-none font-medium">{title}</p>}
         <div className="text-sm leading-relaxed">{children}</div>
       </div>
-    </div>
+    </motion.div>
   );
 }

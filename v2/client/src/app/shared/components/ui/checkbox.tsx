@@ -23,7 +23,7 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
     };
 
     return (
-      <label className="group/checkbox relative inline-flex cursor-pointer items-center select-none [-webkit-tap-highlight-color:transparent]">
+      <label className="group/checkbox tap-target relative inline-flex cursor-pointer items-center select-none [-webkit-tap-highlight-color:transparent]">
         <input
           type="checkbox"
           ref={ref}
@@ -46,8 +46,8 @@ const Checkbox = React.forwardRef<HTMLInputElement, CheckboxProps>(
             weight="bold"
             aria-hidden="true"
             className={cn(
-              'ease-enter size-3 transition-[opacity,scale] duration-(--motion-fast)',
-              resolvedChecked ? 'scale-100 opacity-100' : 'scale-50 opacity-0',
+              'ease-out-back size-3 transition-transform duration-(--motion-fast)',
+              resolvedChecked ? 'scale-100 opacity-100' : 'scale-0 opacity-0',
             )}
           />
         </div>

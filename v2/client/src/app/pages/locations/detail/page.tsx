@@ -16,6 +16,8 @@ import { useFetchLocation, useFetchLocations } from '@/app/pages/locations/share
 export function LocationDetailPage() {
   const { organisation } = useOrganisationContext();
 
+  const navigate = useNavigate();
+
   const { locationId } = useParams();
 
   const { data: locations = [], isPending: isLocationsPending } = useFetchLocations(organisation.id);
@@ -50,7 +52,17 @@ export function LocationDetailPage() {
       <PageContainer>
         <PageHeader title="Location" back={{ to: '/locations', label: 'Locations' }} />
         <div className="bg-card flex min-h-60 items-center justify-center rounded-lg border p-8">
-          <LocationNotFound onRetry={() => void detailQuery.refetch()} />
+          <ErrorState
+            title="Location not found"
+            message="We couldn't find this location. It may have been deleted or moved."
+            variant="inline"
+            onRetry={() => void detailQuery.refetch()}
+            action={
+              <Button variant="outline" size="sm" onClick={() => void navigate('/locations')}>
+                Back to all locations
+              </Button>
+            }
+          />
         </div>
       </PageContainer>
     );
@@ -66,23 +78,5 @@ export function LocationDetailPage() {
       />
       <LocationDialogs />
     </PageContainer>
-  );
-}
-
-function LocationNotFound({ onRetry }: { onRetry?: () => void }) {
-  const navigate = useNavigate();
-
-  return (
-    <ErrorState
-      title="Location not found"
-      message="We couldn't locate this space. It may have been deleted or moved to a different hierarchy."
-      variant="inline"
-      onRetry={onRetry}
-      action={
-        <Button variant="outline" size="sm" onClick={() => void navigate('/locations')} className="text-xs">
-          Back to all locations
-        </Button>
-      }
-    />
   );
 }

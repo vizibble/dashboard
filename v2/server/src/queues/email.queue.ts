@@ -7,6 +7,7 @@ export const EMAIL_QUEUE_NAME = "email";
 
 export const emailQueue = new Queue<EmailJob>(EMAIL_QUEUE_NAME, {
   connection: createRedisConnection(),
+  skipVersionCheck: true,
   defaultJobOptions: {
     attempts: 5,
     backoff: { type: "exponential", delay: 5_000 },

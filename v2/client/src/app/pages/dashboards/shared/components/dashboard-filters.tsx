@@ -9,6 +9,7 @@ import { dashboardFilterOptions } from '@/app/pages/dashboards/shared/lib/locati
 import type { DashboardDetail, DashboardFilters as Filters } from '@/app/pages/dashboards/shared/types';
 import { useFetchDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
 import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
+import { LocationTypeIcon } from '@/app/pages/locations/shared/lib/location-type';
 import {
   Select,
   SelectContent,
@@ -34,10 +35,17 @@ export function DashboardFilters({ dashboard, filters, onChange, timezone }: Das
 
   const { data: devices = [] } = useFetchDevices(organisation.id);
 
-  // Locations within the dashboard's location (or all for an organisation dashboard).
+  // Areas and spots within the dashboard scope (or all for an organisation dashboard).
   const { locationOptions, deviceOptions } = useMemo(
-    () => dashboardFilterOptions(locations, devices, dashboard.location_id, filters.locationId),
-    [dashboard.location_id, devices, filters.locationId, locations],
+    () =>
+      dashboardFilterOptions(
+        locations,
+        devices,
+        dashboard.location_id,
+        filters.locationId,
+        dashboard.template_id,
+      ),
+    [dashboard.location_id, dashboard.template_id, devices, filters.locationId, locations],
   );
 
   const showScopeFilters = dashboard.scope !== 'device';
@@ -91,6 +99,7 @@ export function DashboardFilters({ dashboard, filters, onChange, timezone }: Das
             <SelectItem value={ALL}>All locations</SelectItem>
             {locationOptions.map((location) => (
               <SelectItem key={location.id} value={location.id}>
+                <LocationTypeIcon location={location.location} className="text-primary" />
                 {location.label}
               </SelectItem>
             ))}

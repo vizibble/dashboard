@@ -96,6 +96,23 @@ export const auth = betterAuth({
     },
   },
 
+  advanced: {
+    ipAddress: {
+      ipAddressHeaders: ["x-real-ip", "x-forwarded-for"],
+      // In production behind Docker Caddy / reverse proxy, loopback & docker subnets are trusted
+      ...(env.isProduction
+        ? {
+            trustedProxies: [
+              "127.0.0.1/32",
+              "10.0.0.0/8",
+              "172.16.0.0/12",
+              "192.168.0.0/16",
+            ],
+          }
+        : {}),
+    },
+  },
+
   // The JWT plugin's own /token route issues session JWTs; only OAuth access tokens are wanted.
   disabledPaths: ["/token"],
 

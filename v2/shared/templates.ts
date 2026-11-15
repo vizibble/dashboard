@@ -14,8 +14,7 @@ const unitSchema = z.string().trim().max(40).nullable().optional();
 /** One telemetry parameter a device of this template sends. */
 export const templateParameterSchema = z
   .object({
-    /** Catalogue entry it was picked from, if any. Label/unit may still be customised. */
-    metric_definition_id: z.uuid().nullable().optional(),
+    metric_definition_id: z.uuid(),
     key: metricKeySchema,
     label: nameSchema,
     data_type: metricDataTypeSchema,
@@ -24,13 +23,32 @@ export const templateParameterSchema = z
   })
   .strict();
 
+const templateParameterRequestSchema = z
+  .object({
+    metric_definition_id: z.uuid().nullable().optional(),
+    key: metricKeySchema.optional(),
+    label: nameSchema.optional(),
+    data_type: metricDataTypeSchema.optional(),
+    unit: unitSchema,
+    symbol: unitSchema,
+  })
+  .strict()
+  .refine(
+    (parameter) => parameter.metric_definition_id || parameter.key,
+    "A metric definition or parameter key is required",
+  );
+
 const parametersSchema = z
-  .array(templateParameterSchema)
+  .array(templateParameterRequestSchema)
   .max(200)
   .refine(
-    (parameters) =>
-      new Set(parameters.map(({ key }) => key)).size === parameters.length,
-    { message: "Each parameter key can only be used once in a template" },
+    (parameters) => {
+      const definitionIds = parameters.flatMap((parameter) =>
+        parameter.metric_definition_id ? [parameter.metric_definition_id] : [],
+      );
+      return new Set(definitionIds).size === definitionIds.length;
+    },
+    { message: "Each metric definition can only be used once in a template" },
   );
 
 export const createTemplateSchema = z
@@ -61,13 +79,18 @@ export const createMetricDefinitionSchema = z
     data_type: metricDataTypeSchema,
     unit: unitSchema,
     symbol: unitSchema,
-    category: z.string().trim().max(60).nullable().optional(),
   })
   .strict();
 
 export type MetricDataType = z.infer<typeof metricDataTypeSchema>;
 export type TemplateParameterInput = z.infer<typeof templateParameterSchema>;
+export type TemplateParameterRequestInput = z.infer<
+  typeof templateParameterRequestSchema
+>;
 export type CreateTemplateInput = z.input<typeof createTemplateSchema>;
+export type CreateTemplateValues = Omit<CreateTemplateInput, "parameters"> & {
+  parameters: TemplateParameterInput[];
+};
 export type UpdateTemplateInput = z.infer<typeof updateTemplateSchema>;
 export type ReplaceTemplateParametersInput = z.infer<
   typeof replaceTemplateParametersSchema
@@ -76,7 +99,7 @@ export type CreateMetricDefinitionInput = z.infer<
   typeof createMetricDefinitionSchema
 >;
 
-// --- Responses ---------------------------------------------------------------
+// Responses
 
 export const metricDefinitionSchema = z.object({
   id: z.string(),
@@ -85,13 +108,12 @@ export const metricDefinitionSchema = z.object({
   unit: z.string().nullable(),
   symbol: z.string().nullable(),
   data_type: metricDataTypeSchema,
-  category: z.string().nullable(),
   is_built_in: z.boolean(),
 });
 
 export const templateParameterResponseSchema = z.object({
   id: z.string(),
-  metric_definition_id: z.string().nullable(),
+  metric_definition_id: z.string(),
   key: z.string(),
   label: z.string(),
   data_type: metricDataTypeSchema,

@@ -1,4 +1,4 @@
-import { MapPinIcon, PlusIcon } from '@phosphor-icons/react';
+import { PlusIcon } from '@phosphor-icons/react';
 import { useMemo } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
@@ -11,6 +11,7 @@ import {
   type LocationTreeNode,
 } from '@/app/pages/locations/shared/lib/build-location-tree';
 
+import { CustomLocationIcon } from '@/app/shared/components/icons/nav-icons';
 import { ListMessage, ListView } from '@/app/shared/components/layout/list-view';
 import { PageContainer } from '@/app/shared/components/layout/page-container';
 import { PageHeader } from '@/app/shared/components/layout/page-header';
@@ -38,7 +39,7 @@ export function LocationsTreePage() {
     <PageContainer>
       <PageHeader
         title="Locations"
-        description="Organise your spaces, facilities, and sensor deployment zones."
+        description="Organise locations across your factories, buildings, and production sites"
         actions={
           can.create && (
             <Button size="sm" onClick={() => openCreate()}>
@@ -106,14 +107,14 @@ function LocationsContent({
     return (
       <ListMessage>
         <EmptyState
-          icon={MapPinIcon}
+          icon={CustomLocationIcon}
           title="No locations yet"
-          description="Create your first location to organise your spaces and sensor zones."
+          description="Create your first location."
           action={
             canCreate ? (
               <Button onClick={onCreate} className="gap-1.5 text-xs font-medium">
                 <PlusIcon size={14} weight="bold" aria-hidden="true" />
-                Add Location
+                Add location
               </Button>
             ) : undefined
           }

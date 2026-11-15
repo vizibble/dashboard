@@ -136,11 +136,7 @@ const listMetricCatalogue = defineTool({
     const all = await ctx.api.metricDefinitions(ctx.delegation, organisationId);
     const term = input.search?.toLowerCase();
     const metrics = term
-      ? all.filter((m) =>
-          `${m.key} ${m.label} ${m.category ?? ""}`
-            .toLowerCase()
-            .includes(term),
-        )
+      ? all.filter((m) => `${m.key} ${m.label}`.toLowerCase().includes(term))
       : all;
     return { metrics: metrics.slice(0, 100) };
   },

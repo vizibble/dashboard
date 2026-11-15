@@ -7,7 +7,7 @@ import {
   getLocationController,
   listLocationsController,
   updateLocationController,
-} from "@/controllers/locations";
+} from "@/controllers/locations.controllers";
 import { requireOrganisationMember } from "@/middleware/require-organisation-member";
 import { requireUser } from "@/middleware/require-user";
 import { requirePermission } from "@/lib/permissions";

@@ -46,7 +46,7 @@ export function toDashboardInput(values: DashboardFormValues): DashboardSettings
   };
 }
 
-/** A new dashboard belongs to the organisation, location or device it was created on. */
+/** A new dashboard belongs to the organisation, location, device or template it was created on. */
 export function toCreateDashboardInput(
   values: DashboardFormValues,
   target: DashboardTarget,
@@ -56,6 +56,7 @@ export function toCreateDashboardInput(
     scope: target.scope,
     location_id: null,
     device_id: null,
+    template_id: null,
   };
 
   if (target.scope === 'location') {
@@ -63,6 +64,9 @@ export function toCreateDashboardInput(
   }
   if (target.scope === 'device') {
     return { ...input, device_id: target.deviceId };
+  }
+  if (target.scope === 'template') {
+    return { ...input, template_id: target.templateId };
   }
 
   return input;

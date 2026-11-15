@@ -1,4 +1,3 @@
-import { LockKeyIcon, ShieldCheckIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { useSearchParams } from 'react-router-dom';
 
@@ -25,24 +24,16 @@ const SCOPE_DESCRIPTIONS: Record<string, string> = {
   offline_access: 'Maintain access when you are not actively using the application.',
 };
 
-function getScopeLabel(scope: string) {
-  if (scope === 'vizibble:read') {
-    return 'Read access';
-  }
-  if (scope === 'offline_access') {
-    return 'Persistent access';
-  }
-  if (scope === 'openid') {
-    return 'Identity verification';
-  }
-  if (scope === 'profile') {
-    return 'Profile information';
-  }
-  if (scope === 'email') {
-    return 'Email address';
-  }
+const SCOPE_LABELS: Record<string, string> = {
+  'vizibble:read': 'Read access',
+  offline_access: 'Persistent access',
+  openid: 'Identity verification',
+  profile: 'Profile information',
+  email: 'Email address',
+};
 
-  return scope;
+function getScopeLabel(scope: string) {
+  return SCOPE_LABELS[scope] ?? scope;
 }
 
 const WRITE_SCOPE = 'vizibble:write';
@@ -69,11 +60,11 @@ export function OAuthConsentPage() {
   const client = useOAuthClient(clientId);
 
   const respond = async (accept: boolean) => {
-    if (submitting !== null) {
-      return;
-    }
+    if (submitting !== null) return;
+
     setSubmitting(accept ? 'allow' : 'deny');
     setError(null);
+
     try {
       const grantedScopes = allowWrite ? requestedScopes : readScopes;
 
@@ -118,77 +109,56 @@ export function OAuthConsentPage() {
   const applicationName = client.data.client_name ?? 'Unknown application';
 
   return (
-    <main className="bg-muted/30 relative flex min-h-svh items-center justify-center overflow-hidden px-4 py-10">
-      <div className="pointer-events-none absolute inset-0 bg-[radial-gradient(ellipse_at_top,hsl(var(--primary)/0.07),transparent_60%)]" />
-
-      <div className="relative w-full max-w-110 space-y-6">
-        {/* Header */}
-        <div className="space-y-3 text-center">
-          <div className="bg-background mx-auto flex size-12 items-center justify-center rounded-2xl border shadow-sm">
-            <ShieldCheckIcon className="text-primary size-6" weight="duotone" aria-hidden="true" />
-          </div>
-          <div className="space-y-1.5">
-            <h1 className="text-xl font-semibold tracking-tight">Authorize application</h1>
-            <p className="text-muted-foreground mx-auto max-w-sm text-sm leading-relaxed">
-              Review the requested permissions before allowing this application to access your Vizibble
-              account.
+    <main className="bg-background flex min-h-svh items-center justify-center px-4 py-10">
+      <div className="w-full max-w-110">
+        <Card className="gap-0 overflow-hidden">
+          <CardHeader className="space-y-2 border-b px-6 py-5">
+            <p className="text-muted-foreground text-xs font-medium tracking-wide uppercase">
+              Application authorisation
             </p>
-          </div>
-        </div>
 
-        <Card className="overflow-hidden shadow-sm">
-          {/* Application identity */}
-          <CardHeader className="bg-muted/20 border-b px-5 py-5">
-            <CardDescription className="text-xs font-medium tracking-wider uppercase">
-              Requesting application
+            <CardTitle className="text-xl font-semibold tracking-tight">
+              Allow access to your account?
+            </CardTitle>
+
+            <CardDescription className="text-sm leading-relaxed">
+              <span className="text-foreground font-medium">{applicationName}</span> is requesting access to
+              your Vizibble account. Review the permissions before continuing.
             </CardDescription>
-            <CardTitle className="text-lg font-semibold wrap-break-word">{applicationName}</CardTitle>
-            <p className="text-muted-foreground text-sm leading-relaxed">
-              This application is requesting access to information associated with your Vizibble account.
-            </p>
           </CardHeader>
 
-          <CardContent className="space-y-6 px-5 py-5">
-            {/* Read permissions */}
+          <CardContent className="space-y-5 px-6 py-5">
             <section className="space-y-3">
               <div className="flex items-center justify-between gap-3">
                 <h2 className="text-sm font-semibold">Requested permissions</h2>
+
                 <span className="text-muted-foreground text-xs">
                   {readScopes.length} {readScopes.length === 1 ? 'permission' : 'permissions'}
                 </span>
               </div>
+
               {readScopes.length > 0 ? (
-                <ul className="divide-y rounded-lg border">
+                <ul className="divide-y rounded-md border">
                   {readScopes.map((scope) => (
-                    <li key={scope} className="flex items-start gap-3 px-3.5 py-3">
-                      <div className="bg-muted mt-0.5 flex size-7 shrink-0 items-center justify-center rounded-md">
-                        <LockKeyIcon className="text-muted-foreground size-3.5" aria-hidden="true" />
-                      </div>
-                      <div className="min-w-0 space-y-0.5">
-                        <p className="text-sm font-medium">{getScopeLabel(scope)}</p>
-                        <p className="text-muted-foreground text-xs leading-relaxed">
-                          {SCOPE_DESCRIPTIONS[scope] ?? 'Access to the requested resource.'}
-                        </p>
-                      </div>
+                    <li key={scope} className="space-y-1 px-3.5 py-3">
+                      <p className="text-sm font-medium">{getScopeLabel(scope)}</p>
+
+                      <p className="text-muted-foreground text-xs leading-relaxed">
+                        {SCOPE_DESCRIPTIONS[scope] ?? 'Access to the requested resource.'}
+                      </p>
                     </li>
                   ))}
                 </ul>
               ) : (
-                <p className="bg-muted/20 text-muted-foreground rounded-lg border px-3.5 py-3 text-sm">
+                <p className="text-muted-foreground rounded-md border px-3.5 py-3 text-sm">
                   No additional read permissions requested.
                 </p>
               )}
             </section>
-            {/* Optional write permissions */}
+
             {wantsWrite && (
-              <section className="space-y-3">
-                <div className="space-y-1">
-                  <h2 className="text-sm font-semibold">Additional permissions</h2>
-                  <p className="text-muted-foreground text-xs leading-relaxed">
-                    This application has also requested permission to modify information.
-                  </p>
-                </div>
-                <div className="hover:bg-muted/30 flex items-start gap-3 rounded-lg border p-3.5 transition-colors">
+              <section className="border-t pt-4">
+                <div className="flex items-start gap-3 rounded-md border p-3">
                   <input
                     id="allow-write-access"
                     type="checkbox"
@@ -198,45 +168,36 @@ export function OAuthConsentPage() {
                     disabled={submitting !== null}
                     aria-describedby="allow-write-description"
                   />
-                  <div className="min-w-0 space-y-1">
+
+                  <div className="min-w-0 space-y-0.5">
                     <label htmlFor="allow-write-access" className="cursor-pointer text-sm font-medium">
-                      Allow modification access
+                      Allow write access
                     </label>
+
                     <p id="allow-write-description" className="text-muted-foreground text-xs leading-relaxed">
-                      Allow the application to create, update, and delete information within your
-                      organisation, subject to your assigned role.
+                      Allow this application to create, update and delete organisation data.
                     </p>
                   </div>
                 </div>
-                <p className="text-muted-foreground text-xs">
-                  {allowWrite
-                    ? 'Read and write permissions will be granted.'
-                    : 'Only read and identity permissions will be granted.'}
-                </p>
               </section>
             )}
 
-            {/* Error */}
             {error && (
               <div
                 role="alert"
-                className="border-destructive/30 bg-destructive/5 text-destructive rounded-lg border px-3.5 py-3 text-sm"
+                className="rounded-md border border-(--status-critical) bg-(--status-critical-bg) px-3 py-2.5 text-sm text-(--status-critical-fg)"
               >
                 {error}
               </div>
             )}
 
-            {/* Security information */}
-            <div className="flex items-start gap-2.5 border-t pt-4">
-              <ShieldCheckIcon className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
-              <p className="text-muted-foreground text-xs leading-relaxed">
-                Your access is governed by your organisation`&apos;`s permissions. You can revoke this
-                application`&apos;`s access at any time from your account settings.
-              </p>
-            </div>
+            <p className="text-muted-foreground border-t pt-4 text-xs leading-relaxed">
+              You can revoke this application&apos;s access at any time from your account settings. Access
+              remains subject to your organisation&apos;s permissions.
+            </p>
           </CardContent>
 
-          <CardFooter className="bg-muted/20 flex flex-col-reverse gap-2 border-t px-5 py-4 sm:flex-row sm:justify-end">
+          <CardFooter className="bg-muted/20 flex flex-col-reverse gap-2 border-t px-6 py-4 sm:flex-row sm:justify-end">
             <Button
               type="button"
               variant="outline"
@@ -244,8 +205,9 @@ export function OAuthConsentPage() {
               disabled={submitting !== null}
               onClick={() => void respond(false)}
             >
-              {submitting === 'deny' ? 'Declining...' : 'Deny access'}
+              {submitting === 'deny' ? 'Declining…' : 'Deny access'}
             </Button>
+
             <Button
               type="button"
               className="w-full sm:w-auto"
@@ -253,11 +215,12 @@ export function OAuthConsentPage() {
               loading={submitting === 'allow'}
               onClick={() => void respond(true)}
             >
-              Authorize application
+              Allow access
             </Button>
           </CardFooter>
         </Card>
-        <p className="text-muted-foreground text-center text-xs">Secure authorization powered by Vizibble</p>
+
+        <p className="text-muted-foreground mt-4 text-center text-xs">Authorised by Vizibble</p>
       </div>
     </main>
   );

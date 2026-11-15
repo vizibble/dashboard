@@ -77,13 +77,13 @@ export function LocationAddDialog() {
       toast({
         variant: 'success',
         title: 'Location created',
-        description: `"${created.name}" has been added successfully.`,
+        description: `"${created.name}" has been added.`,
       });
       void navigate(`/locations/${created.id}`);
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to create location',
+        title: 'Unable to create Location',
         description: getErrorMessage(cause),
       });
     }
@@ -93,8 +93,8 @@ export function LocationAddDialog() {
     <Dialog open={isOpen} onOpenChange={(open) => !open && closeDialog()}>
       <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
         <DialogHeader className="border-border/60 border-b px-6 py-5">
-          <DialogTitle>
-            {parentLocation ? `Add sub-location in ${parentLocation.name}` : 'Add location'}
+          <DialogTitle className="flex items-center gap-2">
+            {parentLocation ? `Add sub-location to ${parentLocation.name}` : 'Add location'}
           </DialogTitle>
         </DialogHeader>
         <form
@@ -111,7 +111,7 @@ export function LocationAddDialog() {
               // eslint-disable-next-line jsx-a11y/no-autofocus
               autoFocus
               maxLength={160}
-              placeholder="e.g. Main Plant, Building A, Floor 2"
+              placeholder="e.g. Main Plant, Building A"
               aria-invalid={Boolean(errors.name)}
               disabled={isCreating}
               {...register('name')}
@@ -136,21 +136,19 @@ export function LocationAddDialog() {
               />
               <div className="min-w-0 space-y-1">
                 <FieldLabel htmlFor="location-can-have-children" className="cursor-pointer font-medium">
-                  Allow sub-locations
+                  Create an area
                 </FieldLabel>
-                <FieldDescription>
-                  Enable this if the location should contain other locations.
-                </FieldDescription>
+                <FieldDescription>Areas can contain sub-locations.</FieldDescription>
               </div>
             </Field>
           </div>
           <DialogFooter className="border-border/60 -mx-6 -mb-5 border-t px-6 py-4 sm:justify-end">
-            <Button type="button" variant="outline" disabled={isCreating} onClick={closeDialog}>
+            <Button type="button" variant="destructive" disabled={isCreating} onClick={closeDialog}>
               Cancel
             </Button>
             <Button type="submit" disabled={isCreating}>
               {isCreating && <Spinner className="size-4" />}
-              {isCreating ? 'Creating...' : 'Create location'}
+              {isCreating ? 'Creating...' : 'Create Location'}
             </Button>
           </DialogFooter>
         </form>

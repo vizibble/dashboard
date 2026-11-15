@@ -3,7 +3,7 @@ import { metricDefinitionSchema, templateSchema, templateSummarySchema } from '@
 
 import type {
   CreateMetricDefinitionInput,
-  CreateTemplateInput,
+  CreateTemplateValues,
   TemplateParameterInput,
   UpdateTemplateInput,
 } from '@/app/pages/templates/shared/types';
@@ -21,8 +21,19 @@ export function getTemplate(organisationId: string, templateId: string, signal?:
   });
 }
 
-export function createTemplate(organisationId: string, values: CreateTemplateInput) {
-  return api.post(buildPath(routes.templates.collection, { organisationId }), values, templateSchema);
+export function createTemplate(organisationId: string, values: CreateTemplateValues) {
+  const { parameters, ...templateValues } = values;
+
+  return api.post(
+    buildPath(routes.templates.collection, { organisationId }),
+    {
+      ...templateValues,
+      parameters: parameters.map(({ metric_definition_id }) => ({
+        metric_definition_id,
+      })),
+    },
+    templateSchema,
+  );
 }
 
 export function updateTemplate(organisationId: string, templateId: string, values: UpdateTemplateInput) {
@@ -36,7 +47,11 @@ export function replaceTemplateParameters(
 ) {
   return api.put(
     buildPath(routes.templates.parameters, { organisationId, templateId }),
-    { parameters },
+    {
+      parameters: parameters.map(({ metric_definition_id }) => ({
+        metric_definition_id,
+      })),
+    },
     templateSchema,
   );
 }

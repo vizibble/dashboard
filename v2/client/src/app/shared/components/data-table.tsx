@@ -1,5 +1,6 @@
 import { AnimatePresence, motion } from 'motion/react';
 import type * as React from 'react';
+import { useNavigate } from 'react-router-dom';
 
 import {
   Table,
@@ -29,15 +30,38 @@ type DataTableProps<T> = {
   columns: DataTableColumn<T>[];
   rows: T[];
   getRowId: (row: T) => string;
+  /** Optional link path generator for whole-row navigation on click */
+  getRowHref?: (row: T) => string;
   className?: string;
 };
 
 /** Column-driven table on top of shadcn <Table>, styled like an ERPNext list (muted header, compact rows). */
-export function DataTable<T>({ columns, rows, getRowId, className }: DataTableProps<T>) {
+export function DataTable<T>({ columns, rows, getRowId, getRowHref, className }: DataTableProps<T>) {
+  const navigate = useNavigate();
+
   const animateRows = rows.length <= ANIMATED_ROW_LIMIT;
 
+  const handleRowClick = (event: React.MouseEvent, row: T) => {
+    if (!getRowHref) {
+      return;
+    }
+
+    // Do not intercept clicks if target is an interactive element (button, link, input, menu item, etc.)
+    const target = event.target as HTMLElement | null;
+
+    if (target?.closest('a, button, [role="button"], [role="menuitem"], input, select, textarea')) {
+      return;
+    }
+
+    const href = getRowHref(row);
+
+    if (href) {
+      void navigate(href);
+    }
+  };
+
   return (
-    <Table className={cn('min-w-[480px]', className)}>
+    <Table className={cn('min-w-120', className)}>
       <TableHeader className="bg-muted/50">
         <TableRow className="hover:bg-transparent">
           {columns.map((column) => (
@@ -59,6 +83,8 @@ export function DataTable<T>({ columns, rows, getRowId, className }: DataTablePr
               initial={animateRows ? { opacity: 0 } : false}
               animate={{ opacity: 1, transition: transition.enter }}
               exit={animateRows ? { opacity: 0, transition: transition.exit } : undefined}
+              onClick={getRowHref ? (event) => handleRowClick(event, row) : undefined}
+              className={cn('group', getRowHref && 'hover:bg-muted/50 cursor-pointer transition-colors')}
             >
               {columns.map((column) => (
                 <TableCell key={column.id} className={cn('px-4 py-2.5', column.className)}>

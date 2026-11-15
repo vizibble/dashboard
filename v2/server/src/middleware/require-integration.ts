@@ -9,7 +9,7 @@ import {
   findLiveGrantByTokenHashQuery,
   findVerifiedUserQuery,
   touchGrantQuery,
-} from "@/models/integrations";
+} from "@/models/integrations.models";
 
 declare global {
   namespace Express {
@@ -114,7 +114,7 @@ export async function requireIntegrationUser(
       defaultOrganisationId: grant.organizationId,
     };
     req.userId = await verifiedUserId(grant.userId);
-    void touchGrantQuery(grant.id).catch((error) =>
+    void touchGrantQuery(grant.id).catch((error: unknown) =>
       console.error("Failed to record grant use", error),
     );
     return next();

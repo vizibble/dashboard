@@ -8,9 +8,14 @@ import {
   timestampSchema,
 } from "./common";
 
-// --- Vocabulary ----------------------------------------------------------------
+// Vocabulary
 
-export const dashboardScopes = ["organisation", "location", "device"] as const;
+export const dashboardScopes = [
+  "organisation",
+  "location",
+  "device",
+  "template",
+] as const;
 export const dashboardVisibilities = ["private", "organisation"] as const;
 
 export const timeRanges = [
@@ -122,7 +127,7 @@ export function isCompatible(
 
 const colorSchema = z
   .string()
-  .regex(/^#[0-9a-fA-F]{6}$/, "Colours must be hex values like #1f77b4");
+  .regex(/^#[9fF]{6}$/, "Colours must be hex values like #1f77b4");
 
 const customRangeRefinement = <
   T extends {
@@ -142,7 +147,7 @@ const customRangeMessage = {
   message: "A custom range needs a start before its end",
 };
 
-// --- Dashboards ----------------------------------------------------------------
+// Dashboards
 
 const dashboardFields = {
   name: nameSchema,
@@ -167,17 +172,27 @@ export const createDashboardSchema = z
     scope: z.enum(dashboardScopes),
     location_id: idSchema.nullable().optional(),
     device_id: idSchema.nullable().optional(),
+    template_id: idSchema.nullable().optional(),
   })
   .strict()
   .refine(customRangeRefinement, customRangeMessage)
   .refine(
-    (value) =>
-      (value.scope === "organisation" &&
-        !value.location_id &&
-        !value.device_id) ||
-      (value.scope === "location" && !!value.location_id && !value.device_id) ||
-      (value.scope === "device" && !!value.device_id && !value.location_id),
-    { message: "Choose the location or device this dashboard is for" },
+    (value) => {
+      const targets = {
+        organisation: null,
+        location: value.location_id,
+        device: value.device_id,
+        template: value.template_id,
+      };
+      const setTargets = Object.entries(targets).filter(([, id]) => !!id);
+
+      return value.scope === "organisation"
+        ? setTargets.length === 0
+        : setTargets.length === 1 && setTargets[0]?.[0] === value.scope;
+    },
+    {
+      message: "Choose the location, device or template this dashboard is for",
+    },
   );
 
 export const updateDashboardSchema = z
@@ -200,6 +215,7 @@ export const dashboardListQuerySchema = z
     scope: z.enum(dashboardScopes).optional(),
     location_id: idSchema.optional(),
     device_id: idSchema.optional(),
+    template_id: idSchema.optional(),
   })
   .strict();
 
@@ -207,7 +223,7 @@ export type CreateDashboardInput = z.infer<typeof createDashboardSchema>;
 export type UpdateDashboardInput = z.infer<typeof updateDashboardSchema>;
 export type DashboardListQuery = z.infer<typeof dashboardListQuerySchema>;
 
-// --- Widgets -------------------------------------------------------------------
+// Widgets
 
 const widgetSourceInputSchema = z
   .object({
@@ -302,7 +318,7 @@ export const widgetLayoutSchema = z
 export type WidgetInput = z.infer<typeof widgetInputSchema>;
 export type WidgetLayoutInput = z.infer<typeof widgetLayoutSchema>;
 
-// --- Responses -----------------------------------------------------------------
+// Responses
 
 export const widgetSourceSchema = z.object({
   device_id: z.string().nullable(),
@@ -352,6 +368,7 @@ export const dashboardSchema = z.object({
   scope: z.enum(dashboardScopes),
   location_id: z.string().nullable(),
   device_id: z.string().nullable(),
+  template_id: z.string().nullable(),
   created_by: z.string().nullable(),
   visibility: z.enum(dashboardVisibilities),
   is_default: z.boolean(),

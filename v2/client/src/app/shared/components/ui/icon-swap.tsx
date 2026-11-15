@@ -4,8 +4,9 @@ import type * as React from 'react';
 import { transition } from '@/app/shared/utils/motion';
 
 /**
- * Cross-fades between two icons in place (show/hide, sun/moon). The outgoing icon
- * is popped out of layout so the slot never changes size.
+ * Cross-fades between two icons in place (e.g. show/hide, sun/moon).
+ * Uses strictly performant transform and opacity transitions (no paint-heavy blur filters),
+ * adhering to the 20 principles (Squash & Stretch, Snappy Timing).
  */
 export function IconSwap({ swapKey, children }: { swapKey: string; children: React.ReactNode }) {
   return (
@@ -13,10 +14,10 @@ export function IconSwap({ swapKey, children }: { swapKey: string; children: Rea
       <AnimatePresence initial={false} mode="popLayout">
         <motion.span
           key={swapKey}
-          className="inline-flex"
-          initial={{ opacity: 0, scale: 0.6, filter: 'blur(2px)' }}
-          animate={{ opacity: 1, scale: 1, filter: 'blur(0px)', transition: transition.enter }}
-          exit={{ opacity: 0, scale: 0.6, filter: 'blur(2px)', transition: transition.exit }}
+          className="inline-flex items-center justify-center"
+          initial={{ opacity: 0, scale: 0.72 }}
+          animate={{ opacity: 1, scale: 1, transition: transition.spring }}
+          exit={{ opacity: 0, scale: 0.72, transition: transition.exit }}
         >
           {children}
         </motion.span>

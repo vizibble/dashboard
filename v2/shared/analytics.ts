@@ -8,16 +8,17 @@ import {
   timeRanges,
 } from "./dashboards";
 
-// --- Requests ------------------------------------------------------------------
+// Requests
 
 /**
  * Which devices a query reads. Empty lists mean the whole organisation.
- * Devices and locations combine (union); every id is checked against the organisation.
+ * Devices, locations and templates combine (union); every id is checked against the organisation.
  */
 export const analyticsScopeSchema = z
   .object({
     device_ids: z.array(idSchema).max(100).default([]),
     location_ids: z.array(idSchema).max(50).default([]),
+    template_ids: z.array(idSchema).max(50).default([]),
     include_child_locations: z.boolean().default(true),
   })
   .strict();
@@ -64,7 +65,7 @@ export type AnalyticsQuery = z.input<typeof analyticsQuerySchema>;
 export type ParsedAnalyticsQuery = z.infer<typeof analyticsQuerySchema>;
 export type AnalyticsBatchInput = z.input<typeof analyticsBatchSchema>;
 
-// --- Responses -----------------------------------------------------------------
+// Responses
 
 const valueSchema = z.union([z.number(), z.string(), z.boolean()]).nullable();
 

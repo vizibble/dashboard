@@ -21,7 +21,7 @@ type WidgetConfig = Pick<
   | 'sources'
 >;
 
-type DashboardOwner = Pick<DashboardDetail, 'device_id' | 'location_id'>;
+type DashboardOwner = Pick<DashboardDetail, 'device_id' | 'location_id' | 'template_id'>;
 type WidgetSource = NonNullable<WidgetInput['sources']>[number];
 type AnalyticsScope = AnalyticsQuery['scope'];
 
@@ -31,6 +31,7 @@ export function dashboardScope(dashboard: DashboardOwner, filters: DashboardFilt
     return {
       device_ids: [filters.deviceId],
       location_ids: [],
+      template_ids: [],
       include_child_locations: true,
     };
   }
@@ -38,6 +39,7 @@ export function dashboardScope(dashboard: DashboardOwner, filters: DashboardFilt
     return {
       device_ids: [],
       location_ids: [filters.locationId],
+      template_ids: [],
       include_child_locations: true,
     };
   }
@@ -55,6 +57,7 @@ export function dashboardScope(dashboard: DashboardOwner, filters: DashboardFilt
   return {
     device_ids: deviceIds,
     location_ids: locationIds,
+    template_ids: dashboard.template_id ? [dashboard.template_id] : [],
     include_child_locations: true,
   };
 }
@@ -77,6 +80,7 @@ export function sourcesScope(sources: WidgetSource[]): AnalyticsScope {
   return {
     device_ids: deviceIds,
     location_ids: locationIds,
+    template_ids: [],
     include_child_locations: sources.every((source) => source.include_child_locations !== false),
   };
 }

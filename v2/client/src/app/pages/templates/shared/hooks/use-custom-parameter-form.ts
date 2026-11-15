@@ -17,7 +17,7 @@ type CustomParameterFormOptions = {
   onCreated: (parameter: TemplateParameterInput) => void;
 };
 
-/** State and save flow for creating a custom catalogue parameter. The key follows the name until edited. */
+/** State and save flow for creating a custom catalogue parameter. The key is auto-generated from the name. */
 export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: CustomParameterFormOptions) {
   const { organisation } = useOrganisationContext();
 
@@ -25,11 +25,12 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
 
   const [label, setLabelState] = useState(initialLabel);
 
+  // Key is derived from label — never exposed to the user.
   const [key, setKeyState] = useState(toParameterKey(initialLabel));
 
-  const [keyEdited, setKeyEdited] = useState(false);
-
   const [symbol, setSymbol] = useState('');
+
+  const [unit, setUnit] = useState('');
 
   const [dataType, setDataTypeState] = useState<MetricDataType>('number');
 
@@ -37,14 +38,7 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
 
   const setLabel = (next: string) => {
     setLabelState(next);
-    if (!keyEdited) {
-      setKeyState(toParameterKey(next));
-    }
-  };
-
-  const setKey = (next: string) => {
-    setKeyEdited(true);
-    setKeyState(next.trim());
+    setKeyState(toParameterKey(next));
   };
 
   const setDataType = (next: string) => {
@@ -54,13 +48,28 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
   };
 
   const save = async () => {
-    if (!label.trim() || !isValidParameterKey(key)) {
-      setError('Enter a name. The key must start with a letter and use letters, numbers, _ . or -.');
+    if (!label.trim()) {
+      setError('Enter a name for this parameter.');
+
+      return;
+    }
+    if (!isValidParameterKey(key)) {
+      setError('The name must start with a letter and use only letters, numbers, spaces, or punctuation.');
 
       return;
     }
     if (takenKeys.has(key)) {
-      setError(`"${key}" is already in this template.`);
+      setError(`A parameter with that name already exists in this template.`);
+
+      return;
+    }
+    if (!symbol.trim()) {
+      setError('Enter a symbol (e.g. °C, bar, %).');
+
+      return;
+    }
+    if (!unit.trim()) {
+      setError('Enter a unit name (e.g. Celsius, Bar, Percent).');
 
       return;
     }
@@ -69,8 +78,8 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
         key,
         label: label.trim(),
         data_type: dataType,
-        symbol: symbol.trim() || null,
-        unit: symbol.trim() || null,
+        symbol: symbol.trim(),
+        unit: unit.trim(),
       });
 
       onCreated(parameterFromDefinition(definition));
@@ -82,10 +91,10 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
   return {
     label,
     setLabel,
-    key,
-    setKey,
     symbol,
     setSymbol,
+    unit,
+    setUnit,
     dataType,
     setDataType,
     error,

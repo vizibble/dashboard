@@ -25,6 +25,9 @@ function dashboardListParams(target: DashboardTarget): Record<string, string> {
   if (target.scope === 'device') {
     return { scope: target.scope, device_id: target.deviceId };
   }
+  if (target.scope === 'template') {
+    return { scope: target.scope, template_id: target.templateId };
+  }
 
   return { scope: target.scope };
 }

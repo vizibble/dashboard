@@ -95,9 +95,9 @@ export function MobileMoreMenu({ theme, onToggleTheme }: MobileMoreMenuProps) {
           <motion.div
             id="mobile-more-menu"
             className="bg-popover text-popover-foreground absolute right-0 bottom-full mb-3 w-60 origin-bottom-right rounded-xl border p-2 shadow-lg"
-            initial={{ opacity: 0, y: 8, scale: 0.97 }}
+            initial={{ opacity: 0, y: 8, scale: 0.96 }}
             animate={{ opacity: 1, y: 0, scale: 1, transition: transition.enter }}
-            exit={{ opacity: 0, scale: 0.97, transition: transition.exit }}
+            exit={{ opacity: 0, y: 6, scale: 0.96, transition: transition.exit }}
           >
             <nav aria-label="Additional navigation" className="space-y-1">
               {moreItems.map((item) => (

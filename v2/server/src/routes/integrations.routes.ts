@@ -7,7 +7,7 @@ import {
   getSettingsController,
   runAnalyticsController,
   updateSettingsController,
-} from "@/controllers/analytics";
+} from "@/controllers/analytics.controllers";
 import {
   createDashboardController,
   createWidgetController,
@@ -17,13 +17,13 @@ import {
   listDashboardsController,
   updateDashboardController,
   updateWidgetController,
-} from "@/controllers/dashboards";
+} from "@/controllers/dashboards.controllers";
 import {
   createDeviceController,
   deleteDeviceController,
   getDeviceController,
   updateDeviceController,
-} from "@/controllers/devices";
+} from "@/controllers/devices.controllers";
 import {
   createTemplateController,
   deleteTemplateController,
@@ -32,7 +32,7 @@ import {
   listTemplatesController,
   replaceTemplateParametersController,
   updateTemplateController,
-} from "@/controllers/templates";
+} from "@/controllers/templates.controllers";
 import {
   completeWhatsappLinkController,
   createWhatsappLinkCodeController,
@@ -44,14 +44,14 @@ import {
   listScopedDevicesController,
   revokeCurrentGrantController,
   revokeWhatsappGrantController,
-} from "@/controllers/integrations";
+} from "@/controllers/integrations.controllers";
 import {
   createLocationController,
   deleteLocationController,
   getLocationController,
   listLocationsController,
   updateLocationController,
-} from "@/controllers/locations";
+} from "@/controllers/locations.controllers";
 import { requirePermission } from "@/lib/permissions";
 import {
   requireIntegrationService,
