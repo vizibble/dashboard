@@ -20,7 +20,7 @@ export function ParameterPicker({ value, onChange, disabled = false }: Parameter
 
   const search = useParameterSearch({ value, onChange, containerRef });
 
-  const { isOpen, inputProps, dialogProps, remove } = search;
+  const { isOpen, inputProps, dialogProps } = search;
 
   return (
     <parameterSearchContext.Provider value={{ ...search, disabled }}>
@@ -49,7 +49,7 @@ export function ParameterPicker({ value, onChange, disabled = false }: Parameter
             isOpen && 'pointer-events-none opacity-40 blur-[1px] select-none',
           )}
         >
-          <SelectedParameterList parameters={value} disabled={disabled} onRemove={remove} />
+          <SelectedParameterList parameters={value} />
         </div>
       </div>
     </parameterSearchContext.Provider>

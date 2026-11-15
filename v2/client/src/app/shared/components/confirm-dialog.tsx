@@ -19,6 +19,8 @@ type ConfirmDialogProps = {
   confirmLabel: string;
   destructive?: boolean;
   isPending?: boolean;
+  /** Blocks confirming, e.g. while a precondition isn't met. */
+  confirmDisabled?: boolean;
   /** Extra content between the description and the buttons. */
   children?: React.ReactNode;
 };
@@ -33,6 +35,7 @@ export function ConfirmDialog({
   confirmLabel,
   destructive,
   isPending,
+  confirmDisabled,
   children,
 }: ConfirmDialogProps) {
   return (
@@ -44,12 +47,12 @@ export function ConfirmDialog({
         </DialogHeader>
         {children}
         <DialogFooter>
-          <Button variant="outline" disabled={isPending} onClick={onClose}>
+          <Button variant="destructive" disabled={isPending} onClick={onClose}>
             Cancel
           </Button>
           <Button
             variant={destructive ? 'destructive' : 'default'}
-            disabled={isPending}
+            disabled={isPending || confirmDisabled}
             loading={isPending}
             onClick={onConfirm}
           >

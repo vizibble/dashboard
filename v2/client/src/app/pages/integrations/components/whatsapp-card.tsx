@@ -87,7 +87,7 @@ function LinkSection({ whatsappNumber, hasConnections, linkCode, linking }: Link
             </a>
           </Button>
 
-          <Button type="button" variant="outline" onClick={linking.cancelLinking}>
+          <Button type="button" variant="destructive" onClick={linking.cancelLinking}>
             Cancel
           </Button>
         </div>

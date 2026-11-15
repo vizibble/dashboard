@@ -1,38 +1,33 @@
-import { CaretRightIcon, MagnifyingGlassIcon, PlusIcon } from '@phosphor-icons/react';
-import { useMemo, useState } from 'react';
-import { useNavigate } from 'react-router-dom';
+import { CaretRightIcon, PlusIcon } from '@phosphor-icons/react';
+import { useMemo } from 'react';
+import { Link } from 'react-router-dom';
+
+import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 
 import { useLocationActions } from '@/app/pages/locations/shared/hooks/use-location-actions';
-import { getLocationType, LocationTypeIcon } from '@/app/pages/locations/shared/lib/location-type';
+import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
+import { getLocationType } from '@/app/pages/locations/shared/lib/location-type';
 import type { Location } from '@/app/pages/locations/shared/types';
+import { SectionSearch } from '@/app/shared/components/section-search';
 import { EmptySearchResult, EmptyState } from '@/app/shared/components/states/empty-state';
 import { Button } from '@/app/shared/components/ui/button';
-import { Input } from '@/app/shared/components/ui/input';
-
-interface LocationChildrenSectionProps {
-  location: Location;
-  childrenLocations: Location[];
-}
+import { useTextFilter } from '@/app/shared/hooks/use-text-filter';
 
 const SEARCH_THRESHOLD = 6;
 
-export function LocationChildrenSection({ location, childrenLocations }: LocationChildrenSectionProps) {
-  const { openCreate, can } = useLocationActions();
+const getSearchText = (location: Location) => [location.name];
 
-  const [searchQuery, setSearchQuery] = useState('');
+export function LocationChildrenSection({ parentId }: { parentId: string }) {
+  const { organisation } = useOrganisationContext();
 
-  // Search appears only once the list is long enough to need it
-  const showSearch = childrenLocations.length >= SEARCH_THRESHOLD;
+  const { data: locations = [] } = useFetchLocations(organisation.id);
 
-  const filteredChildren = useMemo(() => {
-    const query = searchQuery.trim().toLowerCase();
+  const childrenLocations = useMemo(
+    () => locations.filter((item) => item.parent_id === parentId),
+    [locations, parentId],
+  );
 
-    if (!showSearch || !query) {
-      return childrenLocations;
-    }
-
-    return childrenLocations.filter((child) => child.name.toLowerCase().includes(query));
-  }, [childrenLocations, searchQuery, showSearch]);
+  const search = useTextFilter(childrenLocations, getSearchText, { minItems: SEARCH_THRESHOLD });
 
   return (
     <section aria-labelledby="sub-locations-heading" className="space-y-4">
@@ -41,78 +36,49 @@ export function LocationChildrenSection({ location, childrenLocations }: Locatio
           Sub-locations
         </h2>
 
-        {showSearch && (
-          <div className="relative w-full sm:w-64">
-            <MagnifyingGlassIcon
-              size={14}
-              className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
-              aria-hidden="true"
-            />
-            <Input
-              type="search"
-              placeholder="Filter by name"
-              value={searchQuery}
-              onChange={(e) => setSearchQuery(e.target.value)}
-              className="h-8 pl-8 text-xs"
-              aria-label="Filter sub-locations by name"
-            />
-          </div>
+        {search.isSearchable && (
+          <SectionSearch value={search.query} onChange={search.setQuery} label="Filter sub-locations" />
         )}
       </div>
 
-      <SubLocationsContent
-        hasChildren={childrenLocations.length > 0}
-        locations={filteredChildren}
-        searchQuery={searchQuery.trim()}
-        onClearSearch={() => setSearchQuery('')}
-        canCreate={can.create}
-        onCreate={() => openCreate(location.id)}
-      />
+      {getContent()}
     </section>
+  );
+
+  function getContent() {
+    if (childrenLocations.length === 0) {
+      return <NoSubLocations parentId={parentId} />;
+    }
+
+    if (search.filtered.length === 0) {
+      return <EmptySearchResult query={search.trimmedQuery} onClear={search.clear} />;
+    }
+
+    return <SubLocationList locations={search.filtered} />;
+  }
+}
+
+function NoSubLocations({ parentId }: { parentId: string }) {
+  const { openCreate, can } = useLocationActions();
+
+  return (
+    <EmptyState
+      title="No sub-locations yet"
+      description="Add sub-locations to manage devices."
+      variant="card"
+      action={
+        can.create ? (
+          <Button size="sm" onClick={() => openCreate(parentId)}>
+            <PlusIcon aria-hidden="true" />
+            Add sub-location
+          </Button>
+        ) : undefined
+      }
+    />
   );
 }
 
-interface SubLocationsContentProps {
-  hasChildren: boolean;
-  locations: Location[];
-  searchQuery: string;
-  onClearSearch: () => void;
-  canCreate: boolean;
-  onCreate: () => void;
-}
-
-function SubLocationsContent({
-  hasChildren,
-  locations,
-  searchQuery,
-  onClearSearch,
-  canCreate,
-  onCreate,
-}: SubLocationsContentProps) {
-  const navigate = useNavigate();
-
-  if (!hasChildren) {
-    return (
-      <EmptyState
-        title="No sub-locations yet"
-        description="Add sub-locations to manage devices."
-        variant="card"
-        action={
-          canCreate ? (
-            <Button size="sm" onClick={onCreate} className="h-8 gap-1.5 px-3 text-xs">
-              <PlusIcon size={14} weight="bold" aria-hidden="true" />
-              Add sub-location
-            </Button>
-          ) : undefined
-        }
-      />
-    );
-  }
-
-  if (locations.length === 0) {
-    return <EmptySearchResult query={searchQuery} onClear={onClearSearch} />;
-  }
-
+function SubLocationList({ locations }: { locations: Location[] }) {
   return (
     <ul className="border-border/70 bg-card divide-border/60 divide-y overflow-hidden rounded-lg border shadow-xs">
       {locations.map((child) => {
@@ -120,25 +86,15 @@ function SubLocationsContent({
 
         return (
           <li key={child.id}>
-            <button
-              type="button"
-              onClick={() => void navigate(`/locations/${child.id}`)}
-              aria-label={`Open ${child.name}, ${type.label.toLowerCase()}`}
-              className="hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-ring group flex w-full cursor-pointer items-center justify-between gap-4 px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
+            <Link
+              to={`/locations/${child.id}`}
+              className="hover:bg-muted/50 focus-visible:bg-muted/50 focus-visible:ring-ring group flex w-full items-center justify-between gap-4 px-4 py-3 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none focus-visible:ring-inset"
             >
-              <div className="flex min-w-0 items-center gap-3">
-                <span
-                  className="border-border/60 bg-muted/40 flex size-8 shrink-0 items-center justify-center rounded-md border"
-                  aria-hidden="true"
-                >
-                  <LocationTypeIcon location={child} className="text-primary" />
+              <div className="min-w-0">
+                <span className="text-foreground block truncate text-sm font-medium">{child.name}</span>
+                <span className="text-muted-foreground block truncate text-xs">
+                  {type.label} · {type.hint}
                 </span>
-                <div className="min-w-0">
-                  <span className="text-foreground block truncate text-sm font-medium">{child.name}</span>
-                  <span className="text-muted-foreground block truncate text-xs">
-                    {type.label} · {type.hint}
-                  </span>
-                </div>
               </div>
 
               <CaretRightIcon
@@ -146,7 +102,7 @@ function SubLocationsContent({
                 className="text-muted-foreground/70 group-hover:text-muted-foreground shrink-0 transition-colors"
                 aria-hidden="true"
               />
-            </button>
+            </Link>
           </li>
         );
       })}

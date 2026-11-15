@@ -19,26 +19,34 @@ const RESOURCE_LABELS: [Resource, string][] = [
   ['dashboard', 'Dashboards'],
 ];
 
+export const ACCESS_COLUMNS = [
+  { id: 'read', label: 'View', actions: ['read'] },
+  { id: 'create', label: 'Create', actions: ['create'] },
+  { id: 'update', label: 'Edit', actions: ['update'] },
+  { id: 'delete', label: 'Delete', actions: ['delete', 'cancel'] },
+] as const;
+
+/** `undefined` when the resource has no such action, otherwise whether it is allowed. */
+export type AccessCell = boolean | undefined;
+
 export type AccessRow = {
   resource: Resource;
   label: string;
-  actions: string[];
+  cells: AccessCell[];
 };
 
-/** Each labelled resource with the actions the checker allows; resources with none are dropped. */
-export function getAccessRows(can: (permissions: Permissions) => boolean): AccessRow[] {
-  const rows: AccessRow[] = [];
+export function getAccessMatrix(can: (permissions: Permissions) => boolean): AccessRow[] {
+  return RESOURCE_LABELS.map(([resource, label]) => {
+    const available: readonly string[] = statements[resource];
 
-  for (const [resource, label] of RESOURCE_LABELS) {
-    const actions = statements[resource].filter((action) => can({ [resource]: [action] }));
+    const cells = ACCESS_COLUMNS.map((column) => {
+      const action = column.actions.find((item) => available.includes(item));
 
-    if (actions.length === 0) {
-      continue;
-    }
-    rows.push({ resource, label, actions });
-  }
+      return action === undefined ? undefined : can({ [resource]: [action] });
+    });
 
-  return rows;
+    return { resource, label, cells };
+  });
 }
 
 export function isPendingInvitation(invitation: InvitationLike, now = new Date()): boolean {
@@ -91,24 +99,32 @@ export function canEditMemberRole({
   return viewerIsOwner || !hasRole(targetRole, OWNER);
 }
 
-export function canRemoveMember({
+/** Why the remove action is unavailable, or `null` when it is allowed. */
+export function removeBlockedReason({
   canRemove,
   isSelf,
   targetRole,
   viewerIsOwner,
   ownerCount,
-}: TargetRules & { canRemove: boolean; ownerCount: number }) {
-  if (!canRemove || isSelf) {
-    return false;
+}: TargetRules & { canRemove: boolean; ownerCount: number }): string | null {
+  if (!canRemove) {
+    return "You don't have permission to remove members";
+  }
+  if (isSelf) {
+    return "You can't remove yourself";
   }
   if (!hasRole(targetRole, OWNER)) {
-    return true;
+    return null;
   }
   if (ownerCount <= 1) {
-    return false;
+    return "The only owner can't be removed";
   }
 
-  return viewerIsOwner;
+  return viewerIsOwner ? null : 'Only owners can remove other owners';
+}
+
+export function canRemoveMember(rules: TargetRules & { canRemove: boolean; ownerCount: number }) {
+  return removeBlockedReason(rules) === null;
 }
 
 export function canResendInvitation({

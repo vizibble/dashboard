@@ -1,26 +1,21 @@
 import { ArrowRightIcon } from '@phosphor-icons/react';
 
-import type { CreateFormValues } from '@/app/pages/templates/shared/hooks/use-template-create';
+import type { useTemplateCreate } from '@/app/pages/templates/shared/hooks/use-template-create';
 import { Button } from '@/app/shared/components/ui/button';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/app/shared/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/app/shared/components/ui/field';
 import { Input } from '@/app/shared/components/ui/input';
 import { Textarea } from '@/app/shared/components/ui/textarea';
-import type { UseFormReturn } from 'react-hook-form';
 
 const DETAILS_FORM_ID = 'template-create-details-form';
 
-interface DetailsStepProps {
-  form: UseFormReturn<CreateFormValues>;
-  isSubmitting: boolean;
-  onSubmit: (event: React.FormEvent<HTMLFormElement>) => void;
-  onCancel: () => void;
-}
+export function DetailsStep({ create }: { create: ReturnType<typeof useTemplateCreate> }) {
+  const { form, submitDetails, closeDialog } = create;
 
-export function DetailsStep({ form, isSubmitting, onSubmit, onCancel }: DetailsStepProps) {
   const {
     register,
-    formState: { errors },
+    handleSubmit,
+    formState: { errors, isSubmitting },
   } = form;
 
   return (
@@ -30,7 +25,12 @@ export function DetailsStep({ form, isSubmitting, onSubmit, onCancel }: DetailsS
       </DialogHeader>
 
       <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 py-1">
-        <form id={DETAILS_FORM_ID} onSubmit={onSubmit} className="space-y-4" noValidate>
+        <form
+          id={DETAILS_FORM_ID}
+          onSubmit={(event) => void handleSubmit(submitDetails)(event)}
+          className="space-y-4"
+          noValidate
+        >
           <Field>
             <FieldLabel htmlFor="template-name" required>
               Name
@@ -69,7 +69,7 @@ export function DetailsStep({ form, isSubmitting, onSubmit, onCancel }: DetailsS
       </div>
 
       <DialogFooter>
-        <Button type="button" variant="destructive" disabled={isSubmitting} onClick={onCancel}>
+        <Button type="button" variant="destructive" disabled={isSubmitting} onClick={closeDialog}>
           Cancel
         </Button>
         <Button type="submit" form={DETAILS_FORM_ID} loading={isSubmitting} loadingText="Next…">

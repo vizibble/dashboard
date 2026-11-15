@@ -9,7 +9,7 @@ import { SOURCE_MODES } from '@/app/pages/dashboards/shared/lib/widget-input';
 import type { DashboardDetail } from '@/app/pages/dashboards/shared/types';
 import { useFetchDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
 import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
-import { getLocationType, LocationTypeIcon } from '@/app/pages/locations/shared/lib/location-type';
+import { getLocationType } from '@/app/pages/locations/shared/lib/location-type';
 import { Field, FieldLabel } from '@/app/shared/components/ui/field';
 import {
   Select,
@@ -126,7 +126,6 @@ export function WidgetSourceFields({ dashboard, editor }: WidgetSourceFieldsProp
             <SelectContent>
               {locationOptions.map((location) => (
                 <SelectItem key={location.id} value={location.id}>
-                  <LocationTypeIcon location={location.location} className="text-primary" />
                   {location.label}
                 </SelectItem>
               ))}

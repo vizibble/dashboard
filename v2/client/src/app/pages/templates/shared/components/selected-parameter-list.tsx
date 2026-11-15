@@ -1,16 +1,13 @@
 import { TrashIcon } from '@phosphor-icons/react';
 
 import { ParameterLabel } from '@/app/pages/templates/shared/components/parameter-label';
+import { useParameterSearchContext } from '@/app/pages/templates/shared/context/parameter-search-context';
 import type { TemplateParameterInput } from '@/app/pages/templates/shared/types';
 import { Button } from '@/app/shared/components/ui/button';
 
-type SelectedParameterListProps = {
-  parameters: TemplateParameterInput[];
-  disabled?: boolean;
-  onRemove: (key: string) => void;
-};
+export function SelectedParameterList({ parameters }: { parameters: TemplateParameterInput[] }) {
+  const { disabled, remove: onRemove } = useParameterSearchContext();
 
-export function SelectedParameterList({ parameters, disabled, onRemove }: SelectedParameterListProps) {
   if (parameters.length === 0) {
     return (
       <div className="border-border/80 text-muted-foreground flex flex-col items-center justify-center rounded-lg border border-dashed px-4 py-8 text-center">

@@ -189,7 +189,7 @@ function DashboardForm({
         </div>
         {errors.root?.message && <FieldError>{errors.root.message}</FieldError>}
         <DialogFooter>
-          <Button type="button" variant="outline" onClick={onClose} disabled={isSaving}>
+          <Button type="button" variant="destructive" onClick={onClose} disabled={isSaving}>
             Cancel
           </Button>
           <Button type="submit" loading={isSaving} loadingText={existing ? 'Saving…' : 'Creating…'}>

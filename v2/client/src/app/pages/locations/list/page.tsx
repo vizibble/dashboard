@@ -1,5 +1,5 @@
 import { PlusIcon } from '@phosphor-icons/react';
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { LocationTree } from '@/app/pages/locations/list/components/location-tree';
@@ -8,11 +8,13 @@ import { useLocationActions } from '@/app/pages/locations/shared/hooks/use-locat
 import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
 import {
   buildLocationTree,
+  countLocationTree,
+  filterLocationTree,
   type LocationTreeNode,
 } from '@/app/pages/locations/shared/lib/build-location-tree';
 
 import { CustomLocationIcon } from '@/app/shared/components/icons/nav-icons';
-import { ListMessage, ListView } from '@/app/shared/components/layout/list-view';
+import { ListMessage, ListNoMatch, ListView } from '@/app/shared/components/layout/list-view';
 import { PageContainer } from '@/app/shared/components/layout/page-container';
 import { PageHeader } from '@/app/shared/components/layout/page-header';
 import { EmptyState } from '@/app/shared/components/states/empty-state';
@@ -25,15 +27,15 @@ export function LocationsTreePage() {
 
   const { openCreate, can } = useLocationActions();
 
-  const {
-    data: locations = [],
-    isLoading,
-    isFetching,
-    isError,
-    refetch,
-  } = useFetchLocations(organisation.id);
+  const { data: locations = [], isLoading, isFetching } = useFetchLocations(organisation.id);
+
+  const [search, setSearch] = useState('');
 
   const tree = useMemo(() => buildLocationTree(locations), [locations]);
+
+  const visibleTree = useMemo(() => filterLocationTree(tree, search), [tree, search]);
+
+  const isSearching = search.trim().length > 0;
 
   return (
     <PageContainer>
@@ -49,18 +51,22 @@ export function LocationsTreePage() {
         }
       />
       <ListView
-        count={locations.length > 0 ? { shown: locations.length, total: locations.length } : undefined}
+        search={
+          locations.length > 0
+            ? { value: search, onChange: setSearch, placeholder: 'Search locations…' }
+            : undefined
+        }
+        count={
+          locations.length > 0
+            ? {
+                shown: isSearching ? countLocationTree(visibleTree) : locations.length,
+                total: locations.length,
+              }
+            : undefined
+        }
         isRefetching={!isLoading && isFetching}
       >
-        <LocationsContent
-          isLoading={isLoading}
-          isError={isError}
-          isRetrying={isFetching}
-          onRetry={() => void refetch()}
-          tree={tree}
-          canCreate={can.create}
-          onCreate={() => openCreate()}
-        />
+        <LocationsContent tree={visibleTree} searchQuery={search} onClearSearch={() => setSearch('')} />
       </ListView>
       <LocationDialogs />
     </PageContainer>
@@ -68,24 +74,25 @@ export function LocationsTreePage() {
 }
 
 interface LocationsContentProps {
-  isLoading: boolean;
-  isError: boolean;
-  isRetrying: boolean;
-  onRetry: () => void;
+  /** The tree after search filtering. */
   tree: LocationTreeNode[];
-  canCreate: boolean;
-  onCreate: () => void;
+  searchQuery: string;
+  onClearSearch: () => void;
 }
 
-function LocationsContent({
-  isLoading,
-  isError,
-  isRetrying,
-  onRetry,
-  tree,
-  canCreate,
-  onCreate,
-}: LocationsContentProps) {
+function LocationsContent({ tree, searchQuery, onClearSearch }: LocationsContentProps) {
+  const { organisation } = useOrganisationContext();
+
+  const { openCreate, can } = useLocationActions();
+
+  const {
+    data: locations = [],
+    isLoading,
+    isError,
+    isFetching,
+    refetch,
+  } = useFetchLocations(organisation.id);
+
   if (isLoading) {
     return <TreeSkeleton />;
   }
@@ -96,14 +103,14 @@ function LocationsContent({
         <ErrorState
           title="Unable to load locations"
           message="We couldn't retrieve your locations. Please verify your connection and try again."
-          onRetry={onRetry}
-          isRetrying={isRetrying}
+          onRetry={() => void refetch()}
+          isRetrying={isFetching}
         />
       </ListMessage>
     );
   }
 
-  if (tree.length === 0) {
+  if (locations.length === 0) {
     return (
       <ListMessage>
         <EmptyState
@@ -111,9 +118,9 @@ function LocationsContent({
           title="No locations yet"
           description="Create your first location."
           action={
-            canCreate ? (
-              <Button onClick={onCreate} className="gap-1.5 text-xs font-medium">
-                <PlusIcon size={14} weight="bold" aria-hidden="true" />
+            can.create ? (
+              <Button onClick={() => openCreate()}>
+                <PlusIcon aria-hidden="true" />
                 Add location
               </Button>
             ) : undefined
@@ -123,9 +130,9 @@ function LocationsContent({
     );
   }
 
-  return (
-    <div className="p-2">
-      <LocationTree nodes={tree} />
-    </div>
-  );
+  if (tree.length === 0) {
+    return <ListNoMatch query={searchQuery} onClear={onClearSearch} />;
+  }
+
+  return <LocationTree nodes={tree} forceExpanded={searchQuery.trim().length > 0} />;
 }

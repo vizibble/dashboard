@@ -1,11 +1,11 @@
 import { PlusIcon } from '@phosphor-icons/react';
-import { useMemo, useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { TemplatesTable } from '@/app/pages/templates/list/components/templates-table';
 import { TemplateDialogs } from '@/app/pages/templates/shared/components/template-dialogs';
 import { useTemplateActions } from '@/app/pages/templates/shared/hooks/use-template-actions';
 import { useFetchTemplates } from '@/app/pages/templates/shared/hooks/use-template-queries';
+import type { TemplateSummary } from '@/app/pages/templates/shared/types';
 import { ListMessage, ListNoMatch, ListView } from '@/app/shared/components/layout/list-view';
 import { PageContainer } from '@/app/shared/components/layout/page-container';
 import { PageHeader } from '@/app/shared/components/layout/page-header';
@@ -13,6 +13,9 @@ import { EmptyState } from '@/app/shared/components/states/empty-state';
 import { ErrorState } from '@/app/shared/components/states/error-state';
 import { TableSkeleton } from '@/app/shared/components/states/table-skeleton';
 import { Button } from '@/app/shared/components/ui/button';
+import { useTextFilter } from '@/app/shared/hooks/use-text-filter';
+
+const getSearchText = (template: TemplateSummary) => [template.name, template.description];
 
 export function TemplatesListPage() {
   const { organisation } = useOrganisationContext();
@@ -27,20 +30,11 @@ export function TemplatesListPage() {
     refetch,
   } = useFetchTemplates(organisation.id);
 
-  const [search, setSearch] = useState('');
-
-  const visibleTemplates = useMemo(() => {
-    const query = search.trim().toLowerCase();
-
-    if (!query) {
-      return templates;
-    }
-
-    return templates.filter(
-      (template) =>
-        template.name.toLowerCase().includes(query) || template.description?.toLowerCase().includes(query),
-    );
-  }, [search, templates]);
+  const {
+    query: search,
+    setQuery: setSearch,
+    filtered: visibleTemplates,
+  } = useTextFilter(templates, getSearchText);
 
   const templateSkeletonColumns = [
     { id: 'name', header: 'Name', skeletonClassName: 'w-36' },
@@ -78,7 +72,7 @@ export function TemplatesListPage() {
         <ListMessage>
           <EmptyState
             title="No templates yet"
-            description="Create a template ."
+            description="Templates define the readings a type of device sends."
             action={
               can.create ? (
                 <Button onClick={openCreate}>

@@ -17,6 +17,8 @@
     }
   },
   "scripts": {
+    "build": "bun --filter '@vizibble/client' build",
+    "typecheck": "bun --filter '*' typecheck",
     "format": "bun --filter '*' format"
   },
   "overrides": {

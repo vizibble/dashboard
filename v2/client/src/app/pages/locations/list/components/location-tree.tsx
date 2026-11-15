@@ -1,63 +1,200 @@
-import { CaretDownIcon, CaretRightIcon, PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
-import { useState } from 'react';
-import { Link } from 'react-router-dom';
+import {
+  CaretDownIcon,
+  CaretRightIcon,
+  DotsThreeIcon,
+  PencilSimpleIcon,
+  PlusIcon,
+  TrashIcon,
+} from '@phosphor-icons/react';
+import type { KeyboardEvent } from 'react';
+import { useRef, useState } from 'react';
+import { Link, useNavigate } from 'react-router-dom';
 
 import { useLocationActions } from '@/app/pages/locations/shared/hooks/use-location-actions';
 import type { LocationTreeNode } from '@/app/pages/locations/shared/lib/build-location-tree';
 import { getLocationType } from '@/app/pages/locations/shared/lib/location-type';
 import { RowActions } from '@/app/shared/components/row-actions';
+import { Button } from '@/app/shared/components/ui/button';
 
 interface LocationTreeProps {
   nodes: LocationTreeNode[];
+  /** Expand everything, e.g. while searching so matches are visible. */
+  forceExpanded?: boolean;
 }
 
-export function LocationTree({ nodes }: LocationTreeProps) {
+interface VisibleItem {
+  id: string;
+  parentId: string | null;
+  hasChildren: boolean;
+  isExpanded: boolean;
+}
+
+/**
+ * WAI-ARIA tree: one tab stop, arrow keys move between rows, Right/Left expand and collapse,
+ * Enter opens the location. Tab from a row reaches that row's actions menu.
+ */
+export function LocationTree({ nodes, forceExpanded = false }: LocationTreeProps) {
+  const navigate = useNavigate();
+
   const { openCreate, openRename, openDelete, can } = useLocationActions();
 
-  // Collapsed state per node (all expanded by default)
+  // All expanded by default
   const [collapsedNodes, setCollapsedNodes] = useState<Record<string, boolean>>({});
 
-  const toggleCollapse = (id: string) => {
-    setCollapsedNodes((prev) => ({ ...prev, [id]: !prev[id] }));
+  const [activeId, setActiveId] = useState<string | null>(null);
+
+  const itemRefs = useRef(new Map<string, HTMLLIElement>());
+
+  const isExpanded = (id: string) => forceExpanded || !collapsedNodes[id];
+
+  const setExpanded = (id: string, expanded: boolean) => {
+    setCollapsedNodes((prev) => ({ ...prev, [id]: !expanded }));
+  };
+
+  // Rows in on-screen order, used for arrow-key movement.
+  const visibleItems: VisibleItem[] = [];
+
+  const collect = (items: LocationTreeNode[], parentId: string | null) => {
+    for (const { location, children } of items) {
+      const expanded = children.length > 0 && isExpanded(location.id);
+
+      visibleItems.push({
+        id: location.id,
+        parentId,
+        hasChildren: children.length > 0,
+        isExpanded: expanded,
+      });
+      if (expanded) {
+        collect(children, location.id);
+      }
+    }
+  };
+
+  collect(nodes, null);
+
+  // Keep exactly one row tabbable even if the active row was filtered or collapsed away.
+  const tabbableId = visibleItems.some((item) => item.id === activeId)
+    ? activeId
+    : (visibleItems[0]?.id ?? null);
+
+  const focusItem = (id: string | undefined) => {
+    if (!id) {
+      return;
+    }
+    setActiveId(id);
+    itemRefs.current.get(id)?.focus();
+  };
+
+  const handleKeyDown = (event: KeyboardEvent<HTMLUListElement>) => {
+    // Only handle keys on the row itself, not on the actions button inside it.
+    const target = event.target;
+
+    if (!(target instanceof HTMLElement) || target.getAttribute('role') !== 'treeitem') {
+      return;
+    }
+
+    const index = visibleItems.findIndex((item) => item.id === target.dataset.id);
+
+    const current = visibleItems[index];
+
+    if (!current) {
+      return;
+    }
+
+    let handled = true;
+
+    switch (event.key) {
+      case 'ArrowDown':
+        focusItem(visibleItems[index + 1]?.id);
+        break;
+      case 'ArrowUp':
+        focusItem(visibleItems[index - 1]?.id);
+        break;
+      case 'Home':
+        focusItem(visibleItems[0]?.id);
+        break;
+      case 'End':
+        focusItem(visibleItems[visibleItems.length - 1]?.id);
+        break;
+      case 'ArrowRight':
+        if (current.hasChildren && !current.isExpanded) {
+          setExpanded(current.id, true);
+        } else if (current.isExpanded) {
+          focusItem(visibleItems[index + 1]?.id);
+        }
+        break;
+      case 'ArrowLeft':
+        if (current.isExpanded && !forceExpanded) {
+          setExpanded(current.id, false);
+        } else if (current.parentId) {
+          focusItem(current.parentId);
+        }
+        break;
+      case 'Enter':
+        void navigate(`/locations/${current.id}`);
+        break;
+      default:
+        handled = false;
+    }
+
+    if (handled) {
+      event.preventDefault();
+    }
   };
 
   const renderNodes = (items: LocationTreeNode[], level: number) =>
-    items.map(({ location, children }) => {
+    items.map(({ location, children }, index) => {
       const hasChildren = children.length > 0;
 
-      const isCollapsed = Boolean(collapsedNodes[location.id]);
+      const expanded = hasChildren && isExpanded(location.id);
 
-      const locationType = getLocationType(location);
+      const isTabbable = tabbableId === location.id;
 
       const canAddChild = can.create && location.can_have_children;
 
       return (
         <li
           key={location.id}
+          ref={(element) => {
+            if (element) {
+              itemRefs.current.set(location.id, element);
+            } else {
+              itemRefs.current.delete(location.id);
+            }
+          }}
           role="treeitem"
+          data-id={location.id}
+          tabIndex={isTabbable ? 0 : -1}
           aria-selected={false}
-          aria-expanded={hasChildren ? !isCollapsed : undefined}
+          aria-expanded={hasChildren ? expanded : undefined}
           aria-level={level}
-          aria-label={`${location.name}, ${locationType.label.toLowerCase()}`}
-          className="relative list-none"
+          aria-setsize={items.length}
+          aria-posinset={index + 1}
+          aria-label={`${location.name}, ${getLocationType(location).label.toLowerCase()}`}
+          onFocus={(event) => {
+            if (event.target === event.currentTarget) {
+              setActiveId(location.id);
+            }
+          }}
+          className="group/item relative list-none focus-visible:outline-none"
         >
-          {/* Row item */}
-          <div className="group hover:bg-muted/50 focus-within:bg-muted/50 flex min-h-10 items-center gap-1.5 px-2 py-1 transition-colors">
+          <div className="hover:bg-muted/50 group-focus-visible/item:bg-muted/50 group-focus-visible/item:ring-ring flex min-h-10 items-center gap-1.5 rounded-md px-2 py-1 transition-colors group-focus-visible/item:ring-2 group-focus-visible/item:ring-inset">
             {hasChildren ? (
               <button
                 type="button"
-                onClick={() => toggleCollapse(location.id)}
-                className="text-muted-foreground focus-visible:ring-ring flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md focus-visible:ring-2 focus-visible:outline-none"
-                aria-label={isCollapsed ? `Expand ${location.name}` : `Collapse ${location.name}`}
+                tabIndex={-1}
+                onClick={() => setExpanded(location.id, !expanded)}
+                disabled={forceExpanded}
+                className="text-muted-foreground flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md disabled:cursor-default"
+                aria-hidden="true"
               >
-                {isCollapsed ? (
-                  <CaretRightIcon size={14} weight="bold" aria-hidden="true" />
+                {expanded ? (
+                  <CaretDownIcon size={14} weight="bold" />
                 ) : (
-                  <CaretDownIcon size={14} weight="bold" aria-hidden="true" />
+                  <CaretRightIcon size={14} weight="bold" />
                 )}
               </button>
             ) : (
-              // Leaf alignment placeholder
               <span aria-hidden="true" className="flex size-7 shrink-0 items-center justify-center">
                 <span className="bg-muted-foreground/40 size-1.5 rounded-full" />
               </span>
@@ -65,14 +202,26 @@ export function LocationTree({ nodes }: LocationTreeProps) {
 
             <Link
               to={`/locations/${location.id}`}
-              className="text-foreground group-hover:text-primary group-focus-within:text-primary focus-visible:text-primary inline-flex min-w-0 flex-1 items-center text-sm font-medium transition-colors focus-visible:outline-none"
+              tabIndex={-1}
+              className="text-foreground hover:text-primary group-focus-visible/item:text-primary inline-flex min-w-0 flex-1 items-center text-sm font-medium transition-colors"
             >
               <span className="min-w-0 truncate">{location.name}</span>
             </Link>
 
-            {/* Menu trigger visible all the time using standard RowActions */}
             <RowActions
               label={location.name}
+              trigger={
+                <Button
+                  size="icon-sm"
+                  variant="ghost"
+                  tabIndex={isTabbable ? 0 : -1}
+                  className="text-muted-foreground hover:bg-muted/80 hover:text-foreground size-8 shrink-0"
+                  aria-label={`Actions for ${location.name}`}
+                  onClick={(event) => event.stopPropagation()}
+                >
+                  <DotsThreeIcon size={18} weight="bold" aria-hidden="true" />
+                </Button>
+              }
               actions={[
                 can.update && {
                   key: 'rename',
@@ -98,12 +247,8 @@ export function LocationTree({ nodes }: LocationTreeProps) {
             />
           </div>
 
-          {hasChildren && !isCollapsed && (
-            <ul
-              role="group"
-              aria-label={`${location.name} sub-locations`}
-              className="border-border/60 ml-3.5 border-l pl-2 sm:ml-4 sm:pl-3"
-            >
+          {expanded && (
+            <ul role="group" className="border-border/60 ml-3.5 border-l pl-2 sm:ml-4 sm:pl-3">
               {renderNodes(children, level + 1)}
             </ul>
           )}
@@ -112,7 +257,7 @@ export function LocationTree({ nodes }: LocationTreeProps) {
     });
 
   return (
-    <ul role="tree" aria-label="Location hierarchy" className="space-y-0.5 p-2">
+    <ul role="tree" aria-label="Location hierarchy" className="space-y-0.5 p-2" onKeyDown={handleKeyDown}>
       {renderNodes(nodes, 1)}
     </ul>
   );

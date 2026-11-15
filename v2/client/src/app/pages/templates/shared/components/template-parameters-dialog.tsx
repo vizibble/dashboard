@@ -58,7 +58,7 @@ export function TemplateParametersDialog() {
         <FieldError>{error}</FieldError>
 
         <DialogFooter>
-          <Button type="button" variant="outline" disabled={isSaving} onClick={closeDialog}>
+          <Button type="button" variant="destructive" disabled={isSaving} onClick={closeDialog}>
             Cancel
           </Button>
 

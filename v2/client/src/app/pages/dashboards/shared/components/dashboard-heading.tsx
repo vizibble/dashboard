@@ -140,7 +140,7 @@ function DashboardActions({
           <PlusIcon aria-hidden="true" />
           Add widget
         </Button>
-        <Button variant="ghost" size="sm" onClick={layout.cancel} disabled={layout.isSaving}>
+        <Button variant="destructive" size="sm" onClick={layout.cancel} disabled={layout.isSaving}>
           Cancel
         </Button>
         <Button size="sm" onClick={() => void layout.save()} disabled={layout.isSaving}>

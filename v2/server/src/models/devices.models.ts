@@ -26,10 +26,22 @@ function selectDevices() {
     );
 }
 
-export function listDevicesQuery(organisationId: string) {
+export function listDevicesQuery(
+  organisationId: string,
+  filters: { locationId?: string; templateId?: string } = {},
+) {
   return selectDevices()
     .where(
-      and(eq(device.organizationId, organisationId), isNull(device.deletedAt)),
+      and(
+        eq(device.organizationId, organisationId),
+        isNull(device.deletedAt),
+        filters.locationId
+          ? eq(device.locationId, filters.locationId)
+          : undefined,
+        filters.templateId
+          ? eq(deviceTemplate.id, filters.templateId)
+          : undefined,
+      ),
     )
     .orderBy(device.name);
 }

@@ -81,7 +81,7 @@ app.all(`${API_PREFIX}/auth/*splat`, (req, res) => {
   const forwarded = req.headers["x-forwarded-for"];
   const clientIp =
     typeof forwarded === "string"
-      ? forwarded.split(",")[0].trim()
+      ? forwarded.split(",")[0]?.trim() || "127.0.0.1"
       : req.socket.remoteAddress || "127.0.0.1";
 
   req.headers["x-forwarded-for"] = clientIp;

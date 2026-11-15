@@ -6,7 +6,6 @@ import { useNavigate } from 'react-router-dom';
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useLocationActions } from '@/app/pages/locations/shared/hooks/use-location-actions';
 import { useCreateLocation } from '@/app/pages/locations/shared/hooks/use-location-mutations';
-import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
 import type { LocationFormInput, LocationFormValues } from '@/app/pages/locations/shared/types';
 import { createLocationSchema } from '@vizibble/shared/locations';
 
@@ -30,15 +29,11 @@ export function LocationAddDialog() {
 
   const { organisation } = useOrganisationContext();
 
-  const { action, parentId, closeDialog } = useLocationActions();
-
-  const { data: locations = [] } = useFetchLocations(organisation.id);
+  const { action, parentId, parentLocation, closeDialog } = useLocationActions();
 
   const { isPending: isCreating, mutateAsync } = useCreateLocation(organisation.id);
 
   const isOpen = action === 'create';
-
-  const parentLocation = parentId ? locations.find((l) => l.id === parentId) : null;
 
   const {
     register,
@@ -83,7 +78,7 @@ export function LocationAddDialog() {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to create Location',
+        title: 'Unable to create location',
         description: getErrorMessage(cause),
       });
     }
@@ -148,7 +143,7 @@ export function LocationAddDialog() {
             </Button>
             <Button type="submit" disabled={isCreating}>
               {isCreating && <Spinner className="size-4" />}
-              {isCreating ? 'Creating...' : 'Create Location'}
+              {isCreating ? 'Creating...' : 'Create location'}
             </Button>
           </DialogFooter>
         </form>

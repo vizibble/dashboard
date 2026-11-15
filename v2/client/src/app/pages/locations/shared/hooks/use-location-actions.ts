@@ -1,6 +1,9 @@
 import { usePermissions } from '@/app/pages/(organisation)/shared/hooks/use-permission';
 import { useSearchParams } from 'react-router-dom';
 
+import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
+
 export type LocationActionType = 'create' | 'rename' | 'delete';
 
 const ACTION_PERMISSION = {
@@ -33,6 +36,12 @@ export function useLocationActions() {
   const parentId = searchParams.get('parentId');
 
   const { can: hasPermission } = usePermissions();
+
+  const { organisation } = useOrganisationContext();
+
+  const { data: locations = [] } = useFetchLocations(organisation.id);
+
+  const findLocation = (id: string | null) => (id ? locations.find((item) => item.id === id) : undefined);
 
   const can = {
     create: hasPermission({ location: ['create'] }),
@@ -71,6 +80,10 @@ export function useLocationActions() {
     can,
     targetId,
     parentId,
+    locations,
+    /** The location the open dialog acts on (`?id=`), and the parent for create (`?parentId=`). */
+    location: findLocation(targetId),
+    parentLocation: findLocation(parentId),
     openCreate: (parentLocationId?: string) =>
       setDialogParams({ action: 'create', parentId: parentLocationId }),
     openRename: (locationId: string) => setDialogParams({ action: 'rename', id: locationId }),

@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { analyticsQueries, dashboardQueries } from '@/app/pages/dashboards/shared/queries';
 import { createLocation, deleteLocation, updateLocation } from '@/app/pages/locations/shared/api';
 import { locationQueries } from '@/app/pages/locations/shared/queries';
 import type { LocationFormValues, LocationRenameValues } from '@/app/pages/locations/shared/types';
@@ -71,7 +72,12 @@ export function useDeleteLocation(organisationId: string) {
     },
 
     onSettled: async () => {
-      await queryClient.invalidateQueries({ queryKey: listQueryKey });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: listQueryKey }),
+        // Location-scoped dashboards and analytics go with the location.
+        queryClient.invalidateQueries({ queryKey: dashboardQueries.lists(organisationId) }),
+        queryClient.invalidateQueries({ queryKey: analyticsQueries.all(organisationId) }),
+      ]);
     },
   });
 }

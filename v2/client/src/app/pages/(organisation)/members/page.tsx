@@ -8,7 +8,6 @@ import {
   RoleChangeDialog,
 } from '@/app/pages/(organisation)/members/components/member-confirm-dialogs';
 import { MembersTable } from '@/app/pages/(organisation)/members/components/members-table';
-import { MyAccess } from '@/app/pages/(organisation)/members/components/my-access';
 import { useMemberAccess } from '@/app/pages/(organisation)/members/hooks/use-member-access';
 import { useMemberActions } from '@/app/pages/(organisation)/members/hooks/use-member-actions';
 import {
@@ -51,8 +50,6 @@ export function MembersPage() {
       />
 
       <div className="space-y-6">
-        <MyAccess role={access.myRole} />
-
         <ListView
           search={{ value: search, onChange: setSearch, placeholder: 'Search by name, email or role…' }}
           count={{ shown: visibleMembers.length, total: members.length }}
@@ -77,6 +74,7 @@ export function MembersPage() {
           <InvitationsSection
             access={access}
             invitations={invitations}
+            onInvite={actions.openInvite}
             onResend={(invitation) => void actions.resend(invitation)}
             onCancel={(invitation) => void actions.cancel(invitation)}
             isResending={actions.isResending}

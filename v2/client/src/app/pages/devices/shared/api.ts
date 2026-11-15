@@ -8,6 +8,14 @@ export function getDevices(organisationId: string, signal?: AbortSignal) {
   return api.get(buildPath(routes.devices.collection, { organisationId }), deviceSchema.array(), { signal });
 }
 
+export type DeviceFilter = { location_id: string } | { template_id: string };
+
+export function getFilteredDevices(organisationId: string, filter: DeviceFilter, signal?: AbortSignal) {
+  const path = buildPath(routes.devices.collection, { organisationId });
+
+  return api.get(`${path}?${new URLSearchParams(filter).toString()}`, deviceSchema.array(), { signal });
+}
+
 export function getDevice(organisationId: string, deviceId: string, signal?: AbortSignal) {
   return api.get(buildPath(routes.devices.item, { organisationId, deviceId }), deviceSchema, { signal });
 }

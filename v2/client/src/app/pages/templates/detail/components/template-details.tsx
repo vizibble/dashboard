@@ -1,14 +1,22 @@
-import { PencilSimpleIcon, SlidersHorizontalIcon, TrashIcon } from '@phosphor-icons/react';
-
 import { ParameterLabel } from '@/app/pages/templates/shared/components/parameter-label';
-import { useTemplateActions } from '@/app/pages/templates/shared/hooks/use-template-actions';
 import { DATA_TYPE_LABELS } from '@/app/pages/templates/shared/lib/parameters';
-import type { Template, TemplateParameter } from '@/app/pages/templates/shared/types';
+import type { TemplateParameter } from '@/app/pages/templates/shared/types';
 import { DataTable, type DataTableColumn } from '@/app/shared/components/data-table';
-import { FormField, FormSection, FormView } from '@/app/shared/components/layout/form-view';
+import { Badge } from '@/app/shared/components/ui/badge';
+import { PencilSimpleIcon, SlidersHorizontalIcon, TrashIcon } from '@phosphor-icons/react';
+import { useCallback } from 'react';
+
+import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { DeviceListSection } from '@/app/pages/devices/shared/components/device-list-section';
+import { useFetchFilteredDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
+import type { Device } from '@/app/pages/devices/shared/types';
+import { useLocationLookup } from '@/app/pages/locations/shared/hooks/use-location-queries';
+
+import { useTemplateActions } from '@/app/pages/templates/shared/hooks/use-template-actions';
+import type { Template } from '@/app/pages/templates/shared/types';
+import { FormSection, FormView } from '@/app/shared/components/layout/form-view';
 import { PageHeader, type PageMenuItem } from '@/app/shared/components/layout/page-header';
 import { EmptyState } from '@/app/shared/components/states/empty-state';
-import { Badge } from '@/app/shared/components/ui/badge';
 import { Button } from '@/app/shared/components/ui/button';
 
 const PARAMETER_COLUMNS: DataTableColumn<TemplateParameter>[] = [
@@ -39,8 +47,6 @@ const PARAMETER_COLUMNS: DataTableColumn<TemplateParameter>[] = [
 
 export function TemplateDetails({ template }: { template: Template }) {
   const { openEdit, openDelete, openParameters, can } = useTemplateActions();
-
-  const devices = template.device_count;
 
   const menu: PageMenuItem[] = [];
 
@@ -77,12 +83,6 @@ export function TemplateDetails({ template }: { template: Template }) {
       />
 
       <FormView>
-        <FormSection title="Details" columns={3}>
-          <FormField label="Name">{template.name}</FormField>
-          <FormField label="Parameters">{template.parameters.length}</FormField>
-          <FormField label="Devices">{devices}</FormField>
-        </FormSection>
-
         <FormSection title={`Parameters (${template.parameters.length})`} columns={1}>
           {template.parameters.length === 0 ? (
             <EmptyState
@@ -107,6 +107,30 @@ export function TemplateDetails({ template }: { template: Template }) {
           )}
         </FormSection>
       </FormView>
+
+      <TemplateDevicesSection templateId={template.id} />
     </>
+  );
+}
+
+/** Devices built from this template, each labelled with the spot it sits in. */
+function TemplateDevicesSection({ templateId }: { templateId: string }) {
+  const { organisation } = useOrganisationContext();
+
+  const query = useFetchFilteredDevices(organisation.id, { template_id: templateId });
+
+  const { getPathLabel } = useLocationLookup();
+
+  const getSpotPath = useCallback((device: Device) => getPathLabel(device.location_id), [getPathLabel]);
+
+  return (
+    <DeviceListSection
+      query={query}
+      getSubtitle={getSpotPath}
+      empty={{
+        title: 'No devices use this template',
+        description: 'Devices registered with this template will appear here.',
+      }}
+    />
   );
 }

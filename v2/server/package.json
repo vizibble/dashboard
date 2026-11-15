@@ -35,6 +35,7 @@
     "start": "bun src/index.ts",
     "worker": "bun src/worker.ts",
     "worker:dev": "bun --watch src/worker.ts",
+    "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
     "format": "bunx prettier . --write"

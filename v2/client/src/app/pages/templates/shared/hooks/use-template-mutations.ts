@@ -1,5 +1,6 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { analyticsQueries, dashboardQueries } from '@/app/pages/dashboards/shared/queries';
 import { deviceQueries } from '@/app/pages/devices/shared/queries';
 import {
   createMetricDefinition,
@@ -48,8 +49,9 @@ export function useUpdateTemplate(organisationId: string) {
     onSuccess: async (template) => {
       await Promise.all([
         storeTemplate(template),
-        // Devices show their template's name.
+        // Devices and device status show their template's name.
         queryClient.invalidateQueries({ queryKey: deviceQueries.all(organisationId) }),
+        queryClient.invalidateQueries({ queryKey: analyticsQueries.all(organisationId) }),
       ]);
     },
   });
@@ -57,12 +59,20 @@ export function useUpdateTemplate(organisationId: string) {
 
 /** Replaces a template's parameters. Devices using it pick up the change automatically. */
 export function useReplaceTemplateParameters(organisationId: string) {
+  const queryClient = useQueryClient();
+
   const storeTemplate = useStoreTemplate(organisationId);
 
   return useMutation({
     mutationFn: ({ templateId, parameters }: { templateId: string; parameters: TemplateParameterInput[] }) =>
       replaceTemplateParameters(organisationId, templateId, parameters),
-    onSuccess: storeTemplate,
+    onSuccess: async (template) => {
+      await Promise.all([
+        storeTemplate(template),
+        // Parameters define which metrics dashboards can chart.
+        queryClient.invalidateQueries({ queryKey: analyticsQueries.all(organisationId) }),
+      ]);
+    },
   });
 }
 
@@ -77,7 +87,12 @@ export function useDeleteTemplate(organisationId: string) {
         queryKey: templateQueries.detail(organisationId, templateId).queryKey,
         exact: true,
       });
-      await queryClient.invalidateQueries({ queryKey: templateQueries.list(organisationId).queryKey });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: templateQueries.list(organisationId).queryKey }),
+        // Template-scoped dashboards and analytics go with the template.
+        queryClient.invalidateQueries({ queryKey: dashboardQueries.lists(organisationId) }),
+        queryClient.invalidateQueries({ queryKey: analyticsQueries.all(organisationId) }),
+      ]);
     },
   });
 }
@@ -88,7 +103,12 @@ export function useCreateMetricDefinition(organisationId: string) {
 
   return useMutation({
     mutationFn: (values: CreateMetricDefinitionInput) => createMetricDefinition(organisationId, values),
-    onSuccess: () =>
-      queryClient.invalidateQueries({ queryKey: templateQueries.catalogue(organisationId).queryKey }),
+    onSuccess: async (definition) => {
+      // Show the new parameter in the picker right away, then confirm with the server.
+      queryClient.setQueryData(templateQueries.catalogue(organisationId).queryKey, (current) =>
+        current ? [...current, definition] : current,
+      );
+      await queryClient.invalidateQueries({ queryKey: templateQueries.catalogue(organisationId).queryKey });
+    },
   });
 }

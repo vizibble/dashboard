@@ -66,7 +66,7 @@ function SidebarLink({ item }: { item: NavItem }) {
             'transition-interactive press focus-visible:outline-none',
             'focus-visible:ring-ring focus-visible:ring-2',
             isActive
-              ? 'text-accent-foreground'
+              ? 'text-accent-foreground font-medium'
               : 'text-muted-foreground hover:bg-accent/60 hover:text-foreground',
           ].join(' ')}
         >
@@ -75,10 +75,10 @@ function SidebarLink({ item }: { item: NavItem }) {
               layoutId="sidebar-active-indicator"
               transition={spring.indicator}
               aria-hidden="true"
-              className="bg-primary absolute top-3 -left-1 h-5 w-0.5 rounded-r-full"
+              className="bg-accent ring-primary/25 absolute inset-0 rounded-xl ring-1"
             />
           )}
-          <item.icon size={21} aria-hidden="true" />
+          <item.icon size={21} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" className="relative" />
         </NavLink>
       </TooltipTrigger>
       <TooltipContent side="right" sideOffset={8}>

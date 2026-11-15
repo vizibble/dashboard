@@ -3,9 +3,9 @@ import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { useFetchFilteredDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
 import { useLocationActions } from '@/app/pages/locations/shared/hooks/use-location-actions';
 import { useDeleteLocation } from '@/app/pages/locations/shared/hooks/use-location-mutations';
-import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
 
 import { Button } from '@/app/shared/components/ui/button';
 import {
@@ -27,13 +27,9 @@ export function LocationDeleteDialog() {
 
   const { organisation } = useOrganisationContext();
 
-  const { action, targetId, closeDialog } = useLocationActions();
-
-  const { data: locations = [] } = useFetchLocations(organisation.id);
+  const { action, location, locations, closeDialog } = useLocationActions();
 
   const { mutateAsync, isPending: isDeleting } = useDeleteLocation(organisation.id);
-
-  const location = targetId ? locations.find((item) => item.id === targetId) : null;
 
   const isOpen = action === 'delete' && Boolean(location);
 
@@ -47,7 +43,22 @@ export function LocationDeleteDialog() {
 
   const hasChildren = directChildCount > 0;
 
-  const canConfirm = !hasChildren;
+  // The server refuses to delete a spot that still has devices, so check up front.
+  const isSpot = Boolean(location && !location.can_have_children);
+
+  const devicesQuery = useFetchFilteredDevices(
+    organisation.id,
+    { location_id: location?.id ?? '' },
+    isOpen && isSpot,
+  );
+
+  const deviceCount = devicesQuery.data?.length ?? 0;
+
+  const hasDevices = deviceCount > 0;
+
+  const isCheckingDevices = isSpot && devicesQuery.isPending;
+
+  const canConfirm = !hasChildren && !hasDevices && !isCheckingDevices;
 
   const handleOpenChange = (open: boolean) => {
     if (!open && !isDeleting) {
@@ -59,7 +70,7 @@ export function LocationDeleteDialog() {
     if (!location || !canConfirm) {
       return;
     }
-    const { id, name } = location;
+    const { id, name, parent_id: parentId } = location;
 
     try {
       await mutateAsync(id);
@@ -70,12 +81,12 @@ export function LocationDeleteDialog() {
         description: `"${name}" has been permanently deleted.`,
       });
       if (activeLocationId === id) {
-        void navigate('/locations', { replace: true });
+        void navigate(parentId ? `/locations/${parentId}` : '/locations', { replace: true });
       }
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to delete Location',
+        title: 'Unable to delete location',
         description: getErrorMessage(cause),
       });
     }
@@ -85,9 +96,11 @@ export function LocationDeleteDialog() {
     <Dialog open={isOpen} onOpenChange={handleOpenChange}>
       <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
         <DialogHeader className="px-6 pt-6">
-          <DialogTitle className="flex items-center gap-2 pt-2">Delete Location?</DialogTitle>
+          <DialogTitle className="flex items-center gap-2 pt-2">
+            Delete {location ? `"${location.name}"` : 'location'}?
+          </DialogTitle>
           <DialogDescription>
-            This action cannot be undone. It will permanently remove this Location from your organization.
+            This action cannot be undone. It will permanently remove this location from your organisation.
           </DialogDescription>
         </DialogHeader>
 
@@ -114,8 +127,29 @@ export function LocationDeleteDialog() {
           </div>
         )}
 
+        {hasDevices && (
+          <div className="px-6 pt-4">
+            <div
+              role="alert"
+              className="border-destructive/30 bg-destructive/10 text-destructive flex items-start gap-3 rounded-lg border p-3.5 text-xs leading-relaxed"
+            >
+              <WarningCircleIcon size={18} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
+              <div>
+                <p className="text-destructive font-semibold">Cannot delete a spot that has devices</p>
+                <p className="text-muted-foreground mt-1">
+                  This spot currently has{' '}
+                  <span className="text-foreground font-semibold">
+                    {deviceCount} {deviceCount === 1 ? 'device' : 'devices'}
+                  </span>
+                  . Move or delete them before deleting this spot.
+                </p>
+              </div>
+            </div>
+          </div>
+        )}
+
         <DialogFooter className="border-border mt-6 gap-2 border-t px-6 py-4 sm:justify-end">
-          <Button type="button" disabled={isDeleting} onClick={closeDialog}>
+          <Button type="button" variant="destructive" disabled={isDeleting} onClick={closeDialog}>
             Cancel
           </Button>
           <Button
@@ -130,7 +164,7 @@ export function LocationDeleteDialog() {
                 Deleting...
               </>
             ) : (
-              'Delete Location'
+              'Delete location'
             )}
           </Button>
         </DialogFooter>

@@ -26,8 +26,10 @@ export function TemplateDeleteDialog() {
 
   const template = isOpen ? templates.find((item) => item.id === targetId) : undefined;
 
+  const isInUse = (template?.device_count ?? 0) > 0;
+
   const handleDelete = async () => {
-    if (!template) return;
+    if (!template || isInUse) return;
 
     try {
       await deleteTemplate(template.id);
@@ -58,14 +60,21 @@ export function TemplateDeleteDialog() {
       onClose={closeDialog}
       onConfirm={() => void handleDelete()}
       title="Delete template?"
-      description={
-        template
-          ? `"${template.name}" will be deleted. Templates that devices still use can't be deleted.`
-          : ''
-      }
+      description={template ? `"${template.name}" will be permanently deleted.` : ''}
+      confirmDisabled={isInUse}
       confirmLabel="Delete template"
       destructive
       isPending={isDeleting}
-    />
+    >
+      {template && isInUse && (
+        <p
+          role="alert"
+          className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border p-3.5 text-xs"
+        >
+          {template.device_count} {template.device_count === 1 ? 'device uses' : 'devices use'} this template.
+          Move them to another template or delete them first.
+        </p>
+      )}
+    </ConfirmDialog>
   );
 }

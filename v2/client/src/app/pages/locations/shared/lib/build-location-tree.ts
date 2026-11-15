@@ -52,3 +52,27 @@ export function buildLocationTree(locations: Location[]): LocationTreeNode[] {
 
   return tree;
 }
+
+/** Keeps nodes whose name matches, plus the ancestors needed to show where they sit. */
+export function filterLocationTree(nodes: LocationTreeNode[], query: string): LocationTreeNode[] {
+  const needle = query.trim().toLowerCase();
+
+  if (!needle) {
+    return nodes;
+  }
+
+  return nodes.flatMap((node) => {
+    // A matching area keeps its whole subtree so its contents stay browsable.
+    if (node.location.name.toLowerCase().includes(needle)) {
+      return [node];
+    }
+
+    const children = filterLocationTree(node.children, needle);
+
+    return children.length > 0 ? [{ ...node, children }] : [];
+  });
+}
+
+export function countLocationTree(nodes: LocationTreeNode[]): number {
+  return nodes.reduce((total, node) => total + 1 + countLocationTree(node.children), 0);
+}

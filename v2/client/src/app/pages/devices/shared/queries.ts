@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 
-import { getDevice, getDevices } from '@/app/pages/devices/shared/api';
+import { type DeviceFilter, getDevice, getDevices, getFilteredDevices } from '@/app/pages/devices/shared/api';
 
 /** Query definitions for devices. Keys: ['devices', organisationId, scope, ...params]. */
 export const deviceQueries = {
@@ -9,6 +9,12 @@ export const deviceQueries = {
     queryOptions({
       queryKey: [...deviceQueries.all(organisationId), 'list'] as const,
       queryFn: ({ signal }) => getDevices(organisationId, signal),
+    }),
+  /** Lives under 'list' so invalidating the list also refreshes every filtered view. */
+  filtered: (organisationId: string, filter: DeviceFilter) =>
+    queryOptions({
+      queryKey: [...deviceQueries.all(organisationId), 'list', filter] as const,
+      queryFn: ({ signal }) => getFilteredDevices(organisationId, filter, signal),
     }),
   detail: (organisationId: string, deviceId: string) =>
     queryOptions({

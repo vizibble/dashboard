@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 import { z } from 'zod';
@@ -28,13 +28,17 @@ export interface CreatedDeviceState {
 
 export function useDeviceCreate() {
   const navigate = useNavigate();
+
   const { organisation } = useOrganisationContext();
-  const { action, closeDialog } = useDeviceActions();
+
+  const { action, targetId, closeDialog } = useDeviceActions();
 
   const isOpen = action === 'create';
 
   const { data: locations = [] } = useFetchLocations(organisation.id);
+
   const { data: templates = [] } = useFetchTemplates(organisation.id);
+
   const { mutateAsync: create, isPending: isCreating } = useCreateDevice(organisation.id);
 
   const spots = useDeviceSpotOptions(locations);
@@ -45,6 +49,14 @@ export function useDeviceCreate() {
     resolver: zodResolver(deviceCreateSchema),
     defaultValues: { template_id: '', name: '', location_id: '' },
   });
+
+  const presetLocationId = isOpen ? targetId : null;
+
+  useEffect(() => {
+    if (presetLocationId && spots.some((spot) => spot.id === presetLocationId)) {
+      form.setValue('location_id', presetLocationId);
+    }
+  }, [presetLocationId, spots, form]);
 
   const finish = () => {
     if (created) {
@@ -63,11 +75,12 @@ export function useDeviceCreate() {
   const submit = async (values: DeviceCreateFormValues) => {
     try {
       const result = await create({ ...values, name: values.name.trim() });
+
       setCreated({ deviceId: result.id, key: result.device_key });
-      toast({ variant: 'success', title: 'Device registered successfully' });
+      toast({ variant: 'success', title: 'Device added' });
     } catch (cause: unknown) {
       form.setError('root', {
-        message: getErrorMessage(cause, 'Unable to register device.'),
+        message: getErrorMessage(cause, 'Unable to add the device.'),
       });
     }
   };

@@ -73,10 +73,18 @@ export function DeviceStatusStrip({
     }
 
     return (
-      <p className="text-muted-foreground flex flex-wrap items-center gap-2 text-sm">
-        <Indicator tone={TONE[device.status]}>{LABEL[device.status]}</Indicator>
-        Last communication {formatRelative(device.last_seen_at).toLowerCase()}
-      </p>
+      <section aria-label="Device connectivity" className="bg-card grid grid-cols-2 rounded-lg border">
+        <div className="border-r px-4 py-3">
+          <p className="text-muted-foreground text-xs">Status</p>
+          <div className="mt-1 text-sm font-medium">
+            <Indicator tone={TONE[device.status]}>{LABEL[device.status]}</Indicator>
+          </div>
+        </div>
+        <div className="px-4 py-3">
+          <p className="text-muted-foreground text-xs">Last data received</p>
+          <p className="mt-1 text-sm font-medium">{formatRelative(device.last_seen_at)}</p>
+        </div>
+      </section>
     );
   }
 

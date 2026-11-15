@@ -91,7 +91,7 @@ function WidgetEditorForm({ dashboard, filters, editing, onClose }: WidgetEditor
               Back
             </Button>
           )}
-          <Button type="button" variant="ghost" onClick={onClose} disabled={isSaving}>
+          <Button type="button" variant="destructive" onClick={onClose} disabled={isSaving}>
             Cancel
           </Button>
           <Button type="submit" loading={isSaving} loadingText={isLastStep ? savingLabel : 'Next…'}>

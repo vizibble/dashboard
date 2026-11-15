@@ -54,6 +54,7 @@
     "dev": "bun --hot server.ts",
     "start": "NODE_ENV=production bun server.ts",
     "build": "bun run build.ts",
+    "typecheck": "tsc --noEmit",
     "format": "bunx prettier . --write",
     "lint": "eslint .",
     "lint:fix": "eslint . --fix"

@@ -1,34 +1,27 @@
 import { useCallback } from 'react';
 
 import { ParameterPicker } from '@/app/pages/templates/shared/components/parameter-picker';
-import type { CreateFormValues } from '@/app/pages/templates/shared/hooks/use-template-create';
-import type { TemplateParameterInput } from '@/app/pages/templates/shared/types';
+import type { useTemplateCreate } from '@/app/pages/templates/shared/hooks/use-template-create';
 import { Button } from '@/app/shared/components/ui/button';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/app/shared/components/ui/dialog';
 import { FieldError } from '@/app/shared/components/ui/field';
-import type { UseFormReturn } from 'react-hook-form';
 
-interface ParametersStepProps {
-  form: UseFormReturn<CreateFormValues>;
-  templateName: string;
-  parameters: TemplateParameterInput[];
-  onParametersChange: (
-    value: TemplateParameterInput[] | ((prev: TemplateParameterInput[]) => TemplateParameterInput[]),
-  ) => void;
-  isCreating: boolean;
-  onBack: () => void;
-  onCreate: () => void;
-}
+export function ParametersStep({ create }: { create: ReturnType<typeof useTemplateCreate> }) {
+  const {
+    form,
+    pendingName: templateName,
+    parameters,
+    setParameters,
+    isCreating,
+    setStep,
+    createTemplate,
+  } = create;
 
-export function ParametersStep({
-  form,
-  templateName,
-  parameters,
-  onParametersChange,
-  isCreating,
-  onBack,
-  onCreate,
-}: ParametersStepProps) {
+  const handleBack = () => {
+    form.clearErrors('root');
+    setStep('details');
+  };
+
   const focusOnMount = useCallback((node: HTMLHeadingElement | null) => {
     node?.focus();
   }, []);
@@ -42,17 +35,22 @@ export function ParametersStep({
       </DialogHeader>
 
       <div className="-mx-1 min-h-0 flex-1 px-1 py-1">
-        <ParameterPicker value={parameters} onChange={onParametersChange} disabled={isCreating} />
+        <ParameterPicker value={parameters} onChange={setParameters} disabled={isCreating} />
         <div role="alert" className="mt-2">
           <FieldError>{form.formState.errors.root?.message}</FieldError>
         </div>
       </div>
 
       <DialogFooter>
-        <Button type="button" variant="destructive" disabled={isCreating} onClick={onBack}>
+        <Button type="button" variant="destructive" disabled={isCreating} onClick={handleBack}>
           Cancel
         </Button>
-        <Button type="button" loading={isCreating} loadingText="Creating…" onClick={onCreate}>
+        <Button
+          type="button"
+          loading={isCreating}
+          loadingText="Creating…"
+          onClick={() => void createTemplate()}
+        >
           Create template
         </Button>
       </DialogFooter>

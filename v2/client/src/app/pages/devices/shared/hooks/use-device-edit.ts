@@ -30,20 +30,26 @@ const emptyValues: DeviceEditFormValues = {
 
 export function useDeviceEdit() {
   const { organisation } = useOrganisationContext();
+
   const { action, targetId, closeDialog } = useDeviceActions();
 
   const { data: devices = [] } = useFetchDevices(organisation.id);
+
   const { data: locations = [] } = useFetchLocations(organisation.id);
+
   const { data: templates = [] } = useFetchTemplates(organisation.id);
+
   const { mutateAsync: update, isPending: isUpdating } = useUpdateDevice(organisation.id);
 
   const device = action === 'edit' && targetId ? devices.find((item) => item.id === targetId) : undefined;
+
   const isOpen = Boolean(device);
 
   const spots = useDeviceSpotOptions(locations);
 
   const formValues = useMemo<DeviceEditFormValues>(() => {
     if (!device) return emptyValues;
+
     return {
       template_id: device.template_id,
       name: device.name,
@@ -57,6 +63,7 @@ export function useDeviceEdit() {
   });
 
   const watchTemplateId = useWatch({ control: form.control, name: 'template_id' });
+
   const isTemplateChanged = Boolean(device && watchTemplateId && watchTemplateId !== device.template_id);
 
   const submit = async (values: DeviceEditFormValues) => {
@@ -64,6 +71,7 @@ export function useDeviceEdit() {
 
     try {
       const changes = getDeviceChanges(device, values);
+
       if (Object.keys(changes).length > 0) {
         await update({ deviceId: device.id, values: changes });
       }

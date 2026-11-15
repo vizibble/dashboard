@@ -38,7 +38,7 @@ async function assertLeafLocation(organisationId: string, locationId: string) {
   if (!location) {
     throw new ApiError(400, "The spot must belong to this organisation");
   }
-  if (location.canHaveChildren) {
+  if (location.can_have_children) {
     throw new ApiError(400, "Devices can only be assigned to spots");
   }
 }
@@ -62,9 +62,19 @@ async function deviceOrThrow(id: string, organisationId: string) {
 }
 
 export async function listDevicesController(req: Request, res: Response) {
+  const { location_id: locationId, template_id: templateId } = req.query;
   return sendData(
     res,
-    await listDevicesQuery(organisationParam(req)),
+    await listDevicesQuery(organisationParam(req), {
+      locationId:
+        typeof locationId === "string"
+          ? uuidParam(locationId, "location id")
+          : undefined,
+      templateId:
+        typeof templateId === "string"
+          ? uuidParam(templateId, "template id")
+          : undefined,
+    }),
     200,
     deviceSchema.array(),
   );
@@ -117,7 +127,7 @@ export async function updateDeviceController(req: Request, res: Response) {
   // Only re-point the configuration when the template actually changes.
   const templateVersionId =
     values.template_id !== undefined &&
-    values.template_id !== current.templateId
+    values.template_id !== current.template_id
       ? await currentConfigurationOf(organisationId, values.template_id)
       : undefined;
 

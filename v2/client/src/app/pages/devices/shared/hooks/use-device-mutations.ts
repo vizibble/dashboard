@@ -1,8 +1,22 @@
-import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { type QueryClient, useMutation, useQueryClient } from '@tanstack/react-query';
 
+import { analyticsQueries } from '@/app/pages/dashboards/shared/queries';
 import { createDevice, deleteDevice, rotateDeviceKey, updateDevice } from '@/app/pages/devices/shared/api';
 import { deviceQueries } from '@/app/pages/devices/shared/queries';
 import type { CreateDeviceInput, UpdateDeviceInput } from '@/app/pages/devices/shared/types';
+import { templateQueries } from '@/app/pages/templates/shared/queries';
+
+/**
+ * Everything derived from the device set: device lists (incl. per-location),
+ * template device counts, and analytics (device status, metric discovery).
+ */
+function invalidateDeviceDependents(queryClient: QueryClient, organisationId: string) {
+  return Promise.all([
+    queryClient.invalidateQueries({ queryKey: deviceQueries.list(organisationId).queryKey }),
+    queryClient.invalidateQueries({ queryKey: templateQueries.all(organisationId) }),
+    queryClient.invalidateQueries({ queryKey: analyticsQueries.all(organisationId) }),
+  ]);
+}
 
 /** Registers a device. The response carries the one-time device key. */
 export function useCreateDevice(organisationId: string) {
@@ -10,7 +24,7 @@ export function useCreateDevice(organisationId: string) {
 
   return useMutation({
     mutationFn: (values: CreateDeviceInput) => createDevice(organisationId, values),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: deviceQueries.list(organisationId).queryKey }),
+    onSuccess: () => invalidateDeviceDependents(queryClient, organisationId),
   });
 }
 
@@ -22,7 +36,7 @@ export function useUpdateDevice(organisationId: string) {
       updateDevice(organisationId, deviceId, values),
     onSuccess: async (device) => {
       queryClient.setQueryData(deviceQueries.detail(organisationId, device.id).queryKey, device);
-      await queryClient.invalidateQueries({ queryKey: deviceQueries.list(organisationId).queryKey });
+      await invalidateDeviceDependents(queryClient, organisationId);
     },
   });
 }
@@ -37,7 +51,7 @@ export function useDeleteDevice(organisationId: string) {
         queryKey: deviceQueries.detail(organisationId, deviceId).queryKey,
         exact: true,
       });
-      await queryClient.invalidateQueries({ queryKey: deviceQueries.list(organisationId).queryKey });
+      await invalidateDeviceDependents(queryClient, organisationId);
     },
   });
 }

@@ -30,7 +30,8 @@ export function useDeviceActions() {
     action,
     can,
     targetId,
-    openCreate: () => open('create'),
+    // For create, the id param pre-selects the spot the device goes into.
+    openCreate: (locationId?: string) => open('create', locationId),
     openEdit: (deviceId: string) => open('edit', deviceId),
     openDelete: (deviceId: string) => open('delete', deviceId),
     openRotateKey: (deviceId: string) => open('rotate-key', deviceId),

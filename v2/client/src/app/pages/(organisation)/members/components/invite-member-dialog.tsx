@@ -121,7 +121,7 @@ export function InviteMemberDialog({ open, onClose, roles }: InviteMemberDialogP
             {errors.root?.message && <FieldError>{errors.root.message}</FieldError>}
           </div>
           <DialogFooter className="border-t px-6 py-4">
-            <Button type="button" variant="outline" disabled={isPending} onClick={close}>
+            <Button type="button" variant="destructive" disabled={isPending} onClick={close}>
               Cancel
             </Button>
             <Button type="submit" loading={isPending} loadingText="Sending…">

@@ -1,7 +1,7 @@
 import { useMemo } from 'react';
 
-import type { Location } from '@/app/pages/locations/shared/types';
 import { getLocationPathLabel } from '@/app/pages/locations/shared/lib/get-location-path';
+import type { Location } from '@/app/pages/locations/shared/types';
 
 export interface DeviceSpotOption {
   id: string;

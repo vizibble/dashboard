@@ -9,7 +9,6 @@ import { dashboardFilterOptions } from '@/app/pages/dashboards/shared/lib/locati
 import type { DashboardDetail, DashboardFilters as Filters } from '@/app/pages/dashboards/shared/types';
 import { useFetchDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
 import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
-import { LocationTypeIcon } from '@/app/pages/locations/shared/lib/location-type';
 import {
   Select,
   SelectContent,
@@ -99,7 +98,6 @@ export function DashboardFilters({ dashboard, filters, onChange, timezone }: Das
             <SelectItem value={ALL}>All locations</SelectItem>
             {locationOptions.map((location) => (
               <SelectItem key={location.id} value={location.id}>
-                <LocationTypeIcon location={location.location} className="text-primary" />
                 {location.label}
               </SelectItem>
             ))}

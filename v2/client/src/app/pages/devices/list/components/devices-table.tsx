@@ -3,17 +3,13 @@ import { Link } from 'react-router-dom';
 
 import { useDeviceActions } from '@/app/pages/devices/shared/hooks/use-device-actions';
 import type { Device } from '@/app/pages/devices/shared/types';
-import { LocationTypeIcon } from '@/app/pages/locations/shared/lib/location-type';
-import type { Location } from '@/app/pages/locations/shared/types';
+import { useLocationLookup } from '@/app/pages/locations/shared/hooks/use-location-queries';
 import { DataTable, type DataTableColumn } from '@/app/shared/components/data-table';
 import { RowActions } from '@/app/shared/components/row-actions';
 
-type DevicesTableProps = {
-  devices: Device[];
-  locationsById: Map<string, Location>;
-};
+export function DevicesTable({ devices }: { devices: Device[] }) {
+  const { locationsById } = useLocationLookup();
 
-export function DevicesTable({ devices, locationsById }: DevicesTableProps) {
   const { openEdit, openDelete, can } = useDeviceActions();
 
   const columns: DataTableColumn<Device>[] = [
@@ -46,11 +42,7 @@ export function DevicesTable({ devices, locationsById }: DevicesTableProps) {
         const location = locationsById.get(device.location_id);
 
         return location ? (
-          <Link
-            to={`/locations/${location.id}`}
-            className="hover:text-foreground inline-flex items-center gap-1.5"
-          >
-            <LocationTypeIcon location={location} size={16} className="text-primary shrink-0" />
+          <Link to={`/locations/${location.id}`} className="hover:text-foreground">
             {location.name}
           </Link>
         ) : (

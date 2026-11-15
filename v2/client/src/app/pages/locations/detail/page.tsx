@@ -1,4 +1,3 @@
-import { useMemo } from 'react';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { PageContainer } from '@/app/shared/components/layout/page-container';
@@ -11,7 +10,7 @@ import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { DashboardWorkspace } from '@/app/pages/dashboards/shared/components/dashboard-workspace';
 import { LocationDetails } from '@/app/pages/locations/detail/components/location-details';
 import { LocationDialogs } from '@/app/pages/locations/shared/components/location-dialogs';
-import { useFetchLocation, useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
+import { useFetchLocation } from '@/app/pages/locations/shared/hooks/use-location-queries';
 
 export function LocationDetailPage() {
   const { organisation } = useOrganisationContext();
@@ -20,13 +19,9 @@ export function LocationDetailPage() {
 
   const { locationId } = useParams();
 
-  const { data: locations = [], isPending: isLocationsPending } = useFetchLocations(organisation.id);
-
   const detailQuery = useFetchLocation(organisation.id, locationId);
 
-  const locationsById = useMemo(() => new Map(locations.map((loc) => [loc.id, loc])), [locations]);
-
-  if (detailQuery.isPending || isLocationsPending) {
+  if (detailQuery.isPending) {
     return (
       <PageContainer>
         <PageHeader title="Location" back={{ to: '/locations', label: 'Locations' }} />
@@ -70,7 +65,7 @@ export function LocationDetailPage() {
 
   return (
     <PageContainer>
-      <LocationDetails location={detailQuery.data} locationsById={locationsById} />
+      <LocationDetails location={detailQuery.data} />
       <DashboardWorkspace
         target={{ scope: 'location', locationId: detailQuery.data.id }}
         variant="section"

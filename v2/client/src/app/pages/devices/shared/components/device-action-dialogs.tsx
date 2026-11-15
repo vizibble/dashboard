@@ -57,7 +57,7 @@ export function DeviceDeleteDialog() {
       onClose={closeDialog}
       onConfirm={() => void handleDelete()}
       title="Delete device?"
-      description={`"${device?.name}" will be removed and its key will stop working. This cannot be undone.`}
+      description={`"${device?.name}" will be removed and will no longer be able to send data. Readings it already sent are kept.`}
       confirmLabel="Delete device"
       destructive
       isPending={isDeleting}
@@ -97,7 +97,7 @@ export function DeviceRotateKeyDialog() {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to rotate key',
+        title: 'Unable to generate a new key',
         description: getErrorMessage(cause),
       });
     }
@@ -118,9 +118,9 @@ export function DeviceRotateKeyDialog() {
       open={Boolean(device)}
       onClose={closeDialog}
       onConfirm={() => void handleRotate()}
-      title="Rotate device key?"
-      description={`A new key is issued for "${device?.name}". The current key stops working immediately, so update the device right after.`}
-      confirmLabel="Rotate key"
+      title="Generate a new key?"
+      description={`"${device?.name}" will stop sending data until you install the new key on it. The current key stops working immediately.`}
+      confirmLabel="Generate new key"
       isPending={isRotating}
     />
   );

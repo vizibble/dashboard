@@ -1,21 +1,32 @@
+import { DotsThreeIcon, TrashIcon } from '@phosphor-icons/react';
 import { roleLabels } from '@vizibble/shared/permissions';
 
+import { RolePermissions } from '@/app/pages/(organisation)/members/components/role-permissions';
 import { RoleSelect } from '@/app/pages/(organisation)/members/components/role-select';
 import type { MemberAccess } from '@/app/pages/(organisation)/members/hooks/use-member-access';
 import type { RoleChange } from '@/app/pages/(organisation)/members/hooks/use-member-actions';
-import { canEditMemberRole, canRemoveMember } from '@/app/pages/(organisation)/members/lib/members';
+import { canEditMemberRole, removeBlockedReason } from '@/app/pages/(organisation)/members/lib/members';
 import type { Member } from '@/app/pages/(organisation)/members/types';
 import { primaryRole } from '@/app/pages/(organisation)/shared/lib/roles';
 import { DataTable, type DataTableColumn } from '@/app/shared/components/data-table';
 import { ListMessage, ListNoMatch } from '@/app/shared/components/layout/list-view';
 import { ErrorState } from '@/app/shared/components/states/error-state';
 import { TableSkeleton } from '@/app/shared/components/states/table-skeleton';
+import { Avatar, AvatarFallback } from '@/app/shared/components/ui/avatar';
 import { Badge } from '@/app/shared/components/ui/badge';
 import { Button } from '@/app/shared/components/ui/button';
+import {
+  DropdownMenu,
+  DropdownMenuContent,
+  DropdownMenuItem,
+  DropdownMenuTrigger,
+} from '@/app/shared/components/ui/dropdown-menu';
+import { Tooltip, TooltipContent, TooltipTrigger } from '@/app/shared/components/ui/tooltip';
+import { formatDate } from '@/app/shared/utils/format-date';
 
 const memberSkeletonColumns = [
-  { id: 'member', header: 'Member', skeletonClassName: 'w-40' },
-  { id: 'role', header: 'Role', className: 'w-56', skeletonClassName: 'w-24' },
+  { id: 'member', header: 'Member', className: 'w-80', skeletonClassName: 'w-40' },
+  { id: 'role', header: 'Role', className: 'w-52', skeletonClassName: 'w-24' },
   {
     id: 'joined',
     header: 'Joined',
@@ -25,8 +36,8 @@ const memberSkeletonColumns = [
   {
     id: 'actions',
     header: <span className="sr-only">Actions</span>,
-    className: 'w-28 text-right',
-    skeletonClassName: 'w-16 ml-auto',
+    className: 'text-right',
+    skeletonClassName: 'w-8 ml-auto',
   },
 ];
 
@@ -85,20 +96,26 @@ export function MembersTable({
     {
       id: 'name',
       header: 'Member',
+      className: 'w-80',
       cell: (member) => (
-        <div className="min-w-0">
-          <p className="truncate font-medium">
-            {member.user.name}
-            {member.userId === myUserId && <span className="text-muted-foreground font-normal"> (you)</span>}
-          </p>
-          <p className="text-muted-foreground truncate text-xs">{member.user.email}</p>
+        <div className="flex min-w-0 items-center gap-3">
+          <Avatar>
+            <AvatarFallback className="text-xs font-medium">{initials(member.user.name)}</AvatarFallback>
+          </Avatar>
+          <div className="min-w-0">
+            <p className="truncate font-medium">
+              {member.user.name}
+              {member.userId === myUserId && <span className="text-muted-foreground font-normal"> (you)</span>}
+            </p>
+            <p className="text-muted-foreground truncate text-xs">{member.user.email}</p>
+          </div>
         </div>
       ),
     },
     {
       id: 'role',
       header: 'Role',
-      className: 'w-56',
+      className: 'w-52',
       cell: (member) => {
         const current = primaryRole(member.role);
 
@@ -109,18 +126,21 @@ export function MembersTable({
           viewerIsOwner: isOwner,
         });
 
-        if (!editable) {
-          return <Badge variant="secondary">{roleLabels[current]}</Badge>;
-        }
-
         return (
-          <RoleSelect
-            aria-label={`Role for ${member.user.name}`}
-            value={current}
-            roles={grantableRoles}
-            className="h-8 w-44"
-            onChange={(role) => role !== current && onRoleChange({ member, role })}
-          />
+          <div className="flex items-center gap-1">
+            {editable ? (
+              <RoleSelect
+                aria-label={`Role for ${member.user.name}`}
+                value={current}
+                roles={grantableRoles}
+                className="h-8 w-36"
+                onChange={(role) => role !== current && onRoleChange({ member, role })}
+              />
+            ) : (
+              <Badge variant="secondary">{roleLabels[current]}</Badge>
+            )}
+            <RolePermissions role={member.role} name={member.user.name} />
+          </div>
         );
       },
     },
@@ -128,33 +148,83 @@ export function MembersTable({
       id: 'joined',
       header: 'Joined',
       className: 'w-32 hidden sm:table-cell',
-      cell: (member) => new Date(member.createdAt).toLocaleDateString(),
+      cell: (member) => <span className="tabular-nums">{formatDate(member.createdAt)}</span>,
     },
     {
       id: 'actions',
       header: <span className="sr-only">Actions</span>,
-      className: 'w-28 text-right',
-      cell: (member) => {
-        const removable = canRemoveMember({
-          canRemove,
-          isSelf: member.userId === myUserId,
-          targetRole: member.role,
-          viewerIsOwner: isOwner,
-          ownerCount,
-        });
-
-        if (!removable) {
-          return null;
-        }
-
-        return (
-          <Button variant="ghost" size="sm" className="text-destructive" onClick={() => onRemove(member)}>
-            Remove
-          </Button>
-        );
-      },
+      className: 'text-right',
+      cell: (member) => (
+        <MemberActions
+          member={member}
+          blockedReason={removeBlockedReason({
+            canRemove,
+            isSelf: member.userId === myUserId,
+            targetRole: member.role,
+            viewerIsOwner: isOwner,
+            ownerCount,
+          })}
+          onRemove={onRemove}
+        />
+      ),
     },
   ];
 
   return <DataTable columns={columns} rows={members} getRowId={(member) => member.id} />;
+}
+
+function initials(name: string): string {
+  const parts = name.trim().split(/\s+/).filter(Boolean);
+
+  const first = parts.at(0)?.[0] ?? '?';
+
+  const last = parts.length > 1 ? (parts.at(-1)?.[0] ?? '') : '';
+
+  return `${first}${last}`.toUpperCase();
+}
+
+type MemberActionsProps = {
+  member: Member;
+  blockedReason: string | null;
+  onRemove: (member: Member) => void;
+};
+
+function MemberActions({ member, blockedReason, onRemove }: MemberActionsProps) {
+  const label = `Actions for ${member.user.name}`;
+
+  if (blockedReason) {
+    return (
+      <Tooltip>
+        <TooltipTrigger asChild>
+          {/* aria-disabled keeps it focusable so the tooltip explains why. */}
+          <Button
+            variant="ghost"
+            size="icon-sm"
+            aria-disabled="true"
+            aria-label={`${label}: ${blockedReason}`}
+            className="cursor-not-allowed opacity-50 hover:bg-transparent"
+          >
+            <DotsThreeIcon weight="bold" aria-hidden="true" />
+          </Button>
+        </TooltipTrigger>
+        <TooltipContent side="left">{blockedReason}</TooltipContent>
+      </Tooltip>
+    );
+  }
+
+  return (
+    <DropdownMenu>
+      <DropdownMenuTrigger asChild>
+        <Button variant="ghost" size="icon-sm" aria-label={label}>
+          <DotsThreeIcon weight="bold" aria-hidden="true" />
+        </Button>
+      </DropdownMenuTrigger>
+      <DropdownMenuContent align="end" className="w-44">
+        <DropdownMenuItem variant="destructive" onSelect={() => onRemove(member)}>
+          <TrashIcon aria-hidden="true" />
+          Remove member
+        </DropdownMenuItem>
+      </DropdownMenuContent>
+    </DropdownMenu>
+  );
 }

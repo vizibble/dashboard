@@ -5,7 +5,6 @@ import { useForm } from 'react-hook-form';
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useLocationActions } from '@/app/pages/locations/shared/hooks/use-location-actions';
 import { useRenameLocation } from '@/app/pages/locations/shared/hooks/use-location-mutations';
-import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
 import type { LocationRenameValues } from '@/app/pages/locations/shared/types';
 import { renameLocationSchema } from '@vizibble/shared/locations';
 
@@ -26,13 +25,9 @@ import { getErrorMessage } from '@/app/shared/utils/error-message';
 export function LocationRenameDialog() {
   const { organisation } = useOrganisationContext();
 
-  const { action, targetId, closeDialog } = useLocationActions();
-
-  const { data: locations = [] } = useFetchLocations(organisation.id);
+  const { action, location, closeDialog } = useLocationActions();
 
   const { isPending: isRenaming, mutateAsync } = useRenameLocation(organisation.id);
-
-  const location = targetId ? locations.find((item) => item.id === targetId) : null;
 
   const isOpen = action === 'rename' && Boolean(location);
 
@@ -81,7 +76,7 @@ export function LocationRenameDialog() {
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isRenaming && closeDialog()}>
       <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
         <DialogHeader className="border-b px-6 py-5">
-          <DialogTitle className="flex items-center gap-2">Rename Location</DialogTitle>
+          <DialogTitle className="flex items-center gap-2">Rename location</DialogTitle>
         </DialogHeader>
         <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} noValidate>
           <div className="px-6 py-5">
