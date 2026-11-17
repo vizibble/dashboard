@@ -1,11 +1,6 @@
-import { z } from "zod";
+import { z } from 'zod';
 
-import {
-  idSchema,
-  metricKeySchema,
-  numericMetricValueSchema,
-  timestampSchema,
-} from "./common";
+import { idSchema, metricKeySchema, numericMetricValueSchema, timestampSchema } from './common';
 
 const numericReadingSchema = z
   .object({
@@ -19,7 +14,7 @@ const typedNumericReadingSchema = z
   .object({
     metric_key: metricKeySchema,
     timestamp: timestampSchema,
-    value_type: z.literal("number"),
+    value_type: z.literal('number'),
     value_numeric: numericMetricValueSchema,
   })
   .strict();
@@ -28,7 +23,7 @@ const stringReadingSchema = z
   .object({
     metric_key: metricKeySchema,
     timestamp: timestampSchema,
-    value_type: z.literal("string"),
+    value_type: z.literal('string'),
     value_text: z.string().max(10_000),
   })
   .strict();
@@ -37,7 +32,7 @@ const booleanReadingSchema = z
   .object({
     metric_key: metricKeySchema,
     timestamp: timestampSchema,
-    value_type: z.literal("boolean"),
+    value_type: z.literal('boolean'),
     value_boolean: z.boolean(),
   })
   .strict();
@@ -46,12 +41,7 @@ export const ingestTelemetrySchema = z
   .object({
     readings: z
       .array(
-        z.union([
-          numericReadingSchema,
-          typedNumericReadingSchema,
-          stringReadingSchema,
-          booleanReadingSchema,
-        ]),
+        z.union([numericReadingSchema, typedNumericReadingSchema, stringReadingSchema, booleanReadingSchema]),
       )
       .min(1)
       .max(500),
@@ -67,11 +57,9 @@ export const telemetryQuerySchema = z
     limit: z.coerce.number().int().min(1).max(1000).default(200),
   })
   .strict()
-  .refine(
-    ({ from, to }) =>
-      !from || !to || new Date(from).getTime() <= new Date(to).getTime(),
-    { message: "`from` must be earlier than or equal to `to`" },
-  );
+  .refine(({ from, to }) => !from || !to || new Date(from).getTime() <= new Date(to).getTime(), {
+    message: '`from` must be earlier than or equal to `to`',
+  });
 
 export type IngestTelemetryInput = z.infer<typeof ingestTelemetrySchema>;
 export type TelemetryQuery = z.infer<typeof telemetryQuerySchema>;
@@ -79,7 +67,6 @@ export type TelemetryQuery = z.infer<typeof telemetryQuerySchema>;
 // Responses
 
 export const telemetryReadingSchema = z.object({
-  id: z.string(),
   device_id: z.string(),
   metric_key: z.string(),
   timestamp: z.coerce.date(),

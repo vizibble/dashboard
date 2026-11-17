@@ -19,15 +19,21 @@ import { MembersPage } from '@/app/pages/(organisation)/members/page';
 import { OrganisationSetupPage } from '@/app/pages/(organisation)/setup/page';
 import { RequireOrganisation } from '@/app/pages/(organisation)/shared/components/require-organisation';
 import { RequirePermission } from '@/app/pages/(organisation)/shared/components/require-permission';
+import { OrganisationSettingsPage } from '@/app/pages/settings/page';
 
 import { Layout } from '@/app/layout';
-import { DashboardPage } from '@/app/pages/dashboards/page';
+import { AlertBuilderPage } from '@/app/pages/alerts/builder/page';
+import { AlertsListPage } from '@/app/pages/alerts/list/page';
+import { DashboardsListPage } from '@/app/pages/dashboards/list/page';
+import { SharedDashboardPage } from '@/app/pages/dashboards/public/page';
 import { DeviceDetailPage } from '@/app/pages/devices/detail/page';
 import { DevicesListPage } from '@/app/pages/devices/list/page';
 import { IntegrationsPage } from '@/app/pages/integrations/page';
 import { LocationDetailPage } from '@/app/pages/locations/detail/page';
 import { LocationsTreePage } from '@/app/pages/locations/list/page';
 import { NotFound } from '@/app/pages/not-found/page';
+import { ReportBuilderPage } from '@/app/pages/reports/builder/page';
+import { ReportsListPage } from '@/app/pages/reports/list/page';
 import { TemplateDetailPage } from '@/app/pages/templates/detail/page';
 import { TemplatesListPage } from '@/app/pages/templates/list/page';
 
@@ -52,6 +58,9 @@ export function App() {
               <Route path="reset-password" element={<ResetPasswordPage />} />
             </Route>
 
+            {/* Shared dashboard links */}
+            <Route path="share/:token" element={<SharedDashboardPage />} />
+
             {/* Authenticated routes */}
             <Route element={<RequireAuth />}>
               {/* OAuth and organisation onboarding */}
@@ -68,7 +77,7 @@ export function App() {
                     path="dashboard"
                     element={<RequirePermission permissions={{ dashboard: ['read'] }} />}
                   >
-                    <Route index element={<DashboardPage />} />
+                    <Route index element={<DashboardsListPage />} />
                   </Route>
 
                   {/* Devices */}
@@ -95,8 +104,25 @@ export function App() {
                     <Route path=":templateId" element={<TemplateDetailPage />} />
                   </Route>
 
+                  {/* Reports */}
+                  <Route path="reports" element={<RequirePermission permissions={{ report: ['read'] }} />}>
+                    <Route index element={<ReportsListPage />} />
+                    <Route path="new" element={<ReportBuilderPage />} />
+                    <Route path=":reportId" element={<ReportBuilderPage />} />
+                  </Route>
+
+                  {/* Alerts */}
+                  <Route path="alerts" element={<RequirePermission permissions={{ alert: ['read'] }} />}>
+                    <Route index element={<AlertsListPage />} />
+                    <Route path="new" element={<AlertBuilderPage />} />
+                    <Route path=":alertId" element={<AlertBuilderPage />} />
+                  </Route>
+
                   {/* Organisation */}
                   <Route path="members" element={<MembersPage />} />
+                  <Route path="settings" element={<RequirePermission permissions={{ settings: ['read'] }} />}>
+                    <Route index element={<OrganisationSettingsPage />} />
+                  </Route>
                   <Route path="integrations" element={<IntegrationsPage />} />
                 </Route>
               </Route>

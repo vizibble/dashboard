@@ -117,7 +117,13 @@ export function TemplateDetails({ template }: { template: Template }) {
 function TemplateDevicesSection({ templateId }: { templateId: string }) {
   const { organisation } = useOrganisationContext();
 
-  const query = useFetchFilteredDevices(organisation.id, { template_id: templateId });
+  const {
+    data: devices = [],
+    isPending,
+    isError,
+    isFetching,
+    refetch,
+  } = useFetchFilteredDevices(organisation.id, { template_id: templateId });
 
   const { getPathLabel } = useLocationLookup();
 
@@ -125,7 +131,11 @@ function TemplateDevicesSection({ templateId }: { templateId: string }) {
 
   return (
     <DeviceListSection
-      query={query}
+      devices={devices}
+      isPending={isPending}
+      isError={isError}
+      isFetching={isFetching}
+      onRetry={() => void refetch()}
       getSubtitle={getSpotPath}
       empty={{
         title: 'No devices use this template',

@@ -1,8 +1,9 @@
-import { z } from "zod";
+import { z } from 'zod';
 
-import { idSchema, metricKeySchema, timestampSchema } from "./common";
-import { connectivityStatuses } from "./analytics";
-import { timeRanges } from "./dashboards";
+import { analyticsQuerySchema, connectivityStatuses } from './analytics';
+import { idSchema, metricKeySchema, timestampSchema } from './common';
+import { timeRanges } from './dashboards';
+import { reportChartTypes } from './reports';
 
 // Integration management (signed-in user)
 
@@ -10,9 +11,7 @@ export const createWhatsappLinkCodeSchema = z
   .object({ organisation_id: z.string().trim().min(1).max(255) })
   .strict();
 
-export type CreateWhatsappLinkCodeInput = z.infer<
-  typeof createWhatsappLinkCodeSchema
->;
+export type CreateWhatsappLinkCodeInput = z.infer<typeof createWhatsappLinkCodeSchema>;
 
 export const aiClientConnectionSchema = z.object({
   client_id: z.string(),
@@ -78,9 +77,9 @@ export const scopedDevicesQuerySchema = z
   .object({
     location_id: idSchema.optional(),
     include_descendants: z
-      .enum(["true", "false"])
-      .default("true")
-      .transform((value) => value === "true"),
+      .enum(['true', 'false'])
+      .default('true')
+      .transform((value) => value === 'true'),
   })
   .strict();
 
@@ -107,7 +106,7 @@ export const readingsQuerySchema = z
     device_id: idSchema,
     metric_key: metricKeySchema.optional(),
     /** A relative period in the organisation timezone, or "custom" with from/to. */
-    time_range: z.enum(timeRanges).default("custom"),
+    time_range: z.enum(timeRanges).default('custom'),
     from: timestampSchema.optional(),
     to: timestampSchema.optional(),
     limit: z.coerce.number().int().min(1).max(500).default(100),
@@ -116,9 +115,8 @@ export const readingsQuerySchema = z
   .strict()
   .refine(
     ({ time_range, from, to }) =>
-      time_range !== "custom" ||
-      (!!from && !!to && new Date(from) < new Date(to)),
-    { message: "A custom range needs `from` earlier than `to`" },
+      time_range !== 'custom' || (!!from && !!to && new Date(from) < new Date(to)),
+    { message: 'A custom range needs `from` earlier than `to`' },
   );
 
 export const readingSchema = z.object({
@@ -134,6 +132,14 @@ export const readingsPageSchema = z.object({
   /** Pass back as `cursor` for the next (older) page; null when there are no more. */
   next_cursor: z.string().nullable(),
 });
+
+/** A chart image of one time-series query, drawn by the same renderer reports use. */
+export const chartRequestSchema = z
+  .object({
+    query: analyticsQuerySchema,
+    chart_type: z.enum(reportChartTypes).default('line'),
+  })
+  .strict();
 
 export const completeWhatsappLinkSchema = z
   .object({

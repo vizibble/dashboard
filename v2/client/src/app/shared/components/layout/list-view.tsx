@@ -1,8 +1,7 @@
-import { MagnifyingGlassIcon } from '@phosphor-icons/react';
 import type * as React from 'react';
 
+import { SearchInput } from '@/app/shared/components/search-input';
 import { EmptySearchResult } from '@/app/shared/components/states/empty-state';
-import { Input } from '@/app/shared/components/ui/input';
 import { Spinner } from '@/app/shared/components/ui/spinner';
 import { cn } from '@/app/shared/utils/cn';
 
@@ -30,21 +29,16 @@ export function ListView({ search, filters, count, isRefetching, children, class
         <div className="flex flex-wrap items-center justify-between gap-2 border-b p-2.5">
           <div className="flex flex-wrap items-center gap-2">
             {search && (
-              <div className="relative w-full sm:w-64">
-                <MagnifyingGlassIcon
-                  size={14}
-                  className="text-muted-foreground pointer-events-none absolute top-1/2 left-2.5 -translate-y-1/2"
-                  aria-hidden="true"
-                />
-                <Input
-                  type="search"
-                  value={search.value}
-                  onChange={(event) => search.onChange(event.target.value)}
-                  placeholder={search.placeholder ?? 'Search…'}
-                  aria-label={search.placeholder ?? 'Search'}
-                  className="bg-muted/60 h-8 border-transparent pl-8 text-sm shadow-none"
-                />
-              </div>
+              <SearchInput
+                size="compact"
+                containerClassName="w-full flex-none sm:w-64"
+                value={search.value}
+                onChange={(event) => search.onChange(event.target.value)}
+                onClear={() => search.onChange('')}
+                placeholder={search.placeholder ?? 'Search…'}
+                aria-label={search.placeholder ?? 'Search'}
+                className="bg-muted/60 border-transparent shadow-none"
+              />
             )}
             {filters}
           </div>
@@ -60,7 +54,9 @@ export function ListView({ search, filters, count, isRefetching, children, class
       {count && count.total > 0 && (
         <footer className="text-muted-foreground flex items-center justify-between border-t px-4 py-2 text-xs">
           <span>
-            {count.shown === count.total ? `${count.total} ${count.total === 1 ? 'item' : 'items'}` : `${count.shown} of ${count.total}`}
+            {count.shown === count.total
+              ? `${count.total} ${count.total === 1 ? 'item' : 'items'}`
+              : `${count.shown} of ${count.total}`}
           </span>
           {isRefetching && <span className="text-[11px] opacity-75">Syncing in background</span>}
         </footer>

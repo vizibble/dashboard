@@ -7,7 +7,7 @@ import { transition } from '@/app/shared/utils/motion';
 
 type IconComponent = React.ComponentType<{ className?: string }>;
 
-export type EmptyStateProps = {
+type EmptyStateProps = {
   icon?: IconComponent;
   title: string;
   description?: string;

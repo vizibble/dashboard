@@ -1,20 +1,19 @@
-import { and, asc, desc, eq, gte, lte, sql } from "drizzle-orm";
+import { and, asc, desc, eq, gte, lte, sql } from 'drizzle-orm';
 
-import { db } from "@/db/client";
-import { device, telemetry } from "@/db/schema";
+import { db } from '@/db/client';
+import { device, telemetry } from '@/db/schema';
 
 export async function insertReadingsQuery(
   deviceId: string,
-  readings: Omit<typeof telemetry.$inferInsert, "deviceId" | "id">[],
+  readings: Omit<typeof telemetry.$inferInsert, 'deviceId'>[],
 ) {
   return db.transaction(async (tx) => {
-    await tx.insert(telemetry).values(
-      readings.map((reading) => ({
-        ...reading,
-        id: crypto.randomUUID(),
-        deviceId,
-      })),
-    );
+    // A reading already stored for this device, metric and instant is kept as is,
+    // so devices can safely retry a batch.
+    await tx
+      .insert(telemetry)
+      .values(readings.map((reading) => ({ ...reading, deviceId })))
+      .onConflictDoNothing();
     // Arrival time, not reading time: backfilled readings must not make a device look online.
     await tx
       .update(device)
@@ -34,6 +33,7 @@ export function listOrganisationTelemetryQuery(
   },
 ) {
   const conditions = [eq(device.organizationId, organisationId)];
+
   if (filters.deviceId) {
     conditions.push(eq(telemetry.deviceId, filters.deviceId));
   }
@@ -49,7 +49,6 @@ export function listOrganisationTelemetryQuery(
 
   return db
     .select({
-      id: telemetry.id,
       deviceId: telemetry.deviceId,
       metricKey: telemetry.metricKey,
       timestamp: telemetry.timestamp,

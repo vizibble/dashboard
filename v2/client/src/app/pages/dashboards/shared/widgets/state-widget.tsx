@@ -1,8 +1,27 @@
 import { formatTimestamp, formatValue } from '@/app/pages/dashboards/shared/lib/format';
+import type { AnalyticsResult } from '@/app/pages/dashboards/shared/types';
 import type { WidgetViewProps } from '@/app/pages/dashboards/shared/widgets/types';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/app/shared/components/ui/tooltip';
 
+type SeriesPoint = AnalyticsResult['series'][number]['points'][number];
+
 const PALETTE = ['var(--chart-1)', 'var(--chart-3)', 'var(--chart-2)', 'var(--chart-4)', 'var(--chart-5)'];
+
+/**
+ * Only the readings where the state changes. A machine reporting "Running" every second for a
+ * day is one segment, not 86,400 elements with a tooltip each.
+ */
+function stateChanges(points: readonly SeriesPoint[]) {
+  const changes: SeriesPoint[] = [];
+
+  for (const point of points) {
+    if (point.value !== null && point.value !== changes.at(-1)?.value) {
+      changes.push(point);
+    }
+  }
+
+  return changes;
+}
 
 /**
  * One row per device. A reported state lasts until the next reading. After the last
@@ -43,16 +62,16 @@ export function StateWidget({ presentation, result }: WidgetViewProps) {
   const legend = new Map<string, string>();
 
   return (
-    <div className="flex h-full flex-col gap-2 overflow-y-auto">
+    <div className="scrollbar-subtle flex h-full flex-col gap-2 overflow-y-auto">
       {result.series.map((series) => {
-        const points = series.points.filter((point) => point.value !== null);
+        const points = stateChanges(series.points);
 
         return (
           <div key={series.device_id ?? 'all'} className="min-w-0">
             {result.series.length > 1 && (
               <p className="text-muted-foreground mb-1 truncate text-xs">{series.device_name}</p>
             )}
-            <div className="bg-muted/60 relative h-5 overflow-hidden rounded-sm">
+            <div className="bg-muted/60 relative h-6 overflow-hidden rounded-md">
               {points.map((point, index) => {
                 const next = points[index + 1];
 

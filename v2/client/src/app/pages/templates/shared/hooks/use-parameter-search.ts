@@ -44,7 +44,9 @@ export function useParameterSearch({ value, onChange, containerRef }: ParameterS
   const optionCount = isOpen ? Math.max(results.length, 1) : 0;
 
   const add = (parameter: TemplateParameterInput) => {
-    if (selectedKeys.has(parameter.key)) return;
+    if (selectedKeys.has(parameter.key)) {
+      return;
+    }
 
     onChange([...value, parameter]);
     clear();
@@ -60,8 +62,11 @@ export function useParameterSearch({ value, onChange, containerRef }: ParameterS
     onSelect: (index) => {
       const definition = results[index];
 
-      if (results.length === 0) openCustomDialog();
-      else if (definition) select(definition);
+      if (results.length === 0) {
+        openCustomDialog();
+      } else if (definition) {
+        select(definition);
+      }
     },
   });
 

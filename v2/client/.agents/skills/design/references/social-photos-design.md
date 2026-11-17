@@ -130,7 +130,7 @@ Use Chrome headless, `chrome-devtools` skill, or Playwright/Puppeteer to capture
 
 ```bash
 CHROME="/Applications/Google Chrome.app/Contents/MacOS/Google Chrome"
-DELAY=5  # seconds for fonts/images to load
+DELAY=5 # seconds for fonts/images to load
 
 "$CHROME" \
   --headless \

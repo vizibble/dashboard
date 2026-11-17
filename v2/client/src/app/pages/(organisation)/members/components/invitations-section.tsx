@@ -1,7 +1,9 @@
 import { EnvelopeSimpleIcon, PlusIcon } from '@phosphor-icons/react';
 import { roleLabels } from '@vizibble/shared/permissions';
 
-import type { MemberAccess } from '@/app/pages/(organisation)/members/hooks/use-member-access';
+import { useInvitationActions } from '@/app/pages/(organisation)/members/hooks/use-invitation-actions';
+import { useMemberAccess } from '@/app/pages/(organisation)/members/hooks/use-member-access';
+import { useFetchInvitations } from '@/app/pages/(organisation)/members/hooks/use-member-queries';
 import { canResendInvitation } from '@/app/pages/(organisation)/members/lib/members';
 import type { Invitation } from '@/app/pages/(organisation)/members/types';
 import { primaryRole } from '@/app/pages/(organisation)/shared/lib/roles';
@@ -11,25 +13,18 @@ import { Button } from '@/app/shared/components/ui/button';
 import { formatDate } from '@/app/shared/utils/format-date';
 
 type InvitationsSectionProps = {
-  access: MemberAccess;
-  invitations: Invitation[];
   onInvite: () => void;
-  onResend: (invitation: Invitation) => void;
-  onCancel: (invitation: Invitation) => void;
-  isResending: boolean;
-  isCancelling: boolean;
 };
 
-export function InvitationsSection({
-  access,
-  invitations,
-  onInvite,
-  onResend,
-  onCancel,
-  isResending,
-  isCancelling,
-}: InvitationsSectionProps) {
-  const { canInvite, canCancel, isOwner } = access;
+/** Pending invitations. Owns its query and resend/cancel workflow. */
+export function InvitationsSection({ onInvite }: InvitationsSectionProps) {
+  const { canInvite, canCancel, isOwner } = useMemberAccess();
+
+  const canManage = canInvite || canCancel;
+
+  const { data: invitations = [] } = useFetchInvitations(canManage);
+
+  const { resend, cancel, isResending, isCancelling } = useInvitationActions();
 
   const columns: DataTableColumn<Invitation>[] = [
     {
@@ -62,7 +57,7 @@ export function InvitationsSection({
             invitationRole: invitation.role ?? 'member',
             viewerIsOwner: isOwner,
           }) && (
-            <Button variant="ghost" size="sm" disabled={isResending} onClick={() => onResend(invitation)}>
+            <Button variant="ghost" size="sm" disabled={isResending} onClick={() => void resend(invitation)}>
               Resend
             </Button>
           )}
@@ -72,7 +67,7 @@ export function InvitationsSection({
               size="sm"
               className="text-destructive"
               disabled={isCancelling}
-              onClick={() => onCancel(invitation)}
+              onClick={() => void cancel(invitation)}
             >
               Cancel
             </Button>
@@ -81,6 +76,10 @@ export function InvitationsSection({
       ),
     },
   ];
+
+  if (!canManage) {
+    return null;
+  }
 
   return (
     <section aria-labelledby="pending-invitations" className="bg-card overflow-hidden rounded-lg border">
@@ -93,9 +92,7 @@ export function InvitationsSection({
       {invitations.length === 0 ? (
         <div className="flex flex-wrap items-center gap-x-3 gap-y-2 px-4 py-3">
           <EnvelopeSimpleIcon aria-hidden="true" className="text-muted-foreground size-5 shrink-0" />
-          <p className="text-muted-foreground min-w-0 flex-1 text-sm">
-            No pending invitations. Invitations you send stay here until they are accepted or expire.
-          </p>
+          <p className="text-muted-foreground min-w-0 flex-1 text-sm">No pending invitations.</p>
           {canInvite && (
             <Button variant="outline" size="sm" onClick={onInvite}>
               <PlusIcon aria-hidden="true" /> Invite member

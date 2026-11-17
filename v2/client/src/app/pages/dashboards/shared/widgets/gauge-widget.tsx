@@ -1,72 +1,138 @@
 import { useCallback } from 'react';
 
 import type { ChartTheme } from '@/app/pages/dashboards/shared/lib/chart-theme';
-import { formatValue, thresholdColor } from '@/app/pages/dashboards/shared/lib/format';
+import { formatValue, formatValueParts, thresholdColor } from '@/app/pages/dashboards/shared/lib/format';
 import { EChart } from '@/app/pages/dashboards/shared/widgets/echart';
+import { valueRange } from '@/app/pages/dashboards/shared/widgets/scale';
 import type { WidgetViewProps } from '@/app/pages/dashboards/shared/widgets/types';
 
-/** A single level against a configured range. With no reading the needle is hidden, not at 0. */
+const START_ANGLE = 215;
+
+const END_ANGLE = -35;
+
+const CENTER: [string, string] = ['50%', '60%'];
+
+/** Threshold bands as ECharts colour stops: each band colours the arc from its value up to the next. */
+function bandStops(
+  presentation: WidgetViewProps['presentation'],
+  range: { min: number; max: number },
+  base: string,
+) {
+  const span = range.max - range.min;
+
+  const bands = presentation.thresholds
+    .filter((threshold) => threshold.value > range.min && threshold.value <= range.max)
+    .sort((a, b) => a.value - b.value);
+
+  const stops: [number, string][] = [];
+
+  let color = base;
+
+  for (const band of bands) {
+    stops.push([(band.value - range.min) / span, color]);
+    color = band.color;
+  }
+  stops.push([1, color]);
+
+  return stops;
+}
+
+/**
+ * A single level as a filled arc against a configured range, with threshold bands on a thin
+ * outer ring. With no reading the arc stays empty rather than showing 0.
+ */
 export function GaugeWidget({ presentation, result }: WidgetViewProps) {
   const reading = result.values[0]?.value;
 
   const value = typeof reading === 'number' ? reading : null;
 
-  const min = presentation.min_value ?? 0;
-
-  const max = presentation.max_value ?? 100;
-
   const option = useCallback(
     (theme: ChartTheme) => {
-      const span = max - min || 1;
+      const range = valueRange(presentation);
 
-      const bands = [...presentation.thresholds]
-        .filter((threshold) => threshold.value > min && threshold.value <= max)
-        .sort((a, b) => a.value - b.value);
+      // Canvas cannot resolve CSS variables, so fall back to the resolved theme colour.
+      const base = presentation.color ?? theme.series[0] ?? theme.muted;
 
-      // Each band colours the arc from its value up to the next band.
-      const stops: [number, string][] = [];
+      const color = (value !== null && thresholdColor(value, presentation.thresholds)) || base;
 
-      let color = presentation.color ?? theme.series[0] ?? '';
+      const { text, unit } = formatValueParts(value, result.metric, presentation);
 
-      for (const band of bands) {
-        stops.push([(band.value - min) / span, color]);
-        color = band.color;
-      }
-      stops.push([1, color]);
-
-      return {
-        animation: false,
-        series: [
-          {
-            type: 'gauge',
-            min,
-            max,
-            startAngle: 210,
-            endAngle: -30,
-            radius: '95%',
-            center: ['50%', '58%'],
-            axisLine: { lineStyle: { width: 10, color: stops } },
-            progress: { show: false },
-            pointer: { show: value !== null, length: '60%', width: 4, itemStyle: { color: theme.text } },
-            anchor: { show: value !== null, size: 8, itemStyle: { color: theme.text } },
-            axisTick: { show: false },
-            splitLine: { length: 6, lineStyle: { color: theme.background, width: 2 } },
-            axisLabel: { color: theme.muted, fontSize: 10, distance: 14 },
-            title: { show: false },
-            detail: {
-              valueAnimation: false,
-              offsetCenter: [0, '38%'],
-              fontSize: 18,
-              fontWeight: 600,
-              color: (value !== null && thresholdColor(value, presentation.thresholds)) || theme.text,
-              formatter: () => formatValue(value, result.metric, presentation),
-            },
-            data: [{ value: value ?? min }],
-          },
-        ],
+      const shared = {
+        type: 'gauge',
+        min: range.min,
+        max: range.max,
+        startAngle: START_ANGLE,
+        endAngle: END_ANGLE,
+        center: CENTER,
+        silent: true,
       };
+
+      const series: Record<string, unknown>[] = [
+        {
+          ...shared,
+          radius: '88%',
+          splitNumber: 1,
+          progress: {
+            show: value !== null,
+            roundCap: true,
+            width: 14,
+            itemStyle: { color },
+          },
+          axisLine: {
+            roundCap: true,
+            lineStyle: { width: 14, color: [[1, theme.border]] },
+          },
+          pointer: { show: false },
+          anchor: { show: false },
+          axisTick: { show: false },
+          splitLine: { show: false },
+          axisLabel: {
+            color: theme.muted,
+            fontSize: 10,
+            distance: -2,
+            formatter: (label: number) =>
+              formatValue(label, result.metric, presentation, { withUnit: false }),
+          },
+          title: { show: false },
+          detail: {
+            valueAnimation: false,
+            offsetCenter: [0, '0%'],
+            formatter: () => (unit ? `{value|${text}}\n{unit|${unit}}` : `{value|${text}}`),
+            rich: {
+              value: { fontSize: 24, fontWeight: 600, color: value === null ? theme.muted : theme.text },
+              unit: { fontSize: 11, color: theme.muted, padding: [4, 0, 0, 0] },
+            },
+          },
+          data: [{ value: value ?? range.min }],
+        },
+      ];
+
+      // Threshold bands on a thin outer ring, so the arc itself stays a single clear colour.
+      if (presentation.thresholds.length > 0) {
+        series.push({
+          ...shared,
+          radius: '100%',
+          axisLine: {
+            lineStyle: {
+              width: 3,
+              color: bandStops(presentation, range, base),
+            },
+          },
+          progress: { show: false },
+          pointer: { show: false },
+          anchor: { show: false },
+          axisTick: { show: false },
+          splitLine: { show: false },
+          axisLabel: { show: false },
+          title: { show: false },
+          detail: { show: false },
+          data: [],
+        });
+      }
+
+      return { animation: false, series };
     },
-    [max, min, presentation, result.metric, value],
+    [presentation, result.metric, value],
   );
 
   return (

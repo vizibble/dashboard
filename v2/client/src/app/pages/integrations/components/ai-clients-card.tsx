@@ -5,6 +5,7 @@ import { useAiClients } from '@/app/pages/integrations/shared/hooks/use-ai-clien
 import { ConfirmDialog } from '@/app/shared/components/confirm-dialog';
 import { Button } from '@/app/shared/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/app/shared/components/ui/card';
+import { pluralise } from '@/app/shared/utils/pluralise';
 
 type AiClientsCardProps = {
   mcpUrl: string;
@@ -44,13 +45,13 @@ export function AiClientsCard({ mcpUrl, clients }: AiClientsCardProps) {
 
           <div className="min-w-0 space-y-1">
             <CardTitle>AI assistants</CardTitle>
-            <CardDescription>ChatGPT and Claude</CardDescription>
+            <CardDescription>Any MCP-compatible assistant</CardDescription>
           </div>
         </div>
 
         <p className="text-muted-foreground text-sm leading-relaxed">
-          Connect AI assistants to interact with your devices and telemetry using natural language. Access is
-          governed by your organisation permissions and the permissions granted during connection.
+          Ask questions about your devices and telemetry from the AI assistant you already use. Each assistant
+          signs in as you, so it sees only what your role allows.
         </p>
       </CardHeader>
 
@@ -92,27 +93,36 @@ export function AiClientsCard({ mcpUrl, clients }: AiClientsCardProps) {
               Setup instructions
             </h3>
             <p className="text-muted-foreground text-xs">
-              Follow the steps for the AI assistant you want to connect.
+              Vizibble uses MCP, an open standard. It works with chat assistants, coding tools and agent apps
+              that can connect to a remote MCP server, whichever AI model they use.
             </p>
           </div>
 
           <div className="grid gap-3 sm:grid-cols-2">
             <div className="rounded-lg border p-3.5">
-              <p className="text-sm font-medium">ChatGPT</p>
+              <p className="text-sm font-medium">Assistants with a connector menu</p>
               <ol className="text-muted-foreground mt-3 list-decimal space-y-2 pl-4 text-xs leading-relaxed">
-                <li>Open Settings → Apps &amp; Connectors.</li>
-                <li>Select Create and paste the connector address.</li>
-                <li>Choose OAuth, then sign in and authorize access.</li>
+                <li>Open the assistant&apos;s settings and find connectors, apps, tools or integrations.</li>
+                <li>Add a custom connector (remote MCP server) and paste the connector address.</li>
+                <li>Sign in to Vizibble when asked, then choose what the assistant may do.</li>
               </ol>
             </div>
 
             <div className="rounded-lg border p-3.5">
-              <p className="text-sm font-medium">Claude</p>
-              <ol className="text-muted-foreground mt-3 list-decimal space-y-2 pl-4 text-xs leading-relaxed">
-                <li>Open Settings → Connectors.</li>
-                <li>Select Add custom connector and paste the address.</li>
-                <li>Connect, then sign in and authorize access.</li>
-              </ol>
+              <p className="text-sm font-medium">Tools set up with a config file</p>
+              <p className="text-muted-foreground mt-3 text-xs leading-relaxed">
+                Add this server to the tool&apos;s MCP settings. Key names vary slightly between tools.
+              </p>
+              <pre className="bg-muted/40 mt-2 overflow-x-auto rounded-md border p-2.5 font-mono text-[11px] leading-relaxed">
+                {`{
+  "mcpServers": {
+    "vizibble": { "url": "${mcpUrl}" }
+  }
+}`}
+              </pre>
+              <p className="text-muted-foreground mt-2 text-xs leading-relaxed">
+                The first request opens a Vizibble sign-in in your browser.
+              </p>
             </div>
           </div>
         </section>
@@ -123,8 +133,8 @@ export function AiClientsCard({ mcpUrl, clients }: AiClientsCardProps) {
           <div className="space-y-1">
             <p className="text-sm font-medium">Access and permissions</p>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              Connected assistants can only access information permitted by your role. Write access depends on
-              the permissions granted during authorization, and changes require confirmation.
+              Assistants are limited by your role. They can only change data if you allow it when connecting,
+              and they ask you to confirm each change.
             </p>
           </div>
         </div>
@@ -142,7 +152,7 @@ export function AiClientsCard({ mcpUrl, clients }: AiClientsCardProps) {
             </div>
 
             <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-              {clients.length} {clients.length === 1 ? 'connection' : 'connections'}
+              {pluralise(clients.length, 'connection')}
             </span>
           </div>
 

@@ -1,7 +1,6 @@
-import type { Request, Response } from "express";
+import type { Request, Response } from 'express';
 
-import { ApiError } from "@/lib/api-error";
-import { body, parse, sendData, textParam, uuidParam } from "@/lib/http";
+import { ApiError, body, parse, sendData, textParam, uuidParam } from '@/lib/core/http';
 import {
   countActiveDevicesQuery,
   createTemplateQuery,
@@ -18,20 +17,20 @@ import {
   replaceParametersQuery,
   updateTemplateQuery,
   type ParameterValues,
-} from "@/models/templates.models";
+} from '@/models/templates.models';
 import {
   createMetricDefinitionSchema,
   createTemplateSchema,
-  replaceTemplateParametersSchema,
-  updateTemplateSchema,
   metricDefinitionSchema,
+  replaceTemplateParametersSchema,
   templateSchema,
   templateSummarySchema,
+  updateTemplateSchema,
   type TemplateParameterRequestInput,
-} from "@vizibble/shared/templates";
+} from '@vizibble/shared/templates';
 
 function organisationParam(req: Request) {
-  return textParam(req.params.organisationId, "organisation id");
+  return textParam(req.params.organisationId, 'organisation id');
 }
 
 /** Validates catalogue references (must be built-in or this organisation's) and normalises input. */
@@ -40,14 +39,13 @@ async function toParameterValues(
   parameters: TemplateParameterRequestInput[],
 ): Promise<ParameterValues[]> {
   const ids = [
-    ...new Set(
-      parameters.flatMap((p) =>
-        p.metric_definition_id ? [p.metric_definition_id] : [],
-      ),
-    ),
+    ...new Set(parameters.flatMap((p) => (p.metric_definition_id ? [p.metric_definition_id] : []))),
   ];
+
   const definitions = await findMetricDefinitionsQuery(ids, organisationId);
+
   const byId = new Map(definitions.map((d) => [d.id, d]));
+
   const keysWithoutId = [
     ...new Set(
       parameters.flatMap((parameter) =>
@@ -55,31 +53,28 @@ async function toParameterValues(
       ),
     ),
   ];
+
   const definitionsByKey = await Promise.all(
     keysWithoutId.map(
-      async (key) =>
-        [
-          key,
-          await findMetricDefinitionByKeyQuery(key, organisationId),
-        ] as const,
+      async (key) => [key, await findMetricDefinitionByKeyQuery(key, organisationId)] as const,
     ),
   );
+
   const byKey = new Map(
-    definitionsByKey.flatMap(([key, definition]) =>
-      definition ? [[key, definition] as const] : [],
-    ),
+    definitionsByKey.flatMap(([key, definition]) => (definition ? [[key, definition] as const] : [])),
   );
+
   const resolved = parameters.map((p) => {
-    const definition = p.metric_definition_id
-      ? byId.get(p.metric_definition_id)
-      : p.key
-        ? byKey.get(p.key)
-        : undefined;
+    let definition;
+
+    if (p.metric_definition_id) {
+      definition = byId.get(p.metric_definition_id);
+    } else if (p.key) {
+      definition = byKey.get(p.key);
+    }
+
     if (!definition) {
-      throw new ApiError(
-        400,
-        `Unknown parameter "${p.label ?? p.key ?? p.metric_definition_id}"`,
-      );
+      throw new ApiError(400, `Unknown parameter "${p.label ?? p.key ?? p.metric_definition_id}"`);
     }
     if (
       (p.key !== undefined && definition.key !== p.key) ||
@@ -90,12 +85,16 @@ async function toParameterValues(
         `Parameter "${p.label ?? p.key ?? definition.key}" does not match its definition`,
       );
     }
+
     return { definition, value: { metricDefinitionId: definition.id } };
   });
+
   const keys = resolved.map(({ definition }) => definition.key);
+
   if (new Set(keys).size !== keys.length) {
-    throw new ApiError(400, "Each parameter key can only be used once");
+    throw new ApiError(400, 'Each parameter key can only be used once');
   }
+
   return resolved.map(({ value }) => value);
 }
 
@@ -109,23 +108,24 @@ async function assertCompatibleWithHistory(
   parameters: ParameterValues[],
 ) {
   const history = await listParameterHistoryQuery(templateId);
+
   const typeByKey = new Map(history.map((h) => [h.key, h.dataType]));
+
   const definitions = await findMetricDefinitionsQuery(
     parameters.map((parameter) => parameter.metricDefinitionId),
     organisationId,
   );
-  const definitionById = new Map(
-    definitions.map((definition) => [definition.id, definition]),
-  );
+
+  const definitionById = new Map(definitions.map((definition) => [definition.id, definition]));
+
   for (const parameter of parameters) {
     const definition = definitionById.get(parameter.metricDefinitionId);
+
     if (!definition) {
-      throw new ApiError(
-        400,
-        "A selected metric definition is no longer available",
-      );
+      throw new ApiError(400, 'A selected metric definition is no longer available');
     }
     const previous = typeByKey.get(definition.key);
+
     if (previous && previous !== definition.data_type) {
       throw new ApiError(
         409,
@@ -137,28 +137,31 @@ async function assertCompatibleWithHistory(
 
 async function templateResponse(templateId: string, organisationId: string) {
   const template = await findTemplateQuery(templateId, organisationId);
+
   const current = await findCurrentVersionQuery(templateId, organisationId);
-  if (!template || !current) throw new ApiError(404, "Template not found");
+
+  if (!template || !current) {
+    throw new ApiError(404, 'Template not found');
+  }
   const [parameters, deviceCount] = await Promise.all([
     listParametersQuery(current.id),
     countActiveDevicesQuery(templateId),
   ]);
+
   return { ...template, parameters, device_count: deviceCount };
 }
 
 export async function listTemplatesController(req: Request, res: Response) {
-  return sendData(
-    res,
-    await listTemplatesQuery(organisationParam(req)),
-    200,
-    templateSummarySchema.array(),
-  );
+  return sendData(res, await listTemplatesQuery(organisationParam(req)), 200, templateSummarySchema.array());
 }
 
 export async function createTemplateController(req: Request, res: Response) {
   const organisationId = organisationParam(req);
+
   const values = parse(createTemplateSchema, body(req));
+
   const parameters = await toParameterValues(organisationId, values.parameters);
+
   const created = await createTemplateQuery(
     {
       organizationId: organisationId,
@@ -167,87 +170,87 @@ export async function createTemplateController(req: Request, res: Response) {
     },
     parameters,
   );
-  return sendData(
-    res,
-    await templateResponse(created.id, organisationId),
-    201,
-    templateSchema,
-  );
+
+  return sendData(res, await templateResponse(created.id, organisationId), 201, templateSchema);
 }
 
 export async function getTemplateController(req: Request, res: Response) {
   const organisationId = organisationParam(req);
-  const id = uuidParam(req.params.templateId, "template id");
-  return sendData(
-    res,
-    await templateResponse(id, organisationId),
-    200,
-    templateSchema,
-  );
+
+  const id = uuidParam(req.params.templateId, 'template id');
+
+  return sendData(res, await templateResponse(id, organisationId), 200, templateSchema);
 }
 
 export async function updateTemplateController(req: Request, res: Response) {
   const organisationId = organisationParam(req);
-  const id = uuidParam(req.params.templateId, "template id");
+
+  const id = uuidParam(req.params.templateId, 'template id');
+
   const values = parse(updateTemplateSchema, body(req));
-  const updated = await updateTemplateQuery(id, organisationId, {
-    ...(values.name === undefined ? {} : { name: values.name }),
-    ...(values.description === undefined
-      ? {}
-      : { description: values.description }),
-  });
-  if (!updated) throw new ApiError(404, "Template not found");
-  return sendData(
-    res,
-    await templateResponse(id, organisationId),
-    200,
-    templateSchema,
-  );
+
+  const patch: Parameters<typeof updateTemplateQuery>[2] = {};
+
+  if (values.name !== undefined) {
+    patch.name = values.name;
+  }
+  if (values.description !== undefined) {
+    patch.description = values.description;
+  }
+
+  const updated = await updateTemplateQuery(id, organisationId, patch);
+
+  if (!updated) {
+    throw new ApiError(404, 'Template not found');
+  }
+
+  return sendData(res, await templateResponse(id, organisationId), 200, templateSchema);
 }
 
-export async function replaceTemplateParametersController(
-  req: Request,
-  res: Response,
-) {
+export async function replaceTemplateParametersController(req: Request, res: Response) {
   const organisationId = organisationParam(req);
-  const id = uuidParam(req.params.templateId, "template id");
+
+  const id = uuidParam(req.params.templateId, 'template id');
+
   const values = parse(replaceTemplateParametersSchema, body(req));
+
   if (!(await findTemplateQuery(id, organisationId))) {
-    throw new ApiError(404, "Template not found");
+    throw new ApiError(404, 'Template not found');
   }
   const parameters = await toParameterValues(organisationId, values.parameters);
+
   await assertCompatibleWithHistory(id, organisationId, parameters);
   const result = await replaceParametersQuery(id, organisationId, parameters);
-  if (!result) throw new ApiError(404, "Template not found");
-  return sendData(
-    res,
-    await templateResponse(id, organisationId),
-    200,
-    templateSchema,
-  );
+
+  if (!result) {
+    throw new ApiError(404, 'Template not found');
+  }
+
+  return sendData(res, await templateResponse(id, organisationId), 200, templateSchema);
 }
 
 export async function deleteTemplateController(req: Request, res: Response) {
   const organisationId = organisationParam(req);
-  const id = uuidParam(req.params.templateId, "template id");
+
+  const id = uuidParam(req.params.templateId, 'template id');
+
   if (!(await findTemplateQuery(id, organisationId))) {
-    throw new ApiError(404, "Template not found");
+    throw new ApiError(404, 'Template not found');
   }
   const devices = await countActiveDevicesQuery(id);
+
   if (devices > 0) {
     throw new ApiError(
       409,
-      `This template is used by ${devices} device${devices === 1 ? "" : "s"}. Move or delete them first.`,
+      `This template is used by ${devices} device${devices === 1 ? '' : 's'}. Move or delete them first.`,
     );
   }
   await removeTemplateQuery(id, organisationId);
+
   return res.status(204).send();
 }
 
-export async function listMetricDefinitionsController(
-  req: Request,
-  res: Response,
-) {
+export async function listMetricDefinitionsController(req: Request, res: Response) {
   return sendData(
     res,
     await listMetricDefinitionsQuery(organisationParam(req)),
@@ -256,21 +259,15 @@ export async function listMetricDefinitionsController(
   );
 }
 
-export async function createMetricDefinitionController(
-  req: Request,
-  res: Response,
-) {
+export async function createMetricDefinitionController(req: Request, res: Response) {
   const organisationId = organisationParam(req);
+
   const values = parse(createMetricDefinitionSchema, body(req));
-  const existing = await findMetricDefinitionByKeyQuery(
-    values.key,
-    organisationId,
-  );
+
+  const existing = await findMetricDefinitionByKeyQuery(values.key, organisationId);
+
   if (existing) {
-    throw new ApiError(
-      409,
-      `A parameter with key "${values.key}" already exists`,
-    );
+    throw new ApiError(409, `A parameter with key "${values.key}" already exists`);
   }
   const created = await insertMetricDefinitionQuery({
     organizationId: organisationId,
@@ -280,5 +277,6 @@ export async function createMetricDefinitionController(
     unit: values.unit ?? null,
     symbol: values.symbol ?? null,
   });
+
   return sendData(res, created, 201, metricDefinitionSchema);
 }

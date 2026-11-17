@@ -5,9 +5,19 @@ import { Dialog, DialogContent } from '@/app/shared/components/ui/dialog';
 import { cn } from '@/app/shared/utils/cn';
 
 export function TemplateCreateDialog() {
-  const create = useTemplateCreate();
-
-  const { isOpen, isCreating, step, parameters, closeDialog } = create;
+  const {
+    isOpen,
+    isCreating,
+    step,
+    form,
+    parameters,
+    pendingName,
+    setParameters,
+    setStep,
+    submitDetails,
+    createTemplate,
+    closeDialog,
+  } = useTemplateCreate();
 
   const isDismissBlocked = isCreating || (step === 'parameters' && parameters.length > 0);
 
@@ -24,7 +34,22 @@ export function TemplateCreateDialog() {
           }
         }}
       >
-        {step === 'details' ? <DetailsStep create={create} /> : <ParametersStep create={create} />}
+        {step === 'details' ? (
+          <DetailsStep form={form} onSubmit={submitDetails} onCancel={closeDialog} />
+        ) : (
+          <ParametersStep
+            form={form}
+            templateName={pendingName}
+            parameters={parameters}
+            onParametersChange={setParameters}
+            isCreating={isCreating}
+            onBack={() => {
+              form.clearErrors('root');
+              setStep('details');
+            }}
+            onCreate={() => void createTemplate()}
+          />
+        )}
       </DialogContent>
     </Dialog>
   );

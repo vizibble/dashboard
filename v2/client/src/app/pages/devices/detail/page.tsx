@@ -1,21 +1,18 @@
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
-import { DashboardWorkspace } from '@/app/pages/dashboards/shared/components/dashboard-workspace';
+import { DashboardSection } from '@/app/pages/dashboards/shared/components/workspace/dashboard-workspace';
 import { DeviceDetails } from '@/app/pages/devices/detail/components/device-details';
 import { DeviceDialogs } from '@/app/pages/devices/shared/components/device-dialogs';
 import { useFetchDevice } from '@/app/pages/devices/shared/hooks/use-device-queries';
+import { DetailNotFound } from '@/app/shared/components/layout/detail-not-found';
 import { PageContainer } from '@/app/shared/components/layout/page-container';
 import { PageHeader } from '@/app/shared/components/layout/page-header';
-import { ErrorState } from '@/app/shared/components/states/error-state';
-import { Button } from '@/app/shared/components/ui/button';
 import { Skeleton } from '@/app/shared/components/ui/skeleton';
 
 const BACK = { to: '/devices', label: 'Devices' };
 
 export function DeviceDetailPage() {
-  const navigate = useNavigate();
-
   const { organisation } = useOrganisationContext();
 
   const { deviceId } = useParams();
@@ -44,34 +41,13 @@ export function DeviceDetailPage() {
   }
 
   if (isError || !device) {
-    return (
-      <PageContainer>
-        <PageHeader title="Device" back={BACK} />
-        <div className="bg-card flex min-h-60 items-center justify-center rounded-lg border p-8">
-          <ErrorState
-            title="Device not found"
-            message="This device could not be loaded or may have been deleted."
-            variant="inline"
-            onRetry={() => void refetch()}
-            action={
-              <Button variant="outline" size="sm" onClick={() => void navigate('/devices')}>
-                Back to all devices
-              </Button>
-            }
-          />
-        </div>
-      </PageContainer>
-    );
+    return <DetailNotFound entity="Device" back={BACK} onRetry={() => void refetch()} />;
   }
 
   return (
     <PageContainer>
       <DeviceDetails device={device} />
-      <DashboardWorkspace
-        target={{ scope: 'device', deviceId: device.id }}
-        variant="section"
-        title="Telemetry"
-      />
+      <DashboardSection target={{ scope: 'device', deviceId: device.id }} title="Telemetry" />
       <DeviceDialogs />
     </PageContainer>
   );

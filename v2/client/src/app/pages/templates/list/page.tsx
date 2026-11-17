@@ -96,7 +96,7 @@ export function TemplatesListPage() {
     <PageContainer>
       <PageHeader
         title="Templates"
-        description="Define a reusable blueprint for devices."
+        description="Device types and the readings they send."
         actions={
           can.create && (
             <Button size="sm" onClick={openCreate}>

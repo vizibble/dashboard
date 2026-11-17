@@ -10,7 +10,7 @@ import {
 import { cn } from '@/app/shared/utils/cn';
 import type * as React from 'react';
 
-export type TableSkeletonProps = {
+type TableSkeletonProps = {
   columns: {
     id: string;
     header?: React.ReactNode;

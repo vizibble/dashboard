@@ -3,7 +3,7 @@ import { cn } from '@/app/shared/utils/cn';
 import { transition } from '@/app/shared/utils/motion';
 import { motion } from 'motion/react';
 
-export type LoadingStateProps = {
+type LoadingStateProps = {
   label: string;
   variant: 'fullscreen' | 'inline';
   className?: string;

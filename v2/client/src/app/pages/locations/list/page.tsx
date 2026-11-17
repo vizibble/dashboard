@@ -41,7 +41,7 @@ export function LocationsTreePage() {
     <PageContainer>
       <PageHeader
         title="Locations"
-        description="Organise locations across your factories, buildings, and production sites"
+        description="Sites, buildings and areas where your devices are installed."
         actions={
           can.create && (
             <Button size="sm" onClick={() => openCreate()}>

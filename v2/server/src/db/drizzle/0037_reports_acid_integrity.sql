@@ -1,0 +1,5 @@
+ALTER TABLE "email_reports" ALTER COLUMN "email_title" SET NOT NULL;--> statement-breakpoint
+ALTER TABLE "email_reports" DROP COLUMN "timezone";--> statement-breakpoint
+ALTER TABLE "email_report_runs" ADD CONSTRAINT "email_report_runs_finished_check" CHECK (("email_report_runs"."status" in ('sent', 'failed', 'skipped')) = ("email_report_runs"."finished_at" is not null));--> statement-breakpoint
+ALTER TABLE "email_report_runs" ADD CONSTRAINT "email_report_runs_period_order_check" CHECK ("email_report_runs"."period_from" is null or "email_report_runs"."period_to" is null or "email_report_runs"."period_from" < "email_report_runs"."period_to");--> statement-breakpoint
+ALTER TABLE "email_report_runs" ADD CONSTRAINT "email_report_runs_recipient_count_check" CHECK ("email_report_runs"."recipient_count" >= 0);

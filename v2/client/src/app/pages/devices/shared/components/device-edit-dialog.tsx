@@ -131,7 +131,7 @@ export function DeviceEditDialog() {
           <FieldError>{errors.root?.message}</FieldError>
 
           <DialogFooter>
-            <Button type="button" variant="destructive" disabled={isUpdating} onClick={closeDialog}>
+            <Button type="button" variant="ghost" disabled={isUpdating} onClick={closeDialog}>
               Cancel
             </Button>
             <Button type="submit" loading={isUpdating} loadingText="Saving…">

@@ -9,6 +9,7 @@ import { LocationInput } from '@/app/pages/(organisation)/setup/components/locat
 import { useCreateOrganisation } from '@/app/pages/(organisation)/setup/hooks/use-create-organisation';
 import { BrandLogo } from '@/app/shared/components/brand-logo';
 import { StatusBanner } from '@/app/shared/components/status-banner';
+import { TimezonePicker } from '@/app/shared/components/timezone-picker';
 import type { ChangeEvent } from 'react';
 import orgSetupBanner from '../../../../assets/images/org-setup-banner.png';
 
@@ -32,6 +33,8 @@ export function OrganisationSetupPage() {
   } = form;
 
   const location = watch('location');
+
+  const timezone = watch('timezone');
 
   return (
     <main className="bg-background min-h-svh">
@@ -99,6 +102,24 @@ export function OrganisationSetupPage() {
                   }
                 />
                 <FieldError>{errors.location?.message}</FieldError>
+              </Field>
+
+              <Field>
+                <FieldLabel htmlFor="org-timezone">Time zone</FieldLabel>
+                <TimezonePicker
+                  id="org-timezone"
+                  value={timezone}
+                  disabled={isSubmitting}
+                  aria-describedby="org-timezone-help"
+                  onChange={(value) =>
+                    setValue('timezone', value, { shouldValidate: true, shouldDirty: true })
+                  }
+                />
+                <p id="org-timezone-help" className="text-muted-foreground text-xs">
+                  Dashboards use it for “today”, “this week” and chart times. You can change it later in
+                  Settings.
+                </p>
+                <FieldError>{errors.timezone?.message}</FieldError>
               </Field>
 
               <Field>

@@ -10,7 +10,7 @@ import {
   DropdownMenuTrigger,
 } from '@/app/shared/components/ui/dropdown-menu';
 
-export type ActionItem = {
+type ActionItem = {
   key?: string;
   label: React.ReactNode;
   icon?: React.ReactNode;
@@ -19,14 +19,14 @@ export type ActionItem = {
   disabled?: boolean;
 };
 
-export type ActionGroup = {
+type ActionGroup = {
   key?: string;
   items: ActionItem[];
 };
 
-export type RowAction = ActionItem | ActionGroup | 'separator';
+type RowAction = ActionItem | ActionGroup | 'separator';
 
-export type RowActionsProps = {
+type RowActionsProps = {
   /** Record name or description, used for accessible aria-labels */
   label: string;
   /**
@@ -42,6 +42,20 @@ export type RowActionsProps = {
 
 function isActionGroup(action: RowAction): action is ActionGroup {
   return typeof action === 'object' && action !== null && 'items' in action && Array.isArray(action.items);
+}
+
+/** Separators carry no identity, so each is keyed by how many separators come before it. */
+function withSeparatorKeys(actions: RowAction[]) {
+  let separators = 0;
+
+  return actions.map((action) => {
+    if (action !== 'separator') {
+      return { action, separatorKey: undefined };
+    }
+    separators += 1;
+
+    return { action, separatorKey: `separator-${separators}` };
+  });
 }
 
 /**
@@ -108,9 +122,9 @@ export function RowActions({ label, actions, trigger, align = 'end', className }
             }
           }}
         >
-          {validActions.map((action, idx) => {
+          {withSeparatorKeys(validActions).map(({ action, separatorKey }, idx) => {
             if (action === 'separator') {
-              return <DropdownMenuSeparator key={`sep-${idx}`} />;
+              return <DropdownMenuSeparator key={separatorKey} />;
             }
 
             if (isActionGroup(action)) {

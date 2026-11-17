@@ -1,6 +1,6 @@
 import type { Location } from '@/app/pages/locations/shared/types';
 
-export function getLocationPath(location: Location, locationsById: Map<string, Location>) {
+function getLocationPath(location: Location, locationsById: Map<string, Location>) {
   const path: Location[] = [];
 
   const visited = new Set<string>();

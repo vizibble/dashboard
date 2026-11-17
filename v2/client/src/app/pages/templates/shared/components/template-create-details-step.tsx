@@ -1,6 +1,7 @@
 import { ArrowRightIcon } from '@phosphor-icons/react';
+import type { UseFormReturn } from 'react-hook-form';
 
-import type { useTemplateCreate } from '@/app/pages/templates/shared/hooks/use-template-create';
+import type { CreateFormValues } from '@/app/pages/templates/shared/hooks/use-template-create';
 import { Button } from '@/app/shared/components/ui/button';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/app/shared/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/app/shared/components/ui/field';
@@ -9,9 +10,13 @@ import { Textarea } from '@/app/shared/components/ui/textarea';
 
 const DETAILS_FORM_ID = 'template-create-details-form';
 
-export function DetailsStep({ create }: { create: ReturnType<typeof useTemplateCreate> }) {
-  const { form, submitDetails, closeDialog } = create;
+type DetailsStepProps = {
+  form: UseFormReturn<CreateFormValues>;
+  onSubmit: (values: CreateFormValues) => void;
+  onCancel: () => void;
+};
 
+export function DetailsStep({ form, onSubmit, onCancel }: DetailsStepProps) {
   const {
     register,
     handleSubmit,
@@ -27,7 +32,7 @@ export function DetailsStep({ create }: { create: ReturnType<typeof useTemplateC
       <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 py-1">
         <form
           id={DETAILS_FORM_ID}
-          onSubmit={(event) => void handleSubmit(submitDetails)(event)}
+          onSubmit={(event) => void handleSubmit(onSubmit)(event)}
           className="space-y-4"
           noValidate
         >
@@ -69,7 +74,7 @@ export function DetailsStep({ create }: { create: ReturnType<typeof useTemplateC
       </div>
 
       <DialogFooter>
-        <Button type="button" variant="destructive" disabled={isSubmitting} onClick={closeDialog}>
+        <Button type="button" variant="ghost" disabled={isSubmitting} onClick={onCancel}>
           Cancel
         </Button>
         <Button type="submit" form={DETAILS_FORM_ID} loading={isSubmitting} loadingText="Next…">

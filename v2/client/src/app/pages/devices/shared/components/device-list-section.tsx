@@ -1,10 +1,9 @@
 import { CaretRightIcon, PlusIcon } from '@phosphor-icons/react';
-import type { UseQueryResult } from '@tanstack/react-query';
 import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 
 import type { Device } from '@/app/pages/devices/shared/types';
-import { SectionSearch } from '@/app/shared/components/section-search';
+import { SearchInput } from '@/app/shared/components/search-input';
 import { EmptySearchResult, EmptyState } from '@/app/shared/components/states/empty-state';
 import { ErrorState } from '@/app/shared/components/states/error-state';
 import { Button } from '@/app/shared/components/ui/button';
@@ -14,7 +13,11 @@ import { useTextFilter } from '@/app/shared/hooks/use-text-filter';
 const SEARCH_THRESHOLD = 6;
 
 interface DeviceListSectionProps {
-  query: UseQueryResult<Device[]>;
+  devices: Device[];
+  isPending: boolean;
+  isError: boolean;
+  isFetching: boolean;
+  onRetry: () => void;
   /** Secondary line under each device name, e.g. its template or spot. Must be stable. */
   getSubtitle: (device: Device) => string | undefined;
   empty: { title: string; description: string };
@@ -23,12 +26,23 @@ interface DeviceListSectionProps {
 }
 
 /** Linked, filterable list of devices for a detail page (a spot, a template). */
-export function DeviceListSection({ query, getSubtitle, empty, createHref }: DeviceListSectionProps) {
-  const devices = query.data ?? [];
-
+export function DeviceListSection({
+  devices,
+  isPending,
+  isError,
+  isFetching,
+  onRetry,
+  getSubtitle,
+  empty,
+  createHref,
+}: DeviceListSectionProps) {
   const getSearchText = useCallback((device: Device) => [device.name, getSubtitle(device)], [getSubtitle]);
 
-  const search = useTextFilter(devices, getSearchText, { minItems: SEARCH_THRESHOLD });
+  const { isSearchable, query, setQuery, filtered, trimmedQuery, clear } = useTextFilter(
+    devices,
+    getSearchText,
+    { minItems: SEARCH_THRESHOLD },
+  );
 
   return (
     <section aria-labelledby="devices-heading" className="space-y-4">
@@ -37,8 +51,16 @@ export function DeviceListSection({ query, getSubtitle, empty, createHref }: Dev
           Devices
         </h2>
 
-        {search.isSearchable && (
-          <SectionSearch value={search.query} onChange={search.setQuery} label="Filter devices" />
+        {isSearchable && (
+          <SearchInput
+            size="compact"
+            containerClassName="w-full flex-none sm:w-64"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onClear={clear}
+            placeholder="Filter devices"
+            aria-label="Filter devices"
+          />
         )}
       </div>
 
@@ -47,7 +69,7 @@ export function DeviceListSection({ query, getSubtitle, empty, createHref }: Dev
   );
 
   function getContent() {
-    if (query.isPending) {
+    if (isPending) {
       return (
         <div className="border-border/70 bg-card flex min-h-40 items-center justify-center rounded-lg border p-6 shadow-xs">
           <div className="text-muted-foreground flex items-center gap-2.5 text-xs">
@@ -58,15 +80,15 @@ export function DeviceListSection({ query, getSubtitle, empty, createHref }: Dev
       );
     }
 
-    if (query.isError) {
+    if (isError) {
       return (
         <div className="border-border/70 bg-card rounded-lg border p-6 shadow-xs">
           <ErrorState
             title="Unable to load devices"
             message="We couldn't retrieve these devices. Please try again."
             variant="inline"
-            onRetry={() => void query.refetch()}
-            isRetrying={query.isFetching}
+            onRetry={onRetry}
+            isRetrying={isFetching}
           />
         </div>
       );
@@ -92,13 +114,13 @@ export function DeviceListSection({ query, getSubtitle, empty, createHref }: Dev
       );
     }
 
-    if (search.filtered.length === 0) {
-      return <EmptySearchResult query={search.trimmedQuery} onClear={search.clear} />;
+    if (filtered.length === 0) {
+      return <EmptySearchResult query={trimmedQuery} onClear={clear} />;
     }
 
     return (
       <ul className="border-border/70 bg-card divide-border/60 divide-y overflow-hidden rounded-lg border shadow-xs">
-        {search.filtered.map((device) => {
+        {filtered.map((device) => {
           const subtitle = getSubtitle(device);
 
           return (

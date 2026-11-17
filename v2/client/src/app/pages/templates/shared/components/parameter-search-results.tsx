@@ -21,7 +21,9 @@ export function ParameterSearchResults() {
 
   // Keep the keyboard-highlighted option visible inside the scrollable popover.
   useEffect(() => {
-    if (highlightedIndex < 0) return;
+    if (highlightedIndex < 0) {
+      return;
+    }
 
     listRef.current
       ?.querySelector(`#${parameterOptionId(highlightedIndex)}`)

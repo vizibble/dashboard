@@ -5,17 +5,36 @@ import {
   type Aggregation,
 } from '@vizibble/shared/dashboards';
 
-import type { DiscoveredMetric, WidgetInput, WidgetType } from '@/app/pages/dashboards/shared/types';
-import type { WidgetPresentation } from '@/app/pages/dashboards/shared/widgets/types';
+import { isNumericMetric, suggestWidgetType } from '@/app/pages/dashboards/shared/lib/widget-capabilities';
+import type {
+  BucketSize,
+  DashboardFilters,
+  DiscoveredMetric,
+  TimeRange,
+  Widget,
+  WidgetInput,
+  WidgetType,
+} from '@/app/pages/dashboards/shared/types';
+
+/** Creating, converting, changing and validating a widget's editable input. */
 
 /** Where a widget's devices come from in the editor. */
-export type SourceMode = 'dashboard' | 'devices' | 'location';
+export type SourceMode = 'dashboard' | 'devices' | 'location' | 'template';
 
-export const SOURCE_MODES: readonly SourceMode[] = ['dashboard', 'devices', 'location'];
+export const SOURCE_MODES: readonly SourceMode[] = ['dashboard', 'devices', 'location', 'template'];
 
 const DEFAULT_SIZE: Record<WidgetType, { width: number; height: number }> = {
   kpi: { width: 3, height: 1 },
+  stat: { width: 4, height: 1 },
   gauge: { width: 3, height: 2 },
+  radial: { width: 3, height: 2 },
+  thermometer: { width: 3, height: 2 },
+  level: { width: 3, height: 2 },
+  battery: { width: 3, height: 1 },
+  linear: { width: 4, height: 2 },
+  compass: { width: 3, height: 2 },
+  donut: { width: 4, height: 2 },
+  indicator: { width: 4, height: 1 },
   line: { width: 6, height: 2 },
   area: { width: 6, height: 2 },
   bar: { width: 6, height: 2 },
@@ -24,31 +43,44 @@ const DEFAULT_SIZE: Record<WidgetType, { width: number; height: number }> = {
   map: { width: 6, height: 3 },
 };
 
-const TIME_SERIES_TYPES: readonly WidgetType[] = ['line', 'area', 'bar'];
-
-const SPLITTABLE_TYPES: readonly WidgetType[] = ['kpi', 'line', 'area', 'bar'];
-
-export function isTimeSeries(type: WidgetType) {
-  return TIME_SERIES_TYPES.includes(type);
+/** Headline widgets combine every device into one number; charts, bars, lamps and tables show each device. */
+function defaultSplitByDevice(type: WidgetType) {
+  return !['kpi', 'stat', 'gauge', 'radial', 'thermometer', 'level', 'battery', 'compass'].includes(type);
 }
 
-/** Widgets that can show one value or line per device. */
-export function canSplitByDevice(type: WidgetType) {
-  return SPLITTABLE_TYPES.includes(type);
-}
+/**
+ * Charts start as an average per time bucket: raw readings are capped and get noisy over
+ * longer ranges. Headline widgets start with the latest value.
+ */
+const PREFERRED_AGGREGATION: Partial<Record<WidgetType, Aggregation>> = {
+  stat: 'avg',
+  line: 'avg',
+  area: 'avg',
+  bar: 'avg',
+};
 
-/** Widgets with a numeric axis or dial range. */
-export function hasValueRange(type: WidgetType) {
-  return type !== 'kpi' && type !== 'table' && type !== 'map';
-}
-
-export function isNumericMetric(metric: Pick<DiscoveredMetric, 'data_type'> | undefined) {
-  return metric?.data_type === 'number' || metric?.data_type === 'integer';
-}
-
-/** The first calculation a visualisation offers. Every widget type has at least one. */
 function defaultAggregation(type: WidgetType): Aggregation {
-  return aggregationsByWidget[type][0] ?? 'latest';
+  return PREFERRED_AGGREGATION[type] ?? aggregationsByWidget[type][0] ?? 'latest';
+}
+
+/** A sensible grouping of readings for each time period. */
+const BUCKET_BY_RANGE: Record<TimeRange, BucketSize> = {
+  '1h': '1m',
+  '6h': '5m',
+  '24h': '15m',
+  today: '15m',
+  yesterday: '15m',
+  current_shift: '15m',
+  previous_shift: '15m',
+  '7d': '1h',
+  this_week: '1h',
+  '30d': '6h',
+  this_month: '6h',
+  custom: '1h',
+};
+
+export function defaultBucketSize(range: TimeRange): BucketSize {
+  return BUCKET_BY_RANGE[range];
 }
 
 export function emptyWidgetInput(type: WidgetType): WidgetInput {
@@ -58,7 +90,8 @@ export function emptyWidgetInput(type: WidgetType): WidgetInput {
     metric_key: '',
     aggregation: defaultAggregation(type),
     bucket_size: 'auto',
-    split_by_device: true,
+    split_by_device: defaultSplitByDevice(type),
+    compare_previous: true,
     time_range: null,
     time_from: null,
     time_to: null,
@@ -79,26 +112,65 @@ export function emptyWidgetInput(type: WidgetType): WidgetInput {
   };
 }
 
+/**
+ * A saved widget as editable input, the inverse of what is saved. The return type requires every
+ * input field, so adding one without mapping it here fails to compile.
+ */
+export function widgetToInput(widget: Widget): Required<WidgetInput> {
+  return {
+    title: widget.title,
+    type: widget.type,
+    metric_key: widget.metric_key,
+    aggregation: widget.aggregation,
+    bucket_size: widget.bucket_size,
+    split_by_device: widget.split_by_device,
+    compare_previous: widget.compare_previous,
+    time_range: widget.time_range,
+    time_from: widget.time_from?.toISOString() ?? null,
+    time_to: widget.time_to?.toISOString() ?? null,
+    latitude_metric: widget.latitude_metric,
+    longitude_metric: widget.longitude_metric,
+    sources: widget.sources,
+    decimals: widget.decimals,
+    show_unit: widget.show_unit,
+    show_legend: widget.show_legend,
+    color: widget.color,
+    min_value: widget.min_value,
+    max_value: widget.max_value,
+    true_label: widget.true_label,
+    false_label: widget.false_label,
+    thresholds: widget.thresholds,
+    width: widget.width,
+    height: widget.height,
+  };
+}
+
+/** Makes the dashboard's current time period the widget's own, so nothing is left to inherit. */
+export function withDashboardPeriod(input: WidgetInput, filters: DashboardFilters): WidgetInput {
+  const range = input.time_range ?? filters.timeRange;
+
+  return {
+    ...input,
+    time_range: range,
+    time_from: range === 'custom' ? (input.time_from ?? filters.timeFrom) : input.time_from,
+    time_to: range === 'custom' ? (input.time_to ?? filters.timeTo) : input.time_to,
+    bucket_size:
+      !input.bucket_size || input.bucket_size === 'auto' ? defaultBucketSize(range) : input.bucket_size,
+  };
+}
+
 export function initialSourceMode(input: WidgetInput): SourceMode {
   if (input.sources?.some((source) => source.location_id)) {
     return 'location';
+  }
+  if (input.sources?.some((source) => source.template_id)) {
+    return 'template';
   }
   if (input.sources?.length) {
     return 'devices';
   }
 
   return 'dashboard';
-}
-
-/** Calculations the visualisation offers, narrowed to what the chosen parameter supports. */
-export function aggregationOptions(type: WidgetType, metric: DiscoveredMetric | undefined) {
-  return aggregationsByWidget[type].filter(
-    (aggregation) => !metric || aggregationsByDataType[metric.data_type].includes(aggregation),
-  );
-}
-
-export function compatibleMetrics(metrics: DiscoveredMetric[], type: WidgetType) {
-  return metrics.filter((metric) => dataTypesByWidget[type].includes(metric.data_type));
 }
 
 /** A numeric parameter whose key looks like a latitude or longitude. */
@@ -131,6 +203,11 @@ export function withWidgetType(
     longitude_metric: null,
   };
 
+  // A widget not yet saved follows the new type's default; a saved one keeps its choice.
+  if (resetSize) {
+    next.split_by_device = defaultSplitByDevice(type);
+  }
+
   if (type === 'map') {
     const numericMetrics = metrics.filter(isNumericMetric);
 
@@ -156,18 +233,51 @@ function aggregationFor(current: WidgetInput, metric: DiscoveredMetric | undefin
   return aggregationsByWidget[current.type].find((item) => allowed.includes(item)) ?? current.aggregation;
 }
 
-/** Chooses a parameter, and names the widget after it when it has no title yet. */
-export function withMetric(
+/**
+ * Chooses a parameter. The widget is named after it unless the user has typed their own
+ * title, i.e. the title is empty or still the previous parameter's name.
+ */
+function withMetric(
   current: WidgetInput,
   key: string,
   metric: DiscoveredMetric | undefined,
+  previous?: DiscoveredMetric,
 ): WidgetInput {
+  const followsParameter = !current.title || current.title === previous?.label;
+
+  // Numbers start with a fixed number of decimals rather than leaving it open.
+  const defaultDecimals = metric?.data_type === 'integer' ? 0 : 1;
+
+  const decimals = current.decimals ?? (isNumericMetric(metric) ? defaultDecimals : null);
+
   return {
     ...current,
+    decimals,
     metric_key: key,
     aggregation: aggregationFor(current, metric),
-    title: current.title || metric?.label || '',
+    title: followsParameter ? (metric?.label ?? current.title) : current.title,
   };
+}
+
+/**
+ * Chooses a parameter and the visualisation that suits it. A visualisation the user picked
+ * stays unless it cannot show the parameter.
+ */
+export function withSuggestedMetric(
+  current: WidgetInput,
+  metric: DiscoveredMetric,
+  options: { metrics: DiscoveredMetric[]; keepType: boolean; resetSize: boolean },
+): WidgetInput {
+  const previous = options.metrics.find((item) => item.key === current.metric_key);
+
+  const fits = dataTypesByWidget[current.type].includes(metric.data_type);
+
+  const type = options.keepType && fits ? current.type : suggestWidgetType(metric);
+
+  const typed =
+    type === current.type ? current : withWidgetType(current, type, options.metrics, options.resetSize);
+
+  return withMetric(typed, metric.key, metric, previous);
 }
 
 /** The first problem with the widget's data settings, or null. */
@@ -185,44 +295,11 @@ export function validateWidgetData(
     return 'Choose the latitude and longitude parameters.';
   }
   if (options.sourceMode !== 'dashboard' && !values.sources?.length) {
-    return 'Choose at least one device or location.';
+    return 'Choose at least one device, a location or a template.';
   }
   if (values.time_range === 'custom' && (!values.time_from || !values.time_to)) {
     return 'Set the custom time range.';
   }
 
   return null;
-}
-
-/** A map needs both position parameters before it can be previewed. */
-export function canPreview(values: WidgetInput) {
-  if (!values.metric_key) {
-    return false;
-  }
-  if (values.type !== 'map') {
-    return true;
-  }
-
-  return Boolean(values.latitude_metric && values.longitude_metric);
-}
-
-/** The unsaved input as the presentation settings a visualisation reads. */
-export function toPresentation(values: WidgetInput): WidgetPresentation {
-  return {
-    title: values.title || 'Preview',
-    type: values.type,
-    aggregation: values.aggregation,
-    decimals: values.decimals ?? null,
-    show_unit: values.show_unit ?? true,
-    show_legend: values.show_legend ?? true,
-    color: values.color ?? null,
-    min_value: values.min_value ?? null,
-    max_value: values.max_value ?? null,
-    true_label: values.true_label ?? null,
-    false_label: values.false_label ?? null,
-    thresholds: (values.thresholds ?? []).map((threshold) => ({
-      ...threshold,
-      label: threshold.label ?? null,
-    })),
-  };
 }

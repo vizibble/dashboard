@@ -72,8 +72,8 @@ For each art direction option:
    ```bash
    .claude/skills/.venv/bin/python3 .claude/skills/ai-multimodal/scripts/gemini_batch_process.py \
      --task generate --model gemini-2.5-flash-image \
-     --prompt "<banner visual prompt>" --aspect-ratio <platform-ratio> \
-     --size 2K --output assets/banners/
+     --prompt "<banner visual prompt>" --aspect-ratio \
+     2K --output assets/banners/ < platform-ratio > --size
    ```
 
    **c) Generate with Pro model** (4K, complex illustrations/hero visuals):
@@ -81,8 +81,8 @@ For each art direction option:
    ```bash
    .claude/skills/.venv/bin/python3 .claude/skills/ai-multimodal/scripts/gemini_batch_process.py \
      --task generate --model gemini-3-pro-image-preview \
-     --prompt "<creative banner prompt>" --aspect-ratio <platform-ratio> \
-     --size 4K --output assets/banners/
+     --prompt "<creative banner prompt>" --aspect-ratio \
+     4K --output assets/banners/ < platform-ratio > --size
    ```
 
    **When to use which model:**

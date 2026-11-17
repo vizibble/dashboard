@@ -1,6 +1,6 @@
 import { roleLabels } from '@vizibble/shared/permissions';
 
-import type { RoleChange } from '@/app/pages/(organisation)/members/hooks/use-member-actions';
+import type { RoleChange } from '@/app/pages/(organisation)/members/hooks/use-member-row-actions';
 import type { Member } from '@/app/pages/(organisation)/members/types';
 import { OWNER } from '@/app/pages/(organisation)/shared/lib/roles';
 import { ConfirmDialog } from '@/app/shared/components/confirm-dialog';

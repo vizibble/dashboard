@@ -52,12 +52,20 @@ export function MapWidget({ presentation, result }: WidgetViewProps) {
     map.setView([20, 0], 2);
     mapRef.current = map;
     layerRef.current = L.layerGroup().addTo(map);
-    const observer = new ResizeObserver(() => map.invalidateSize());
+    // Resize on the next frame, not inside the observer callback, so the layout change
+    // doesn't re-trigger observation in the same frame ("ResizeObserver loop" error).
+    let frame = 0;
+
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => map.invalidateSize());
+    });
 
     observer.observe(ref.current);
 
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(frame);
       map.remove();
       mapRef.current = null;
     };

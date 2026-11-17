@@ -105,8 +105,3 @@ export function countRemovedParameters(saved: TemplateParameter[], edited: Templ
 
   return saved.filter((parameter) => !editedKeys.has(parameter.key)).length;
 }
-
-/** "1 device", "3 devices". */
-export function pluralise(count: number, noun: string) {
-  return `${count} ${noun}${count === 1 ? '' : 's'}`;
-}

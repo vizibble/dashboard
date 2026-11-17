@@ -5,7 +5,13 @@ import {
   CustomTemplateIcon,
 } from '@/app/shared/components/icons/nav-icons';
 import type { Icon } from '@phosphor-icons/react';
-import { PlugsConnectedIcon, UsersThreeIcon } from '@phosphor-icons/react';
+import {
+  BellIcon,
+  EnvelopeSimpleIcon,
+  GearSixIcon,
+  PlugsConnectedIcon,
+  UsersThreeIcon,
+} from '@phosphor-icons/react';
 import type { Permissions } from '@vizibble/shared/permissions';
 
 import { usePermissions } from '@/app/pages/(organisation)/shared/hooks/use-permission';
@@ -26,6 +32,20 @@ export const MAIN_NAV_ITEMS = [
     path: '/dashboard',
     icon: CustomDashboardIcon,
     permission: { dashboard: ['read'] },
+  },
+  {
+    id: 'reports',
+    label: 'Reports',
+    path: '/reports',
+    icon: EnvelopeSimpleIcon,
+    permission: { report: ['read'] },
+  },
+  {
+    id: 'alerts',
+    label: 'Alerts',
+    path: '/alerts',
+    icon: BellIcon,
+    permission: { alert: ['read'] },
   },
   {
     id: 'devices',
@@ -53,6 +73,13 @@ export const MAIN_NAV_ITEMS = [
 export const UTILITY_NAV_ITEMS = [
   { id: 'members', label: 'Members', path: '/members', icon: UsersThreeIcon },
   { id: 'integrations', label: 'Integrations', path: '/integrations', icon: PlugsConnectedIcon },
+  {
+    id: 'settings',
+    label: 'Settings',
+    path: '/settings',
+    icon: GearSixIcon,
+    permission: { settings: ['read'] },
+  },
 ] as const satisfies readonly NavItem[];
 
 export const MOBILE_PRIMARY_ITEMS: readonly NavItem[] = MAIN_NAV_ITEMS;

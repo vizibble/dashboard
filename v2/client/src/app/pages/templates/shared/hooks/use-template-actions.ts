@@ -3,8 +3,6 @@ import { useUrlDialog } from '@/app/shared/hooks/use-url-dialog';
 
 const ACTIONS = ['create', 'edit', 'parameters', 'delete'] as const;
 
-export type TemplateActionType = (typeof ACTIONS)[number];
-
 const ACTION_PERMISSION = {
   create: 'create',
   edit: 'update',

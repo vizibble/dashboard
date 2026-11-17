@@ -1,4 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
+import { isValidTimezone } from '@vizibble/shared/settings';
 import { useRef, useState, type SubmitEvent } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
@@ -14,8 +15,16 @@ import {
   type OrganisationFormValues,
 } from '@/app/pages/(organisation)/setup/schemas/organisation-setup-schema';
 import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { browserTimezone } from '@/app/shared/utils/timezones';
 
 const setValueOptions = { shouldDirty: true, shouldValidate: true } as const;
+
+/** The device's timezone when the runtime knows it, else UTC. */
+function defaultTimezone() {
+  const device = browserTimezone();
+
+  return device && isValidTimezone(device) ? device : 'UTC';
+}
 
 export function useCreateOrganisation() {
   const navigate = useNavigate();
@@ -30,7 +39,7 @@ export function useCreateOrganisation() {
 
   const form = useForm<OrganisationFormValues>({
     resolver: zodResolver(organisationSchema),
-    defaultValues: { name: '', slug: '', location: '' },
+    defaultValues: { name: '', slug: '', location: '', timezone: defaultTimezone() },
     mode: 'onBlur',
   });
 
@@ -38,7 +47,7 @@ export function useCreateOrganisation() {
 
   const slug = normaliseSlug(useWatch({ control: form.control, name: 'slug' }) ?? '');
 
-  const slugAvailability = useSlugAvailability(slug);
+  const { status: slugStatus, markTaken } = useSlugAvailability(slug);
 
   function handleNameChange(value: string) {
     form.setValue('name', value, setValueOptions);
@@ -69,7 +78,7 @@ export function useCreateOrganisation() {
         type: 'manual',
         message: 'This organisation URL is already taken.',
       });
-      slugAvailability.markTaken(submittedSlug);
+      markTaken(submittedSlug);
 
       return null;
     }
@@ -103,7 +112,7 @@ export function useCreateOrganisation() {
     name,
     error,
     isSubmitting,
-    slugAvailability: slugAvailability.status,
+    slugAvailability: slugStatus,
     handleNameChange,
     handleSlugChange,
     onSubmit: (event: SubmitEvent<HTMLFormElement>) => {

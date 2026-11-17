@@ -1,5 +1,12 @@
-import { BarChart, GaugeChart, LineChart } from 'echarts/charts';
-import { GridComponent, LegendComponent, MarkLineComponent, TooltipComponent } from 'echarts/components';
+import { BarChart, GaugeChart, LineChart, PieChart } from 'echarts/charts';
+import {
+  DataZoomComponent,
+  GridComponent,
+  LegendComponent,
+  MarkLineComponent,
+  ToolboxComponent,
+  TooltipComponent,
+} from 'echarts/components';
 import * as echarts from 'echarts/core';
 import { CanvasRenderer } from 'echarts/renderers';
 import { useEffect, useRef, useState } from 'react';
@@ -11,14 +18,17 @@ echarts.use([
   LineChart,
   BarChart,
   GaugeChart,
+  PieChart,
   GridComponent,
   TooltipComponent,
   LegendComponent,
   MarkLineComponent,
+  ToolboxComponent,
+  DataZoomComponent,
   CanvasRenderer,
 ]);
 
-export type EChartsOption = echarts.EChartsCoreOption;
+type EChartsOption = echarts.EChartsCoreOption;
 
 /** Follows the app's light/dark class so charts re-theme with the rest of the UI. */
 function useChartTheme() {
@@ -58,23 +68,50 @@ export function EChart({ option, label }: EChartProps) {
     const chart = echarts.init(ref.current, undefined, { renderer: 'canvas' });
 
     chartRef.current = chart;
-    const observer = new ResizeObserver(() => chart.resize());
+    // Resize on the next frame, not inside the observer callback, so the layout change
+    // doesn't re-trigger observation in the same frame ("ResizeObserver loop" error).
+    let frame = 0;
+
+    const observer = new ResizeObserver(() => {
+      cancelAnimationFrame(frame);
+      frame = requestAnimationFrame(() => chart.resize());
+    });
 
     observer.observe(ref.current);
 
     return () => {
       observer.disconnect();
+      cancelAnimationFrame(frame);
       chart.dispose();
       chartRef.current = null;
     };
   }, []);
 
   useEffect(() => {
-    chartRef.current?.setOption(option(theme), {
-      notMerge: true,
-      lazyUpdate: true,
-    });
+    const chart = chartRef.current;
+
+    if (!chart) {
+      return;
+    }
+    // Merge so a refresh only swaps the data; series are replaced so removed ones disappear.
+    // The user's zoom window is carried across in case an option resets it.
+    const zoom = zoomWindow(chart);
+
+    chart.setOption(option(theme), { replaceMerge: ['series'], lazyUpdate: true });
+    if (zoom) {
+      chart.dispatchAction({ type: 'dataZoom', ...zoom });
+    }
   }, [option, theme]);
 
   return <div ref={ref} role="img" aria-label={label} className="size-full min-h-0" />;
+}
+
+type ZoomState = { start?: number; end?: number };
+
+function zoomWindow(chart: echarts.ECharts) {
+  const zooms = (chart.getOption()?.dataZoom ?? []) as ZoomState[];
+
+  const zoomed = zooms.find((zoom) => (zoom.start ?? 0) > 0 || (zoom.end ?? 100) < 100);
+
+  return zoomed ? { start: zoomed.start, end: zoomed.end } : null;
 }

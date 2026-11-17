@@ -1,13 +1,8 @@
-import { z } from "zod";
+import { z } from 'zod';
 
-import { descriptionSchema, metricKeySchema, nameSchema } from "./common";
+import { descriptionSchema, metricKeySchema, nameSchema } from './common';
 
-export const metricDataTypeSchema = z.enum([
-  "number",
-  "integer",
-  "string",
-  "boolean",
-]);
+export const metricDataTypeSchema = z.enum(['number', 'integer', 'string', 'boolean']);
 
 const unitSchema = z.string().trim().max(40).nullable().optional();
 
@@ -35,7 +30,7 @@ const templateParameterRequestSchema = z
   .strict()
   .refine(
     (parameter) => parameter.metric_definition_id || parameter.key,
-    "A metric definition or parameter key is required",
+    'A metric definition or parameter key is required',
   );
 
 const parametersSchema = z
@@ -46,9 +41,10 @@ const parametersSchema = z
       const definitionIds = parameters.flatMap((parameter) =>
         parameter.metric_definition_id ? [parameter.metric_definition_id] : [],
       );
+
       return new Set(definitionIds).size === definitionIds.length;
     },
-    { message: "Each metric definition can only be used once in a template" },
+    { message: 'Each metric definition can only be used once in a template' },
   );
 
 export const createTemplateSchema = z
@@ -67,9 +63,7 @@ export const updateTemplateSchema = z
   .strict()
   .refine((value) => Object.keys(value).length > 0);
 
-export const replaceTemplateParametersSchema = z
-  .object({ parameters: parametersSchema })
-  .strict();
+export const replaceTemplateParametersSchema = z.object({ parameters: parametersSchema }).strict();
 
 /** A custom catalogue entry created by an organisation. */
 export const createMetricDefinitionSchema = z
@@ -84,20 +78,14 @@ export const createMetricDefinitionSchema = z
 
 export type MetricDataType = z.infer<typeof metricDataTypeSchema>;
 export type TemplateParameterInput = z.infer<typeof templateParameterSchema>;
-export type TemplateParameterRequestInput = z.infer<
-  typeof templateParameterRequestSchema
->;
+export type TemplateParameterRequestInput = z.infer<typeof templateParameterRequestSchema>;
 export type CreateTemplateInput = z.input<typeof createTemplateSchema>;
-export type CreateTemplateValues = Omit<CreateTemplateInput, "parameters"> & {
+export type CreateTemplateValues = Omit<CreateTemplateInput, 'parameters'> & {
   parameters: TemplateParameterInput[];
 };
 export type UpdateTemplateInput = z.infer<typeof updateTemplateSchema>;
-export type ReplaceTemplateParametersInput = z.infer<
-  typeof replaceTemplateParametersSchema
->;
-export type CreateMetricDefinitionInput = z.infer<
-  typeof createMetricDefinitionSchema
->;
+export type ReplaceTemplateParametersInput = z.infer<typeof replaceTemplateParametersSchema>;
+export type CreateMetricDefinitionInput = z.infer<typeof createMetricDefinitionSchema>;
 
 // Responses
 

@@ -54,7 +54,7 @@ export type CheckEmailState = {
   next?: string;
 };
 
-export type AuthFlowParams = {
+type AuthFlowParams = {
   invitationId: string | null;
   /** Where to go once authenticated. */
   next: string;

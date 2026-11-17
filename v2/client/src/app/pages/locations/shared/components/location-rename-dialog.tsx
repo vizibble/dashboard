@@ -100,7 +100,7 @@ export function LocationRenameDialog() {
             </Field>
           </div>
           <DialogFooter className="border-t px-6 py-4">
-            <Button type="button" variant="destructive" disabled={isRenaming} onClick={closeDialog}>
+            <Button type="button" variant="ghost" disabled={isRenaming} onClick={closeDialog}>
               Cancel
             </Button>
             <Button type="submit" disabled={isRenaming || !isDirty}>

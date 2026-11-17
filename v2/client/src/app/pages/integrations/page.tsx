@@ -6,13 +6,13 @@ import { useIntegrationsOverview } from '@/app/pages/integrations/shared/hooks/u
 import { PageContainer } from '@/app/shared/components/layout/page-container';
 import { PageHeader } from '@/app/shared/components/layout/page-header';
 import { EmptyState } from '@/app/shared/components/states/empty-state';
-import { ErrorState } from '@/app/shared/components/states/error-state';
+import { ErrorPanel } from '@/app/shared/components/states/error-panel';
 import { Skeleton } from '@/app/shared/components/ui/skeleton';
 
 export function IntegrationsPage() {
   return (
     <PageContainer size="narrow">
-      <PageHeader title="Integrations" description="Connect AI assistants to your Vizibble data." />
+      <PageHeader title="Integrations" description="Connect AI assistants and WhatsApp to your data." />
       <IntegrationsContent />
     </PageContainer>
   );
@@ -42,14 +42,11 @@ function IntegrationsContent() {
 
   if (isError) {
     return (
-      <div className="bg-card flex min-h-60 items-center justify-center rounded-lg border p-8">
-        <ErrorState
-          variant="inline"
-          title="Couldn't load integrations"
-          message="Check your connection and try again."
-          onRetry={() => void refetch()}
-        />
-      </div>
+      <ErrorPanel
+        title="Couldn't load integrations"
+        message="Check your connection and try again."
+        onRetry={() => void refetch()}
+      />
     );
   }
 

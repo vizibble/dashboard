@@ -1,24 +1,84 @@
 import type { Aggregation, BucketSize, TimeRange, WidgetType } from '@/app/pages/dashboards/shared/types';
 
 export const WIDGET_TYPE_LABELS: Record<WidgetType, { label: string; description: string }> = {
-  kpi: { label: 'Value', description: 'One number with change from the previous period' },
-  line: { label: 'Line chart', description: 'Trend over time' },
-  area: { label: 'Area chart', description: 'Trend over time, filled' },
-  bar: { label: 'Bar chart', description: 'Totals or averages per interval' },
-  gauge: { label: 'Gauge', description: 'Current level against a range' },
-  state: { label: 'State timeline', description: 'On/off or status changes over time' },
-  table: { label: 'Table', description: 'Readings as rows' },
-  map: { label: 'Map', description: 'Device positions from GPS readings' },
+  kpi: {
+    label: 'KPI',
+    description: 'A key value with its change from the previous period',
+  },
+  stat: {
+    label: 'Trend',
+    description: 'The current value with a sparkline of recent readings',
+  },
+  line: {
+    label: 'Line',
+    description: 'Track how values change over time',
+  },
+  area: {
+    label: 'Area',
+    description: 'View trends over time with a filled chart',
+  },
+  bar: {
+    label: 'Bar',
+    description: 'Compare totals or averages across time intervals',
+  },
+  gauge: {
+    label: 'Gauge',
+    description: 'See the current value against a defined range',
+  },
+  radial: {
+    label: 'Progress ring',
+    description: 'A ring that fills to the current share of a range',
+  },
+  thermometer: {
+    label: 'Thermometer',
+    description: 'A temperature-style column against a range',
+  },
+  level: {
+    label: 'Tank level',
+    description: 'How full a tank, silo or humidity range is',
+  },
+  battery: {
+    label: 'Battery',
+    description: 'Charge left, as a battery that drains across a range',
+  },
+  linear: {
+    label: 'Bar gauge',
+    description: 'A horizontal bar per device against a range, easy to compare',
+  },
+  compass: {
+    label: 'Compass',
+    description: 'A heading in degrees, such as wind direction',
+  },
+  donut: {
+    label: 'Donut',
+    description: "Each device's share of the total",
+  },
+  indicator: {
+    label: 'Status',
+    description: 'An on/off or status lamp for each device',
+  },
+  state: {
+    label: 'Timeline',
+    description: 'Track machine states and status changes over time',
+  },
+  table: {
+    label: 'Table',
+    description: 'View individual readings in a table',
+  },
+  map: {
+    label: 'Map',
+    description: 'View device locations on a map',
+  },
 };
 
 export const AGGREGATION_LABELS: Record<Aggregation, string> = {
-  latest: 'Latest reading',
-  raw: 'Every reading',
+  latest: 'Latest value',
+  raw: 'Individual readings',
   avg: 'Average',
   min: 'Minimum',
   max: 'Maximum',
   sum: 'Total',
-  count: 'Number of readings',
+  count: 'Reading count',
 };
 
 export const TIME_RANGE_LABELS: Record<TimeRange, string> = {
@@ -30,40 +90,35 @@ export const TIME_RANGE_LABELS: Record<TimeRange, string> = {
   today: 'Today',
   yesterday: 'Yesterday',
   this_week: 'This week',
-  custom: 'Custom range',
+  this_month: 'This month',
+  current_shift: 'Current shift',
+  previous_shift: 'Previous shift',
+  custom: 'Custom date range',
 };
 
 export const BUCKET_SIZE_LABELS: Record<BucketSize, string> = {
   auto: 'Automatic',
-  '1m': 'Every minute',
-  '5m': 'Every 5 minutes',
-  '15m': 'Every 15 minutes',
-  '1h': 'Hourly',
-  '6h': 'Every 6 hours',
-  '1d': 'Daily',
-  '1w': 'Weekly',
+  '1m': '1 minute',
+  '5m': '5 minutes',
+  '15m': '15 minutes',
+  '1h': '1 hour',
+  '6h': '6 hours',
+  '1d': '1 day',
+  '1w': '1 week',
 };
 
-export const REFRESH_OPTIONS = [
-  { value: 0, label: 'Off' },
-  { value: 15, label: 'Every 15 seconds' },
-  { value: 30, label: 'Every 30 seconds' },
-  { value: 60, label: 'Every minute' },
-  { value: 300, label: 'Every 5 minutes' },
-] as const;
-
 export const MISSING_REASON_LABELS = {
-  metric_not_in_template: "doesn't record this parameter",
-  incompatible_type: 'records this parameter as a different kind of value',
-  no_data: 'sent no readings in this period',
+  metric_not_in_template: "doesn't measure this parameter",
+  incompatible_type: 'reports this parameter in an incompatible format',
+  no_data: 'has no readings for this period',
 } as const;
 
 export const WIDTH_OPTIONS = [
   { value: 3, label: 'Small' },
   { value: 4, label: 'Medium' },
-  { value: 6, label: 'Half' },
+  { value: 6, label: 'Half width' },
   { value: 8, label: 'Wide' },
-  { value: 12, label: 'Full' },
+  { value: 12, label: 'Full width' },
 ] as const;
 
 export const HEIGHT_OPTIONS = [

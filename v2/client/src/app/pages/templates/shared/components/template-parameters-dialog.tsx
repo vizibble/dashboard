@@ -1,7 +1,6 @@
 import { ParameterPicker } from '@/app/pages/templates/shared/components/parameter-picker';
 import { useTemplateActions } from '@/app/pages/templates/shared/hooks/use-template-actions';
 import { useTemplateParametersEditor } from '@/app/pages/templates/shared/hooks/use-template-parameters-editor';
-import { pluralise } from '@/app/pages/templates/shared/lib/parameters';
 import { Button } from '@/app/shared/components/ui/button';
 import {
   Dialog,
@@ -12,6 +11,7 @@ import {
 } from '@/app/shared/components/ui/dialog';
 import { FieldError } from '@/app/shared/components/ui/field';
 import { Spinner } from '@/app/shared/components/ui/spinner';
+import { pluralise } from '@/app/shared/utils/pluralise';
 
 export function TemplateParametersDialog() {
   const { action, targetId, closeDialog } = useTemplateActions();
@@ -29,7 +29,9 @@ export function TemplateParametersDialog() {
     <Dialog
       open={isOpen}
       onOpenChange={(open) => {
-        if (!open && !isSaving) closeDialog();
+        if (!open && !isSaving) {
+          closeDialog();
+        }
       }}
     >
       <DialogContent className="max-h-[90vh] overflow-visible sm:max-w-xl">
@@ -58,7 +60,7 @@ export function TemplateParametersDialog() {
         <FieldError>{error}</FieldError>
 
         <DialogFooter>
-          <Button type="button" variant="destructive" disabled={isSaving} onClick={closeDialog}>
+          <Button type="button" variant="ghost" disabled={isSaving} onClick={closeDialog}>
             Cancel
           </Button>
 

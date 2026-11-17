@@ -1,4 +1,4 @@
-import type { Transition, Variants } from 'motion/react';
+import type { Transition } from 'motion/react';
 
 /**
  * JS side of the motion language; CSS tokens live in styles/globals.css (--ease-*, --motion-*).
@@ -41,22 +41,3 @@ export const transition = {
   spring: spring.snappy,
   dialog: { duration: duration.slow, ease: ease.enter },
 } as const satisfies Record<string, Transition>;
-
-/** Reusable motion variants for consistent pose-to-pose transitions */
-export const motionVariants = {
-  fadeIn: {
-    initial: { opacity: 0 },
-    animate: { opacity: 1, transition: transition.enter },
-    exit: { opacity: 0, transition: transition.exit },
-  },
-  scaleIn: {
-    initial: { opacity: 0, scale: 0.96 },
-    animate: { opacity: 1, scale: 1, transition: { duration: duration.fast, ease: ease.enter } },
-    exit: { opacity: 0, scale: 0.96, transition: transition.exit },
-  },
-  slideDown: {
-    initial: { opacity: 0, height: 0, y: -4 },
-    animate: { opacity: 1, height: 'auto', y: 0, transition: { duration: duration.fast, ease: ease.enter } },
-    exit: { opacity: 0, height: 0, y: -4, transition: transition.exit },
-  },
-} satisfies Record<string, Variants>;

@@ -11,7 +11,8 @@
 		-Server
 	}
 
-	@api path /api/* /.well-known/oauth-authorization-server* /.well-known/openid-configuration*
+	# /webhooks/whatsapp is Meta's WhatsApp webhook; the API answers 404 unless WhatsApp is enabled
+	@api path /api/* /.well-known/oauth-authorization-server* /.well-known/openid-configuration* /webhooks/whatsapp
 	handle @api {
 		reverse_proxy api:3000 {
 			# overwrite rather than append so clients cannot spoof their IP
@@ -20,7 +21,22 @@
 
 			transport http {
 				dial_timeout            5s
-				response_header_timeout 30s
+				response_header_timeout 90s
+			}
+		}
+	}
+
+	# Vera, the MCP server for AI clients (only when the "ai" profile is running). Its internal
+	# endpoint is never forwarded: it is reachable only inside the stack.
+	@vera path /mcp /mcp/* /.well-known/oauth-protected-resource*
+	handle @vera {
+		reverse_proxy vera:4100 {
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Real-IP       {remote_host}
+
+			transport http {
+				dial_timeout            5s
+				response_header_timeout 90s
 			}
 		}
 	}

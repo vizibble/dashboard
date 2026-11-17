@@ -1,0 +1,2 @@
+ALTER TABLE "dashboard_widgets" DROP CONSTRAINT "dashboard_widgets_type_check";--> statement-breakpoint
+ALTER TABLE "dashboard_widgets" ADD CONSTRAINT "dashboard_widgets_type_check" CHECK ("dashboard_widgets"."type" in ('kpi', 'stat', 'line', 'area', 'bar', 'gauge', 'thermometer', 'level', 'linear', 'indicator', 'state', 'table', 'map'));

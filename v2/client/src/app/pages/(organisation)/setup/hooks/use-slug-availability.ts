@@ -3,7 +3,7 @@ import { useEffect, useState } from 'react';
 import { checkSlugAvailability } from '@/app/pages/(organisation)/setup/api';
 import { isCheckableSlug } from '@/app/pages/(organisation)/setup/lib/organisation-slug';
 
-export type SlugAvailabilityStatus = 'checking' | 'available' | 'taken' | 'error';
+type SlugAvailabilityStatus = 'checking' | 'available' | 'taken' | 'error';
 
 type SlugAvailability = { slug: string; status: SlugAvailabilityStatus };
 

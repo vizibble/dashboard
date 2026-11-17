@@ -15,15 +15,27 @@ export async function checkSlugAvailability(slug: string): Promise<boolean> {
   throw new Error('Could not check organisation URL.');
 }
 
-type CreateOrganisationInput = { name: string; slug: string; metadata?: { location: string } };
+/**
+ * `metadata.timezone` is read once by the server's afterCreateOrganization hook, which
+ * creates the organisation's settings row; settings own it from then on.
+ */
+type CreateOrganisationInput = {
+  name: string;
+  slug: string;
+  metadata: { location?: string; timezone: string };
+};
 
 export function createOrganisation(values: OrganisationFormValues, slug: string) {
-  const input: CreateOrganisationInput = { name: values.name.trim(), slug };
+  const input: CreateOrganisationInput = {
+    name: values.name.trim(),
+    slug,
+    metadata: { timezone: values.timezone },
+  };
 
   const location = values.location.trim();
 
   if (location) {
-    input.metadata = { location };
+    input.metadata.location = location;
   }
 
   return unwrap(authClient.organization.create(input), 'Could not create the organisation.');

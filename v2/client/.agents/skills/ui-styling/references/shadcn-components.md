@@ -8,7 +8,7 @@ Complete catalog of shadcn/ui components with usage patterns and installation.
 
 ```bash
 npx shadcn@latest add button
-npx shadcn@latest add button card dialog  # Multiple
+npx shadcn@latest add button card dialog # Multiple
 npx shadcn@latest add --all              # All components
 ```
 

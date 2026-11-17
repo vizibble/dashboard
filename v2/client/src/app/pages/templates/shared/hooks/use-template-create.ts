@@ -21,7 +21,7 @@ const emptyDetails: CreateFormValues = { name: '', description: '' };
 
 export type CreateFormValues = z.infer<typeof detailsSchema>;
 
-export type TemplateCreateStep = 'details' | 'parameters';
+type TemplateCreateStep = 'details' | 'parameters';
 
 type CreateSession = {
   key: string;

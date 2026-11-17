@@ -64,7 +64,7 @@ function DropdownMenuContent({
           >
             <motion.div
               className={cn(
-                'bg-popover text-popover-foreground z-50 max-h-(--radix-dropdown-menu-content-available-height) min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border p-1 shadow-md',
+                'bg-popover text-popover-foreground z-50 max-h-[min(28rem,calc(100dvh-2rem))] min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border p-1 shadow-md',
                 className,
               )}
               initial={{ opacity: 0, scale: 0.96, ...from }}

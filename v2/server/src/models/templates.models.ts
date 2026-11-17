@@ -1,13 +1,7 @@
-import { and, asc, desc, eq, inArray, isNull, or, sql } from "drizzle-orm";
+import { and, asc, desc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
-import { db } from "@/db/client";
-import {
-  device,
-  deviceTemplate,
-  metricDefinition,
-  templateMetric,
-  templateVersion,
-} from "@/db/schema";
+import { db } from '@/db/client';
+import { device, deviceTemplate, metricDefinition, templateMetric, templateVersion } from '@/db/schema';
 
 /**
  * Templates are versioned internally: a template's parameters live on its newest
@@ -60,12 +54,7 @@ export function listTemplatesQuery(organisationId: string) {
       )`,
     })
     .from(deviceTemplate)
-    .where(
-      and(
-        eq(deviceTemplate.organizationId, organisationId),
-        isNull(deviceTemplate.deletedAt),
-      ),
-    )
+    .where(and(eq(deviceTemplate.organizationId, organisationId), isNull(deviceTemplate.deletedAt)))
     .orderBy(deviceTemplate.name);
 }
 
@@ -81,6 +70,7 @@ export async function findTemplateQuery(id: string, organisationId: string) {
       ),
     )
     .limit(1);
+
   return row;
 }
 
@@ -93,10 +83,7 @@ export async function findCurrentVersionQuery(
   const [row] = await tx
     .select({ id: templateVersion.id, version: templateVersion.version })
     .from(templateVersion)
-    .innerJoin(
-      deviceTemplate,
-      eq(templateVersion.templateId, deviceTemplate.id),
-    )
+    .innerJoin(deviceTemplate, eq(templateVersion.templateId, deviceTemplate.id))
     .where(
       and(
         eq(templateVersion.templateId, templateId),
@@ -106,6 +93,7 @@ export async function findCurrentVersionQuery(
     )
     .orderBy(desc(templateVersion.version))
     .limit(1);
+
   return row;
 }
 
@@ -113,33 +101,21 @@ export function listParametersQuery(templateVersionId: string) {
   return db
     .select(parameterColumns)
     .from(templateMetric)
-    .innerJoin(
-      metricDefinition,
-      eq(templateMetric.metricDefinitionId, metricDefinition.id),
-    )
+    .innerJoin(metricDefinition, eq(templateMetric.metricDefinitionId, metricDefinition.id))
     .where(eq(templateMetric.templateVersionId, templateVersionId))
     .orderBy(asc(metricDefinition.label));
 }
 
 /** Every key this template has ever defined, with its data type — used to protect history. */
-export function listParameterHistoryQuery(
-  templateId: string,
-  tx: Tx | typeof db = db,
-) {
+export function listParameterHistoryQuery(templateId: string, tx: Tx | typeof db = db) {
   return tx
     .selectDistinct({
       key: metricDefinition.key,
       dataType: metricDefinition.dataType,
     })
     .from(templateMetric)
-    .innerJoin(
-      metricDefinition,
-      eq(templateMetric.metricDefinitionId, metricDefinition.id),
-    )
-    .innerJoin(
-      templateVersion,
-      eq(templateMetric.templateVersionId, templateVersion.id),
-    )
+    .innerJoin(metricDefinition, eq(templateMetric.metricDefinitionId, metricDefinition.id))
+    .innerJoin(templateVersion, eq(templateMetric.templateVersionId, templateVersion.id))
     .where(eq(templateVersion.templateId, templateId));
 }
 
@@ -147,13 +123,9 @@ export async function countActiveDevicesQuery(templateId: string) {
   const [row] = await db
     .select({ count: sql<number>`count(*)::int` })
     .from(device)
-    .innerJoin(
-      templateVersion,
-      eq(device.templateVersionId, templateVersion.id),
-    )
-    .where(
-      and(eq(templateVersion.templateId, templateId), isNull(device.deletedAt)),
-    );
+    .innerJoin(templateVersion, eq(device.templateVersionId, templateVersion.id))
+    .where(and(eq(templateVersion.templateId, templateId), isNull(device.deletedAt)));
+
   return row?.count ?? 0;
 }
 
@@ -165,6 +137,7 @@ async function insertVersionWithParameters(
   parameters: ParameterValues[],
 ) {
   const versionId = crypto.randomUUID();
+
   await tx.insert(templateVersion).values({
     id: versionId,
     organizationId: organisationId,
@@ -180,6 +153,7 @@ async function insertVersionWithParameters(
       })),
     );
   }
+
   return versionId;
 }
 
@@ -189,18 +163,19 @@ export function createTemplateQuery(
 ) {
   return db.transaction(async (tx) => {
     const id = crypto.randomUUID();
+
     const [created] = await tx
       .insert(deviceTemplate)
       .values({ id, ...values })
       .returning(publicTemplateColumns);
-    await insertVersionWithParameters(
-      tx,
-      values.organizationId,
-      id,
-      1,
-      parameters,
-    );
-    return created!;
+
+    await insertVersionWithParameters(tx, values.organizationId, id, 1, parameters);
+
+    if (!created) {
+      throw new Error('The template could not be created');
+    }
+
+    return created;
   });
 }
 
@@ -208,11 +183,10 @@ function sameParameters(a: ParameterValues[], b: ParameterValues[]) {
   const signature = (list: ParameterValues[]) =>
     JSON.stringify(
       [...list]
-        .sort((x, y) =>
-          x.metricDefinitionId.localeCompare(y.metricDefinitionId),
-        )
+        .sort((x, y) => x.metricDefinitionId.localeCompare(y.metricDefinitionId))
         .map((p) => p.metricDefinitionId),
     );
+
   return signature(a) === signature(b);
 }
 
@@ -232,20 +206,22 @@ export function replaceParametersQuery(
       .select({ id: deviceTemplate.id })
       .from(deviceTemplate)
       .where(eq(deviceTemplate.id, templateId))
-      .for("update");
+      .for('update');
 
-    const current = await findCurrentVersionQuery(
-      templateId,
-      organisationId,
-      tx,
-    );
-    if (!current) return null;
+    const current = await findCurrentVersionQuery(templateId, organisationId, tx);
+
+    if (!current) {
+      return null;
+    }
 
     const existing = await tx
       .select({ metricDefinitionId: templateMetric.metricDefinitionId })
       .from(templateMetric)
       .where(eq(templateMetric.templateVersionId, current.id));
-    if (sameParameters(existing, parameters)) return { changed: false };
+
+    if (sameParameters(existing, parameters)) {
+      return { changed: false };
+    }
 
     const versionId = await insertVersionWithParameters(
       tx,
@@ -254,19 +230,17 @@ export function replaceParametersQuery(
       current.version + 1,
       parameters,
     );
+
     const versionIds = tx
       .select({ id: templateVersion.id })
       .from(templateVersion)
       .where(eq(templateVersion.templateId, templateId));
+
     await tx
       .update(device)
       .set({ templateVersionId: versionId })
-      .where(
-        and(
-          inArray(device.templateVersionId, versionIds),
-          isNull(device.deletedAt),
-        ),
-      );
+      .where(and(inArray(device.templateVersionId, versionIds), isNull(device.deletedAt)));
+
     return { changed: true };
   });
 }
@@ -274,9 +248,7 @@ export function replaceParametersQuery(
 export async function updateTemplateQuery(
   id: string,
   organisationId: string,
-  values: Partial<
-    Pick<typeof deviceTemplate.$inferInsert, "name" | "description">
-  >,
+  values: Partial<Pick<typeof deviceTemplate.$inferInsert, 'name' | 'description'>>,
 ) {
   const [row] = await db
     .update(deviceTemplate)
@@ -289,6 +261,7 @@ export async function updateTemplateQuery(
       ),
     )
     .returning(publicTemplateColumns);
+
   return row;
 }
 
@@ -305,6 +278,7 @@ export async function removeTemplateQuery(id: string, organisationId: string) {
       ),
     )
     .returning({ id: deviceTemplate.id });
+
   return row;
 }
 
@@ -316,10 +290,7 @@ export function listMetricsQuery(templateVersionId: string) {
       dataType: metricDefinition.dataType,
     })
     .from(templateMetric)
-    .innerJoin(
-      metricDefinition,
-      eq(templateMetric.metricDefinitionId, metricDefinition.id),
-    )
+    .innerJoin(metricDefinition, eq(templateMetric.metricDefinitionId, metricDefinition.id))
     .where(eq(templateMetric.templateVersionId, templateVersionId));
 }
 
@@ -336,10 +307,7 @@ const definitionColumns = {
 };
 
 const visibleTo = (organisationId: string) =>
-  or(
-    isNull(metricDefinition.organizationId),
-    eq(metricDefinition.organizationId, organisationId),
-  );
+  or(isNull(metricDefinition.organizationId), eq(metricDefinition.organizationId, organisationId));
 
 /** Built-in definitions plus the organisation's own. Org entries win on key clashes. */
 export async function listMetricDefinitionsQuery(organisationId: string) {
@@ -348,44 +316,50 @@ export async function listMetricDefinitionsQuery(organisationId: string) {
     .from(metricDefinition)
     .where(visibleTo(organisationId))
     .orderBy(asc(metricDefinition.label));
+
   const byKey = new Map<string, (typeof rows)[number]>();
+
   for (const row of rows) {
     const existing = byKey.get(row.key);
-    if (!existing || (existing.is_built_in && !row.is_built_in))
+
+    if (!existing || (existing.is_built_in && !row.is_built_in)) {
       byKey.set(row.key, row);
+    }
   }
+
   return [...byKey.values()];
 }
 
-export function findMetricDefinitionsQuery(
-  ids: string[],
-  organisationId: string,
-) {
-  if (ids.length === 0) return Promise.resolve([]);
+export function findMetricDefinitionsQuery(ids: string[], organisationId: string) {
+  if (ids.length === 0) {
+    return Promise.resolve([]);
+  }
+
   return db
     .select(definitionColumns)
     .from(metricDefinition)
     .where(and(inArray(metricDefinition.id, ids), visibleTo(organisationId)));
 }
 
-export async function findMetricDefinitionByKeyQuery(
-  key: string,
-  organisationId: string,
-) {
-  const rows = await db
+export async function findMetricDefinitionByKeyQuery(key: string, organisationId: string) {
+  // Ascending puts NULL (built-in) last, so the organisation's own definition wins.
+  const [row] = await db
     .select(definitionColumns)
     .from(metricDefinition)
     .where(and(eq(metricDefinition.key, key), visibleTo(organisationId)))
-    .orderBy(asc(metricDefinition.organizationId));
-  return rows.find((row) => !row.is_built_in) ?? rows[0];
+    .orderBy(asc(metricDefinition.organizationId))
+    .limit(1);
+
+  return row;
 }
 
 export async function insertMetricDefinitionQuery(
-  values: Omit<typeof metricDefinition.$inferInsert, "id" | "createdAt">,
+  values: Omit<typeof metricDefinition.$inferInsert, 'id' | 'createdAt'>,
 ) {
   const [row] = await db
     .insert(metricDefinition)
     .values({ ...values, id: crypto.randomUUID() })
     .returning(definitionColumns);
+
   return row;
 }

@@ -1,3 +1,4 @@
+import { timezoneSchema } from '@vizibble/shared/settings';
 import { z } from 'zod';
 
 export const organisationSchema = z.object({
@@ -9,6 +10,8 @@ export const organisationSchema = z.object({
     .max(48, 'Slug must contain no more than 48 characters.')
     .regex(/^[a-z0-9]+(?:-[a-z0-9]+)*$/, 'Use lowercase letters, numbers and hyphens only.'),
   location: z.string().trim().max(150, 'Location is too long.').min(1, 'Location is required.'),
+  /** Reporting timezone; becomes the organisation's setting on creation. */
+  timezone: timezoneSchema,
 });
 
 export type OrganisationFormValues = z.infer<typeof organisationSchema>;

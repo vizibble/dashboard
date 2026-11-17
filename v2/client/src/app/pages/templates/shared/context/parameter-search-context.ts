@@ -2,7 +2,7 @@ import { createContext, useContext } from 'react';
 
 import type { useParameterSearch } from '@/app/pages/templates/shared/hooks/use-parameter-search';
 
-export type ParameterSearchContextValue = ReturnType<typeof useParameterSearch> & { disabled: boolean };
+type ParameterSearchContextValue = ReturnType<typeof useParameterSearch> & { disabled: boolean };
 
 export const parameterSearchContext = createContext<ParameterSearchContextValue | null>(null);
 

@@ -2,6 +2,12 @@
   "name": "@vizibble/infra",
   "private": true,
   "scripts": {
-    "format": "bunx prettier . --write"
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "check": "bun run format:check",
+    "fix": "bun run format"
+  },
+  "devDependencies": {
+    "prettier": "catalog:"
   }
 }

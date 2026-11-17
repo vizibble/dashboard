@@ -1,6 +1,6 @@
-import { z } from "zod";
+import { z } from 'zod';
 
-import { idSchema, nameSchema } from "./common";
+import { idSchema, nameSchema } from './common';
 
 // Requests
 

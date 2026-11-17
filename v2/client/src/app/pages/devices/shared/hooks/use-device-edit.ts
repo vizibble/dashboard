@@ -7,20 +7,20 @@ import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useDeviceActions } from '@/app/pages/devices/shared/hooks/use-device-actions';
 import { useUpdateDevice } from '@/app/pages/devices/shared/hooks/use-device-mutations';
 import { useFetchDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
+import { useDeviceSpotOptions } from '@/app/pages/devices/shared/hooks/use-device-spot-options';
 import { getDeviceChanges } from '@/app/pages/devices/shared/lib/device-changes';
-import { useDeviceSpotOptions } from '@/app/pages/devices/shared/lib/device-spots';
 import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
 import { useFetchTemplates } from '@/app/pages/templates/shared/hooks/use-template-queries';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/error-message';
 
-export const deviceEditSchema = z.object({
+const deviceEditSchema = z.object({
   template_id: z.string().min(1, 'Please choose a template.'),
   name: z.string().min(1, 'Device name is required.').max(160),
   location_id: z.string().min(1, 'Please choose a spot.'),
 });
 
-export type DeviceEditFormValues = z.infer<typeof deviceEditSchema>;
+type DeviceEditFormValues = z.infer<typeof deviceEditSchema>;
 
 const emptyValues: DeviceEditFormValues = {
   template_id: '',
@@ -48,7 +48,9 @@ export function useDeviceEdit() {
   const spots = useDeviceSpotOptions(locations);
 
   const formValues = useMemo<DeviceEditFormValues>(() => {
-    if (!device) return emptyValues;
+    if (!device) {
+      return emptyValues;
+    }
 
     return {
       template_id: device.template_id,
@@ -67,7 +69,9 @@ export function useDeviceEdit() {
   const isTemplateChanged = Boolean(device && watchTemplateId && watchTemplateId !== device.template_id);
 
   const submit = async (values: DeviceEditFormValues) => {
-    if (!device) return;
+    if (!device) {
+      return;
+    }
 
     try {
       const changes = getDeviceChanges(device, values);

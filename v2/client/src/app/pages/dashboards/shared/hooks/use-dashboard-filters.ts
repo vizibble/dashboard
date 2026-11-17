@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { filtersFromDashboard } from '@/app/pages/dashboards/shared/lib/dashboard-layout';
+import { filtersFromDashboard } from '@/app/pages/dashboards/shared/lib/dashboard-filters';
 import type { DashboardDetail, DashboardFilters } from '@/app/pages/dashboards/shared/types';
 
 /** Filters belong to one dashboard; switching dashboards starts from its saved defaults. */

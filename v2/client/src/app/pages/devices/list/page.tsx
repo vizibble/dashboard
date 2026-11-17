@@ -98,7 +98,7 @@ export function DevicesListPage() {
     <PageContainer>
       <PageHeader
         title="Devices"
-        description="Machines and sensors that send readings to your organisation."
+        description="Machines and sensors connected to your organisation."
         actions={
           can.create && (
             <Button size="sm" onClick={() => openCreate()}>

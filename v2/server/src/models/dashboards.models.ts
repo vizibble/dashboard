@@ -1,23 +1,25 @@
-import { and, asc, eq, inArray, ne, or, sql } from "drizzle-orm";
+import { and, asc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
 
-import { db } from "@/db/client";
+import { db } from '@/db/client';
 import {
   dashboard,
+  dashboardShareLink,
   dashboardWidget,
   dashboardWidgetSource,
   dashboardWidgetThreshold,
-} from "@/db/schema";
+} from '@/db/schema';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
 export type DashboardRow = typeof dashboard.$inferSelect;
 export type WidgetValues = Omit<
   typeof dashboardWidget.$inferInsert,
-  "id" | "organizationId" | "dashboardId" | "createdAt" | "updatedAt"
+  'id' | 'organizationId' | 'dashboardId' | 'createdAt' | 'updatedAt'
 >;
 export type SourceValues = {
   deviceId: string | null;
   locationId: string | null;
+  templateId: string | null;
   includeChildLocations: boolean;
 };
 export type ThresholdValues = {
@@ -28,7 +30,7 @@ export type ThresholdValues = {
 
 /** Dashboards a member may see: shared ones plus their own private ones. */
 const visibleTo = (userId: string) =>
-  or(eq(dashboard.visibility, "organisation"), eq(dashboard.createdBy, userId));
+  or(eq(dashboard.visibility, 'organisation'), eq(dashboard.createdBy, userId));
 
 export function listDashboardsQuery(
   organisationId: string,
@@ -40,18 +42,21 @@ export function listDashboardsQuery(
     templateId?: string;
   },
 ) {
-  const conditions = [
-    eq(dashboard.organizationId, organisationId),
-    visibleTo(userId),
-  ];
-  if (filters.scope) conditions.push(eq(dashboard.scope, filters.scope));
+  const conditions = [eq(dashboard.organizationId, organisationId), visibleTo(userId)];
+
+  if (filters.scope) {
+    conditions.push(eq(dashboard.scope, filters.scope));
+  }
   if (filters.locationId) {
     conditions.push(eq(dashboard.locationId, filters.locationId));
   }
-  if (filters.deviceId)
+  if (filters.deviceId) {
     conditions.push(eq(dashboard.deviceId, filters.deviceId));
-  if (filters.templateId)
+  }
+  if (filters.templateId) {
     conditions.push(eq(dashboard.templateId, filters.templateId));
+  }
+
   return db
     .select()
     .from(dashboard)
@@ -59,27 +64,25 @@ export function listDashboardsQuery(
     .orderBy(sql`${dashboard.isDefault} desc`, asc(dashboard.name));
 }
 
-export async function findDashboardQuery(
-  id: string,
-  organisationId: string,
-  userId: string,
-) {
+export async function findDashboardQuery(id: string, organisationId: string, userId: string) {
   const [row] = await db
     .select()
     .from(dashboard)
-    .where(
-      and(
-        eq(dashboard.id, id),
-        eq(dashboard.organizationId, organisationId),
-        visibleTo(userId),
-      ),
-    )
+    .where(and(eq(dashboard.id, id), eq(dashboard.organizationId, organisationId), visibleTo(userId)))
     .limit(1);
+
   return row;
 }
 
 /** Only one default per scope target: clear the others before setting this one. */
 async function clearOtherDefaults(tx: Tx, row: DashboardRow) {
+  const target = row.locationId ?? row.deviceId ?? row.templateId ?? '';
+
+  // Serialise concurrent default-setters for one target, so the later one waits and then clears
+  // the earlier default instead of failing on the unique index.
+  await tx.execute(
+    sql`select pg_advisory_xact_lock(hashtextextended(${`dashboard-default:${row.organizationId}:${row.scope}:${target}`}, 0))`,
+  );
   await tx
     .update(dashboard)
     .set({ isDefault: false })
@@ -87,7 +90,7 @@ async function clearOtherDefaults(tx: Tx, row: DashboardRow) {
       and(
         eq(dashboard.organizationId, row.organizationId),
         eq(dashboard.scope, row.scope),
-        sql`coalesce(${dashboard.locationId}, ${dashboard.deviceId}, ${dashboard.templateId}, '') = ${row.locationId ?? row.deviceId ?? row.templateId ?? ""}`,
+        sql`coalesce(${dashboard.locationId}, ${dashboard.deviceId}, ${dashboard.templateId}, '') = ${target}`,
         ne(dashboard.id, row.id),
         eq(dashboard.isDefault, true),
       ),
@@ -100,26 +103,26 @@ export function insertDashboardQuery(values: typeof dashboard.$inferInsert) {
       await clearOtherDefaults(tx, values as DashboardRow);
     }
     const [row] = await tx.insert(dashboard).values(values).returning();
-    return row!;
+
+    if (!row) {
+      throw new Error('Failed to create the dashboard');
+    }
+
+    return row;
   });
 }
 
-export function updateDashboardQuery(
-  current: DashboardRow,
-  values: Partial<typeof dashboard.$inferInsert>,
-) {
+export function updateDashboardQuery(current: DashboardRow, values: Partial<typeof dashboard.$inferInsert>) {
   return db.transaction(async (tx) => {
-    if (values.isDefault) await clearOtherDefaults(tx, current);
+    if (values.isDefault) {
+      await clearOtherDefaults(tx, current);
+    }
     const [row] = await tx
       .update(dashboard)
       .set(values)
-      .where(
-        and(
-          eq(dashboard.id, current.id),
-          eq(dashboard.organizationId, current.organizationId),
-        ),
-      )
+      .where(and(eq(dashboard.id, current.id), eq(dashboard.organizationId, current.organizationId)))
       .returning();
+
     return row;
   });
 }
@@ -127,38 +130,32 @@ export function updateDashboardQuery(
 export async function removeDashboardQuery(id: string, organisationId: string) {
   const [row] = await db
     .delete(dashboard)
-    .where(
-      and(eq(dashboard.id, id), eq(dashboard.organizationId, organisationId)),
-    )
+    .where(and(eq(dashboard.id, id), eq(dashboard.organizationId, organisationId)))
     .returning({ id: dashboard.id });
+
   return row;
 }
 
 // --- Widgets -------------------------------------------------------------------
 
 /** Widgets with their sources and thresholds in three queries, not one per widget. */
-export async function listWidgetsQuery(
-  dashboardId: string,
-  organisationId: string,
-) {
+export async function listWidgetsQuery(dashboardId: string, organisationId: string) {
   const widgets = await db
     .select()
     .from(dashboardWidget)
     .where(
-      and(
-        eq(dashboardWidget.dashboardId, dashboardId),
-        eq(dashboardWidget.organizationId, organisationId),
-      ),
+      and(eq(dashboardWidget.dashboardId, dashboardId), eq(dashboardWidget.organizationId, organisationId)),
     )
-    .orderBy(asc(dashboardWidget.sortOrder), asc(dashboardWidget.createdAt));
-  if (widgets.length === 0) return [];
+    .orderBy(asc(dashboardWidget.y), asc(dashboardWidget.x), asc(dashboardWidget.createdAt));
+
+  if (widgets.length === 0) {
+    return [];
+  }
 
   const ids = widgets.map((widget) => widget.id);
+
   const [sources, thresholds] = await Promise.all([
-    db
-      .select()
-      .from(dashboardWidgetSource)
-      .where(inArray(dashboardWidgetSource.widgetId, ids)),
+    db.select().from(dashboardWidgetSource).where(inArray(dashboardWidgetSource.widgetId, ids)),
     db
       .select()
       .from(dashboardWidgetThreshold)
@@ -166,20 +163,37 @@ export async function listWidgetsQuery(
       .orderBy(asc(dashboardWidgetThreshold.value)),
   ]);
 
+  const sourcesBy = new Map<string, typeof sources>();
+
+  for (const source of sources) {
+    const list = sourcesBy.get(source.widgetId);
+
+    if (list) {
+      list.push(source);
+    } else {
+      sourcesBy.set(source.widgetId, [source]);
+    }
+  }
+  const thresholdsBy = new Map<string, typeof thresholds>();
+
+  for (const threshold of thresholds) {
+    const list = thresholdsBy.get(threshold.widgetId);
+
+    if (list) {
+      list.push(threshold);
+    } else {
+      thresholdsBy.set(threshold.widgetId, [threshold]);
+    }
+  }
+
   return widgets.map((widget) => ({
     ...widget,
-    sources: sources.filter((source) => source.widgetId === widget.id),
-    thresholds: thresholds.filter(
-      (threshold) => threshold.widgetId === widget.id,
-    ),
+    sources: sourcesBy.get(widget.id) ?? [],
+    thresholds: thresholdsBy.get(widget.id) ?? [],
   }));
 }
 
-export async function findWidgetQuery(
-  id: string,
-  dashboardId: string,
-  organisationId: string,
-) {
+export async function findWidgetQuery(id: string, dashboardId: string, organisationId: string) {
   const [row] = await db
     .select({ id: dashboardWidget.id })
     .from(dashboardWidget)
@@ -191,6 +205,7 @@ export async function findWidgetQuery(
       ),
     )
     .limit(1);
+
   return row;
 }
 
@@ -202,9 +217,7 @@ async function replaceWidgetChildren(
   thresholds: ThresholdValues[] | undefined,
 ) {
   if (sources) {
-    await tx
-      .delete(dashboardWidgetSource)
-      .where(eq(dashboardWidgetSource.widgetId, widgetId));
+    await tx.delete(dashboardWidgetSource).where(eq(dashboardWidgetSource.widgetId, widgetId));
     if (sources.length > 0) {
       await tx.insert(dashboardWidgetSource).values(
         sources.map((source) => ({
@@ -217,9 +230,7 @@ async function replaceWidgetChildren(
     }
   }
   if (thresholds) {
-    await tx
-      .delete(dashboardWidgetThreshold)
-      .where(eq(dashboardWidgetThreshold.widgetId, widgetId));
+    await tx.delete(dashboardWidgetThreshold).where(eq(dashboardWidgetThreshold.widgetId, widgetId));
     if (thresholds.length > 0) {
       await tx.insert(dashboardWidgetThreshold).values(
         thresholds.map((threshold) => ({
@@ -236,27 +247,32 @@ async function replaceWidgetChildren(
 export function insertWidgetQuery(
   organisationId: string,
   dashboardId: string,
-  values: Omit<WidgetValues, "sortOrder">,
+  values: WidgetValues,
   sources: SourceValues[],
   thresholds: ThresholdValues[],
 ) {
   return db.transaction(async (tx) => {
     const id = crypto.randomUUID();
+
+    // New widgets go below everything else, at the left edge.
     const [next] = await tx
       .select({
-        value: sql<number>`coalesce(max(${dashboardWidget.sortOrder}) + 1, 0)::int`,
+        value: sql<number>`coalesce(max(${dashboardWidget.y} + ${dashboardWidget.height}), 0)::int`,
       })
       .from(dashboardWidget)
       .where(eq(dashboardWidget.dashboardId, dashboardId));
+
     await tx.insert(dashboardWidget).values({
       ...values,
       id,
       organizationId: organisationId,
       dashboardId,
-      sortOrder: next?.value ?? 0,
+      x: 0,
+      y: next?.value ?? 0,
     });
     await replaceWidgetChildren(tx, organisationId, id, sources, thresholds);
     await touchDashboard(tx, dashboardId);
+
     return id;
   });
 }
@@ -271,32 +287,25 @@ export function updateWidgetQuery(
 ) {
   return db.transaction(async (tx) => {
     if (Object.keys(values).length > 0) {
+      // A wider widget slides left rather than overflowing the 12-column grid.
+      const x =
+        values.width === undefined
+          ? {}
+          : {
+              x: sql<number>`least(${dashboardWidget.x}, ${12 - values.width})`,
+            };
+
       await tx
         .update(dashboardWidget)
-        .set(values)
-        .where(
-          and(
-            eq(dashboardWidget.id, widgetId),
-            eq(dashboardWidget.organizationId, organisationId),
-          ),
-        );
+        .set({ ...values, ...x })
+        .where(and(eq(dashboardWidget.id, widgetId), eq(dashboardWidget.organizationId, organisationId)));
     }
-    await replaceWidgetChildren(
-      tx,
-      organisationId,
-      widgetId,
-      sources,
-      thresholds,
-    );
+    await replaceWidgetChildren(tx, organisationId, widgetId, sources, thresholds);
     await touchDashboard(tx, dashboardId);
   });
 }
 
-export function removeWidgetQuery(
-  organisationId: string,
-  dashboardId: string,
-  widgetId: string,
-) {
+export function removeWidgetQuery(organisationId: string, dashboardId: string, widgetId: string) {
   return db.transaction(async (tx) => {
     const [row] = await tx
       .delete(dashboardWidget)
@@ -308,7 +317,9 @@ export function removeWidgetQuery(
         ),
       )
       .returning({ id: dashboardWidget.id });
+
     await touchDashboard(tx, dashboardId);
+
     return row;
   });
 }
@@ -317,32 +328,118 @@ export function removeWidgetQuery(
 export function updateLayoutQuery(
   organisationId: string,
   dashboardId: string,
-  layout: { id: string; sortOrder: number; width: number; height: number }[],
+  layout: {
+    id: string;
+    x: number;
+    y: number;
+    width: number;
+    height: number;
+  }[],
 ) {
   return db.transaction(async (tx) => {
-    for (const item of layout) {
-      await tx
-        .update(dashboardWidget)
-        .set({
-          sortOrder: item.sortOrder,
-          width: item.width,
-          height: item.height,
-        })
-        .where(
-          and(
-            eq(dashboardWidget.id, item.id),
-            eq(dashboardWidget.dashboardId, dashboardId),
-            eq(dashboardWidget.organizationId, organisationId),
-          ),
-        );
+    if (layout.length > 0) {
+      // One JSON parameter unpacked by Postgres: drizzle expands JS arrays into separate
+      // parameters, so per-column arrays don't bind correctly.
+      const rows = JSON.stringify(layout.map(({ id, x, y, width, height }) => ({ id, x, y, width, height })));
+
+      await tx.execute(sql`
+        update dashboard_widgets as w
+        set x = v.x, y = v.y, width = v.width, height = v.height
+        from json_to_recordset(${rows}::json) as v(id text, x int, y int, width int, height int)
+        where w.id = v.id
+          and w.dashboard_id = ${dashboardId}
+          and w.organization_id = ${organisationId}
+      `);
     }
     await touchDashboard(tx, dashboardId);
   });
 }
 
 async function touchDashboard(tx: Tx, dashboardId: string) {
-  await tx
-    .update(dashboard)
-    .set({ updatedAt: new Date() })
-    .where(eq(dashboard.id, dashboardId));
+  await tx.update(dashboard).set({ updatedAt: new Date() }).where(eq(dashboard.id, dashboardId));
+}
+
+// Share links
+
+export async function findShareLinkQuery(dashboardId: string, organisationId: string) {
+  const [row] = await db
+    .select()
+    .from(dashboardShareLink)
+    .where(
+      and(
+        eq(dashboardShareLink.dashboardId, dashboardId),
+        eq(dashboardShareLink.organizationId, organisationId),
+      ),
+    )
+    .limit(1);
+
+  return row;
+}
+
+/** Creates the link, or replaces its token and expiry so any earlier link stops working. */
+export async function replaceShareLinkQuery(values: {
+  dashboardId: string;
+  organisationId: string;
+  token: string;
+  createdBy: string;
+  expiresAt: Date | null;
+}) {
+  const [row] = await db
+    .insert(dashboardShareLink)
+    .values({
+      dashboardId: values.dashboardId,
+      organizationId: values.organisationId,
+      token: values.token,
+      createdBy: values.createdBy,
+      expiresAt: values.expiresAt,
+    })
+    .onConflictDoUpdate({
+      target: dashboardShareLink.dashboardId,
+      set: {
+        token: values.token,
+        createdBy: values.createdBy,
+        expiresAt: values.expiresAt,
+        createdAt: new Date(),
+      },
+    })
+    .returning();
+
+  return row;
+}
+
+export async function deleteShareLinkQuery(dashboardId: string, organisationId: string) {
+  const rows = await db
+    .delete(dashboardShareLink)
+    .where(
+      and(
+        eq(dashboardShareLink.dashboardId, dashboardId),
+        eq(dashboardShareLink.organizationId, organisationId),
+      ),
+    )
+    .returning({ dashboardId: dashboardShareLink.dashboardId });
+
+  return rows.length > 0;
+}
+
+/** The dashboard behind a live (unexpired) token, or undefined. */
+export async function findSharedDashboardQuery(token: string) {
+  const [row] = await db
+    .select({ dashboard })
+    .from(dashboardShareLink)
+    .innerJoin(
+      dashboard,
+      and(
+        eq(dashboard.id, dashboardShareLink.dashboardId),
+        eq(dashboard.organizationId, dashboardShareLink.organizationId),
+      ),
+    )
+    .where(
+      and(
+        eq(dashboardShareLink.token, token),
+        or(isNull(dashboardShareLink.expiresAt), gt(dashboardShareLink.expiresAt, new Date())),
+      ),
+    )
+    .limit(1);
+
+  return row?.dashboard;
 }

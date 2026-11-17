@@ -78,7 +78,12 @@ function SidebarLink({ item }: { item: NavItem }) {
               className="bg-accent ring-primary/25 absolute inset-0 rounded-xl ring-1"
             />
           )}
-          <item.icon size={21} weight={isActive ? 'fill' : 'regular'} aria-hidden="true" className="relative" />
+          <item.icon
+            size={21}
+            weight={isActive ? 'fill' : 'regular'}
+            aria-hidden="true"
+            className="relative"
+          />
         </NavLink>
       </TooltipTrigger>
       <TooltipContent side="right" sideOffset={8}>

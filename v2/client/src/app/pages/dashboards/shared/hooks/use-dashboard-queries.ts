@@ -1,12 +1,20 @@
 import { keepPreviousData, skipToken, useQuery } from '@tanstack/react-query';
 
-import { analyticsQueries, dashboardQueries } from '@/app/pages/dashboards/shared/queries';
-import type { AnalyticsQuery, DashboardTarget } from '@/app/pages/dashboards/shared/types';
+import {
+  analyticsQueries,
+  dashboardQueries,
+  publicDashboardQueries,
+} from '@/app/pages/dashboards/shared/queries';
+import type {
+  AnalyticsQuery,
+  DashboardTarget,
+  PublicDashboardQuery,
+} from '@/app/pages/dashboards/shared/types';
 
 /** Polling interval in ms, or false when refresh is off. */
-function refetchEvery(refreshSeconds: number) {
-  if (refreshSeconds > 0) {
-    return refreshSeconds * 1000;
+function refetchEvery(pollSeconds: number) {
+  if (pollSeconds > 0) {
+    return pollSeconds * 1000;
   }
 
   return false as const;
@@ -32,14 +40,14 @@ export function useFetchDashboard(organisationId: string, dashboardId: string | 
 }
 
 /** Every widget's data in one request. Identical queries are de-duplicated by the server. */
-export function useDashboardData(organisationId: string, queries: AnalyticsQuery[], refreshSeconds: number) {
+export function useDashboardData(organisationId: string, queries: AnalyticsQuery[], pollSeconds: number) {
   const options = analyticsQueries.data(organisationId, queries);
 
   const query = useQuery({
     ...options,
     queryFn: queries.length > 0 ? options.queryFn : skipToken,
     placeholderData: keepPreviousData,
-    refetchInterval: refetchEvery(refreshSeconds),
+    refetchInterval: refetchEvery(pollSeconds),
     refetchIntervalInBackground: false,
   });
 
@@ -58,11 +66,34 @@ export function useDiscoverMetrics(organisationId: string, scope: AnalyticsQuery
   return query;
 }
 
-// Connectivity of every device, from when each last communicated.
-export function useDeviceStatus(organisationId: string, refreshSeconds = 60) {
+// The dashboard's share link, or null when it has none. Editors only.
+export function useFetchShareLink(organisationId: string, dashboardId: string) {
+  const query = useQuery(dashboardQueries.shareLink(organisationId, dashboardId));
+
+  return query;
+}
+
+// A dashboard opened through a share link (no sign-in).
+export function useFetchPublicDashboard(token: string) {
+  const query = useQuery(publicDashboardQueries.detail(token));
+
+  return query;
+}
+
+/** Every widget's data for a shared dashboard; the server builds the queries from the saved widgets. */
+export function usePublicDashboardData(
+  token: string,
+  period: PublicDashboardQuery | null,
+  pollSeconds: number,
+) {
+  const options = publicDashboardQueries.data(token, period ?? { time_range: '24h' });
+
   const query = useQuery({
-    ...analyticsQueries.deviceStatus(organisationId),
-    refetchInterval: refetchEvery(refreshSeconds),
+    ...options,
+    queryFn: period ? options.queryFn : skipToken,
+    placeholderData: keepPreviousData,
+    refetchInterval: refetchEvery(pollSeconds),
+    refetchIntervalInBackground: false,
   });
 
   return query;

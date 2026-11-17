@@ -4,7 +4,7 @@ import { useNavigate } from 'react-router-dom';
 import { authClient } from '@/app/pages/(auth)/client';
 import { getErrorMessage } from '@/app/shared/utils/error-message';
 
-export type InvitationState =
+type InvitationState =
   | { status: 'checking' }
   | { status: 'authentication-required' }
   | { status: 'accepting' }

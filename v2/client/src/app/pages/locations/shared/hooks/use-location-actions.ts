@@ -4,7 +4,7 @@ import { useSearchParams } from 'react-router-dom';
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
 
-export type LocationActionType = 'create' | 'rename' | 'delete';
+type LocationActionType = 'create' | 'rename' | 'delete';
 
 const ACTION_PERMISSION = {
   create: 'create',

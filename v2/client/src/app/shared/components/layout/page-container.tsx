@@ -2,7 +2,7 @@ import type * as React from 'react';
 
 import { cn } from '@/app/shared/utils/cn';
 
-interface PageContainerProps extends React.HTMLAttributes<HTMLDivElement> {
+interface PageContainerProps extends React.ComponentProps<'div'> {
   children: React.ReactNode;
   size?: 'narrow' | 'normal' | 'wide' | 'full';
 }

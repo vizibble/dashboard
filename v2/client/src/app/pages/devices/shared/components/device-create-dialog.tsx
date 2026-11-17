@@ -128,7 +128,7 @@ export function DeviceCreateDialog() {
               <FieldError>{errors.root?.message}</FieldError>
 
               <DialogFooter>
-                <Button type="button" variant="destructive" disabled={isCreating} onClick={closeDialog}>
+                <Button type="button" variant="ghost" disabled={isCreating} onClick={closeDialog}>
                   Cancel
                 </Button>
                 <Button type="submit" loading={isCreating} loadingText="Adding…">

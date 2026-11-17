@@ -26,19 +26,25 @@ export function useListboxNavigation({ optionCount, onSelect, onEscape }: Listbo
         break;
 
       case 'ArrowDown':
-        if (optionCount === 0) return;
+        if (optionCount === 0) {
+          return;
+        }
         event.preventDefault();
         setHighlightedIndex((index) => (index + 1) % optionCount);
         break;
 
       case 'ArrowUp':
-        if (optionCount === 0) return;
+        if (optionCount === 0) {
+          return;
+        }
         event.preventDefault();
         setHighlightedIndex((index) => (index <= 0 ? optionCount - 1 : index - 1));
         break;
 
       case 'Enter':
-        if (optionCount === 0) return;
+        if (optionCount === 0) {
+          return;
+        }
         event.preventDefault();
         onSelect(highlightedIndex);
         break;

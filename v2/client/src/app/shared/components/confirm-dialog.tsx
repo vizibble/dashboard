@@ -47,7 +47,7 @@ export function ConfirmDialog({
         </DialogHeader>
         {children}
         <DialogFooter>
-          <Button variant="destructive" disabled={isPending} onClick={onClose}>
+          <Button variant="ghost" disabled={isPending} onClick={onClose}>
             Cancel
           </Button>
           <Button

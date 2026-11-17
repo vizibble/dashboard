@@ -1,18 +1,8 @@
-import {
-  and,
-  arrayContains,
-  desc,
-  eq,
-  gt,
-  gte,
-  lte,
-  isNull,
-  lt,
-  or,
-  sql,
-} from "drizzle-orm";
+import { and, arrayContains, desc, eq, gt, gte, isNull, lt, lte, or, sql } from 'drizzle-orm';
 
-import { db } from "@/db/client";
+import { DEFAULT_ORGANISATION_SETTINGS } from '@vizibble/shared/settings';
+
+import { db } from '@/db/client';
 import {
   device,
   integrationGrant,
@@ -22,12 +12,13 @@ import {
   oauthClient,
   oauthConsent,
   oauthRefreshToken,
+  organisationSettings,
   organization,
   telemetry,
   user,
-} from "@/db/schema";
+} from '@/db/schema';
 
-export type IntegrationChannel = "whatsapp";
+export type IntegrationChannel = 'whatsapp';
 
 export async function findVerifiedUserQuery(id: string) {
   const [row] = await db
@@ -40,6 +31,7 @@ export async function findVerifiedUserQuery(id: string) {
     .from(user)
     .where(eq(user.id, id))
     .limit(1);
+
   return row?.emailVerified ? row : undefined;
 }
 
@@ -50,11 +42,12 @@ export function listUserMembershipsQuery(userId: string) {
       id: organization.id,
       name: organization.name,
       slug: organization.slug,
-      timezone: organization.timezone,
+      timezone: sql<string>`coalesce(${organisationSettings.timezone}, ${DEFAULT_ORGANISATION_SETTINGS.timezone})`,
       role: member.role,
     })
     .from(member)
     .innerJoin(organization, eq(member.organizationId, organization.id))
+    .leftJoin(organisationSettings, eq(organisationSettings.organizationId, organization.id))
     .where(eq(member.userId, userId))
     .orderBy(organization.name);
 }
@@ -65,22 +58,20 @@ export async function findOrganisationQuery(id: string) {
       id: organization.id,
       name: organization.name,
       slug: organization.slug,
-      timezone: organization.timezone,
+      timezone: sql<string>`coalesce(${organisationSettings.timezone}, ${DEFAULT_ORGANISATION_SETTINGS.timezone})`,
     })
     .from(organization)
+    .leftJoin(organisationSettings, eq(organisationSettings.organizationId, organization.id))
     .where(eq(organization.id, id))
     .limit(1);
+
   return row;
 }
 
 // --- AI clients (OAuth consents) ------------------------------------------------------
 
 /** The user's consent for an OAuth client, only while it still covers `scope`. */
-export async function findClientConsentQuery(
-  userId: string,
-  clientId: string,
-  scope: string,
-) {
+export async function findClientConsentQuery(userId: string, clientId: string, scope: string) {
   const [row] = await db
     .select({ id: oauthConsent.id, scopes: oauthConsent.scopes })
     .from(oauthConsent)
@@ -94,6 +85,7 @@ export async function findClientConsentQuery(
       ),
     )
     .limit(1);
+
   return row;
 }
 
@@ -118,36 +110,21 @@ export function listClientConsentsQuery(userId: string) {
  * Revokes everything a user granted one OAuth client: refresh tokens (so it can't mint new
  * access tokens) and any stored access tokens. Consents are removed through Better Auth.
  */
-export async function revokeClientTokensQuery(
-  userId: string,
-  clientId: string,
-) {
+export async function revokeClientTokensQuery(userId: string, clientId: string) {
   await db.transaction(async (tx) => {
     await tx
       .delete(oauthAccessToken)
-      .where(
-        and(
-          eq(oauthAccessToken.userId, userId),
-          eq(oauthAccessToken.clientId, clientId),
-        ),
-      );
+      .where(and(eq(oauthAccessToken.userId, userId), eq(oauthAccessToken.clientId, clientId)));
     await tx
       .delete(oauthRefreshToken)
-      .where(
-        and(
-          eq(oauthRefreshToken.userId, userId),
-          eq(oauthRefreshToken.clientId, clientId),
-        ),
-      );
+      .where(and(eq(oauthRefreshToken.userId, userId), eq(oauthRefreshToken.clientId, clientId)));
   });
 }
 
 // --- WhatsApp link codes and grants ----------------------------------------------------
 
 /** Replaces any unused code the user has for this channel with a new one. */
-export async function replaceLinkCodeQuery(
-  values: typeof integrationLinkCode.$inferInsert,
-) {
+export async function replaceLinkCodeQuery(values: typeof integrationLinkCode.$inferInsert) {
   await db.transaction(async (tx) => {
     await tx
       .delete(integrationLinkCode)
@@ -190,7 +167,10 @@ export async function consumeLinkCodeQuery(params: {
         ),
       )
       .returning();
-    if (!code) return undefined;
+
+    if (!code) {
+      return undefined;
+    }
 
     await tx
       .update(integrationGrant)
@@ -211,6 +191,7 @@ export async function consumeLinkCodeQuery(params: {
         channel: params.channel,
       })
       .returning();
+
     return grant;
   });
 }
@@ -219,13 +200,9 @@ export async function findLiveGrantByTokenHashQuery(tokenHash: string) {
   const [row] = await db
     .select()
     .from(integrationGrant)
-    .where(
-      and(
-        eq(integrationGrant.tokenHash, tokenHash),
-        isNull(integrationGrant.revokedAt),
-      ),
-    )
+    .where(and(eq(integrationGrant.tokenHash, tokenHash), isNull(integrationGrant.revokedAt)))
     .limit(1);
+
   return row;
 }
 
@@ -248,16 +225,8 @@ export function listLiveGrantsQuery(userId: string) {
       lastUsedAt: integrationGrant.lastUsedAt,
     })
     .from(integrationGrant)
-    .leftJoin(
-      organization,
-      eq(integrationGrant.organizationId, organization.id),
-    )
-    .where(
-      and(
-        eq(integrationGrant.userId, userId),
-        isNull(integrationGrant.revokedAt),
-      ),
-    )
+    .leftJoin(organization, eq(integrationGrant.organizationId, organization.id))
+    .where(and(eq(integrationGrant.userId, userId), isNull(integrationGrant.revokedAt)))
     .orderBy(desc(integrationGrant.createdAt));
 }
 
@@ -273,16 +242,17 @@ export async function revokeGrantQuery(id: string, userId: string) {
       ),
     )
     .returning({ id: integrationGrant.id });
+
   return row;
 }
 
 // --- Raw readings (keyset pagination) --------------------------------------------------
 
-export type ReadingsCursor = { timestamp: Date; id: string };
+export type ReadingsCursor = { timestamp: Date; metricKey: string };
 
 /**
- * One page of a device's raw readings, newest first. Ordered by (timestamp, id) so the
- * cursor is stable even when several readings share a timestamp.
+ * One page of a device's raw readings, newest first. Ordered by (timestamp, metric_key),
+ * which is unique per device, so the cursor is stable when readings share a timestamp.
  */
 export function listReadingsPageQuery(params: {
   organisationId: string;
@@ -300,23 +270,23 @@ export function listReadingsPageQuery(params: {
     gte(telemetry.timestamp, params.from),
     lte(telemetry.timestamp, params.to),
   ];
+
   if (params.metricKey) {
     conditions.push(eq(telemetry.metricKey, params.metricKey));
   }
   if (params.cursor) {
-    conditions.push(
-      or(
-        lt(telemetry.timestamp, params.cursor.timestamp),
-        and(
-          eq(telemetry.timestamp, params.cursor.timestamp),
-          lt(telemetry.id, params.cursor.id),
-        ),
-      )!,
+    const beforeCursor = or(
+      lt(telemetry.timestamp, params.cursor.timestamp),
+      and(eq(telemetry.timestamp, params.cursor.timestamp), lt(telemetry.metricKey, params.cursor.metricKey)),
     );
+
+    if (beforeCursor) {
+      conditions.push(beforeCursor);
+    }
   }
+
   return db
     .select({
-      id: telemetry.id,
       deviceId: telemetry.deviceId,
       metricKey: telemetry.metricKey,
       timestamp: telemetry.timestamp,
@@ -327,6 +297,6 @@ export function listReadingsPageQuery(params: {
     .from(telemetry)
     .innerJoin(device, eq(telemetry.deviceId, device.id))
     .where(and(...conditions))
-    .orderBy(desc(telemetry.timestamp), desc(telemetry.id))
+    .orderBy(desc(telemetry.timestamp), desc(telemetry.metricKey))
     .limit(params.limit + 1);
 }

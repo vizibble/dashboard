@@ -1,13 +1,12 @@
-import { useNavigate, useParams } from 'react-router-dom';
+import { useParams } from 'react-router-dom';
 
+import { DetailNotFound } from '@/app/shared/components/layout/detail-not-found';
 import { PageContainer } from '@/app/shared/components/layout/page-container';
 import { PageHeader } from '@/app/shared/components/layout/page-header';
-import { ErrorState } from '@/app/shared/components/states/error-state';
-import { Button } from '@/app/shared/components/ui/button';
 import { Skeleton } from '@/app/shared/components/ui/skeleton';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
-import { DashboardWorkspace } from '@/app/pages/dashboards/shared/components/dashboard-workspace';
+import { DashboardSection } from '@/app/pages/dashboards/shared/components/workspace/dashboard-workspace';
 import { LocationDetails } from '@/app/pages/locations/detail/components/location-details';
 import { LocationDialogs } from '@/app/pages/locations/shared/components/location-dialogs';
 import { useFetchLocation } from '@/app/pages/locations/shared/hooks/use-location-queries';
@@ -15,13 +14,11 @@ import { useFetchLocation } from '@/app/pages/locations/shared/hooks/use-locatio
 export function LocationDetailPage() {
   const { organisation } = useOrganisationContext();
 
-  const navigate = useNavigate();
-
   const { locationId } = useParams();
 
-  const detailQuery = useFetchLocation(organisation.id, locationId);
+  const { data: location, isPending, isError, refetch } = useFetchLocation(organisation.id, locationId);
 
-  if (detailQuery.isPending) {
+  if (isPending) {
     return (
       <PageContainer>
         <PageHeader title="Location" back={{ to: '/locations', label: 'Locations' }} />
@@ -42,35 +39,20 @@ export function LocationDetailPage() {
     );
   }
 
-  if (detailQuery.isError || !detailQuery.data) {
+  if (isError || !location) {
     return (
-      <PageContainer>
-        <PageHeader title="Location" back={{ to: '/locations', label: 'Locations' }} />
-        <div className="bg-card flex min-h-60 items-center justify-center rounded-lg border p-8">
-          <ErrorState
-            title="Location not found"
-            message="We couldn't find this location. It may have been deleted or moved."
-            variant="inline"
-            onRetry={() => void detailQuery.refetch()}
-            action={
-              <Button variant="outline" size="sm" onClick={() => void navigate('/locations')}>
-                Back to all locations
-              </Button>
-            }
-          />
-        </div>
-      </PageContainer>
+      <DetailNotFound
+        entity="Location"
+        back={{ to: '/locations', label: 'Locations' }}
+        onRetry={() => void refetch()}
+      />
     );
   }
 
   return (
     <PageContainer>
-      <LocationDetails location={detailQuery.data} />
-      <DashboardWorkspace
-        target={{ scope: 'location', locationId: detailQuery.data.id }}
-        variant="section"
-        title="Telemetry"
-      />
+      <LocationDetails location={location} />
+      <DashboardSection target={{ scope: 'location', locationId: location.id }} title="Telemetry" />
       <LocationDialogs />
     </PageContainer>
   );

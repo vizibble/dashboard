@@ -1,80 +1,85 @@
-import type {
-  DashboardDetail,
-  DashboardFilters,
-  Widget,
-  WidgetLayoutInput,
-} from '@/app/pages/dashboards/shared/types';
+import type { Widget, WidgetLayoutInput } from '@/app/pages/dashboards/shared/types';
 
-export type LayoutItem = Pick<Widget, 'id' | 'width' | 'height'>;
+/** A widget's place on the 12-column grid. */
+export type LayoutItem = Pick<Widget, 'id' | 'x' | 'y' | 'width' | 'height'>;
 
-/** The filters a dashboard opens with: its saved time range and no location/device narrowing. */
-export function filtersFromDashboard(dashboard: DashboardDetail): DashboardFilters {
-  return {
-    timeRange: dashboard.time_range,
-    timeFrom: dashboard.time_from?.toISOString() ?? null,
-    timeTo: dashboard.time_to?.toISOString() ?? null,
-    locationId: null,
-    deviceId: null,
-  };
+/** One grid row: matches the dashboard's 9.5rem rows. */
+export const ROW_HEIGHT_PX = 152;
+
+export const GAP_PX = 12;
+
+/** The height of a widget that spans a number of rows. */
+export function stackedHeight(rows: number) {
+  return rows * ROW_HEIGHT_PX + (rows - 1) * GAP_PX;
 }
 
-export function isCustomRangeIncomplete(filters: DashboardFilters) {
-  return filters.timeRange === 'custom' && (!filters.timeFrom || !filters.timeTo);
+/** A typical dashboard width, used to show a widget at the shape it will have on the grid. */
+const REFERENCE_DASHBOARD_PX = 1200;
+
+/** A widget's size in pixels on a typical dashboard, so a preview can match what the grid will show. */
+export function widgetPixelSize(columns: number, rows: number) {
+  const columnPx = (REFERENCE_DASHBOARD_PX - (GRID_COLUMNS - 1) * GAP_PX) / GRID_COLUMNS;
+
+  return { width: columns * columnPx + (columns - 1) * GAP_PX, height: stackedHeight(rows) };
 }
 
-/** Fixed past ranges never change; only live ranges are refreshed. */
-export function dataRefreshSeconds(filters: DashboardFilters, dashboard: DashboardDetail) {
-  if (filters.timeRange === 'custom' || filters.timeRange === 'yesterday') {
-    return 0;
-  }
+export const GRID_COLUMNS = 12;
 
-  return dashboard.refresh_seconds;
-}
+/** Columns used on tablets, where 12 columns would make small widgets unreadable. */
+export const TABLET_COLUMNS = 6;
 
 /**
- * Widgets in display order with unsaved layout changes applied. Widgets added while
- * editing go last; removed ones drop out of the draft.
+ * The saved desktop layout re-flowed for tablets: widgets in reading order, small ones taking
+ * half the row and wide ones the full row, packed left to right with no gaps.
+ * View-only; never saved.
  */
-export function applyLayoutDraft(widgets: Widget[], draft: LayoutItem[]): Widget[] {
-  const byId = new Map(widgets.map((widget) => [widget.id, widget]));
+export function toTabletLayout<T extends LayoutItem>(items: readonly T[]): T[] {
+  const placed: T[] = [];
 
-  const ordered: Widget[] = [];
+  let x = 0;
 
-  for (const item of draft) {
-    const widget = byId.get(item.id);
+  let y = 0;
 
-    if (widget) {
-      ordered.push({ ...widget, width: item.width, height: item.height });
+  let rowHeight = 0;
+
+  for (const item of byPosition(items)) {
+    // Snap to halves and full rows so tablet rows always pair up evenly.
+    const width = item.width >= GRID_COLUMNS / 2 ? TABLET_COLUMNS : TABLET_COLUMNS / 2;
+
+    if (x + width > TABLET_COLUMNS) {
+      y += rowHeight;
+      x = 0;
+      rowHeight = 0;
     }
+    placed.push({ ...item, x, y, width });
+    x += width;
+    rowHeight = Math.max(rowHeight, item.height);
   }
-  const added = widgets.filter((widget) => !draft.some((item) => item.id === widget.id));
 
-  return [...ordered, ...added];
+  return placed;
 }
 
-export function toLayoutItems(widgets: LayoutItem[]): LayoutItem[] {
-  return widgets.map(({ id, width, height }) => ({ id, width, height }));
+/** Reading order: top to bottom, then left to right. Used for the stacked phone layout. */
+export function byPosition<T extends Pick<LayoutItem, 'x' | 'y'>>(items: readonly T[]): T[] {
+  return [...items].sort((a, b) => a.y - b.y || a.x - b.x);
 }
 
-/** Moves one item to a new position; out-of-range moves leave the order unchanged. */
-export function moveLayoutItem(items: LayoutItem[], id: string, toIndex: number): LayoutItem[] {
-  const from = items.findIndex((item) => item.id === id);
+/** Widgets with unsaved layout changes applied. Widgets added while editing keep their saved place. */
+export function applyLayoutDraft(widgets: Widget[], draft: LayoutItem[]): Widget[] {
+  const byId = new Map(draft.map((item) => [item.id, item]));
 
-  if (from < 0 || toIndex < 0 || toIndex >= items.length || from === toIndex) {
-    return items;
-  }
-  const next = [...items];
+  return widgets.map((widget) => {
+    const item = byId.get(widget.id);
 
-  const [moved] = next.splice(from, 1);
-
-  if (!moved) {
-    return items;
-  }
-  next.splice(toIndex, 0, moved);
-
-  return next;
+    return item ? { ...widget, x: item.x, y: item.y, width: item.width, height: item.height } : widget;
+  });
 }
 
+export function toLayoutItems(widgets: readonly LayoutItem[]): LayoutItem[] {
+  return widgets.map(({ id, x, y, width, height }) => ({ id, x, y, width, height }));
+}
+
+/** Resizing from the keyboard: a wider widget slides left rather than overflowing the grid. */
 export function resizeLayoutItem(
   items: LayoutItem[],
   id: string,
@@ -84,22 +89,17 @@ export function resizeLayoutItem(
     if (item.id !== id) {
       return item;
     }
+    const width = size.width ?? item.width;
 
     return {
-      id: item.id,
-      width: size.width ?? item.width,
+      ...item,
+      width,
       height: size.height ?? item.height,
+      x: Math.min(item.x, GRID_COLUMNS - width),
     };
   });
 }
 
 export function toLayoutInput(items: LayoutItem[]): WidgetLayoutInput {
-  return {
-    widgets: items.map((item, index) => ({
-      id: item.id,
-      sort_order: index,
-      width: item.width,
-      height: item.height,
-    })),
-  };
+  return { widgets: toLayoutItems(items) };
 }

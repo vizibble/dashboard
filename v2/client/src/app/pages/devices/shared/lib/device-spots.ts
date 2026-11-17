@@ -1,5 +1,3 @@
-import { useMemo } from 'react';
-
 import { getLocationPathLabel } from '@/app/pages/locations/shared/lib/get-location-path';
 import type { Location } from '@/app/pages/locations/shared/types';
 
@@ -23,8 +21,4 @@ export function getDeviceSpotOptions(locations: Location[]): DeviceSpotOption[] 
       location,
     }))
     .sort((a, b) => a.label.localeCompare(b.label));
-}
-
-export function useDeviceSpotOptions(locations: Location[]): DeviceSpotOption[] {
-  return useMemo(() => getDeviceSpotOptions(locations), [locations]);
 }

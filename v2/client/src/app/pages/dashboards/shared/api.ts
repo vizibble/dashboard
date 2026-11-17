@@ -1,16 +1,13 @@
-import {
-  analyticsBatchResultSchema,
-  deviceStatusListSchema,
-  discoveredMetricSchema,
-} from '@vizibble/shared/analytics';
-import { dashboardDetailSchema, dashboardSchema } from '@vizibble/shared/dashboards';
+import { analyticsBatchResultSchema, discoveredMetricSchema } from '@vizibble/shared/analytics';
+import { dashboardDetailSchema, dashboardSchema, shareLinkSchema } from '@vizibble/shared/dashboards';
 import { buildPath, routes } from '@vizibble/shared/routes';
-import { organisationSettingsSchema } from '@vizibble/shared/settings';
 
 import type {
   AnalyticsQuery,
   CreateDashboardInput,
+  CreateShareLinkInput,
   DashboardTarget,
+  PublicDashboardQuery,
   UpdateDashboardInput,
   WidgetInput,
   WidgetLayoutInput,
@@ -106,6 +103,37 @@ export function saveLayout(organisationId: string, dashboardId: string, values: 
   );
 }
 
+export function getShareLink(organisationId: string, dashboardId: string, signal?: AbortSignal) {
+  return api.get(
+    buildPath(routes.dashboards.share, { organisationId, dashboardId }),
+    shareLinkSchema.nullable(),
+    { signal },
+  );
+}
+
+/** Creates the link, or replaces it so the previous link stops working. */
+export function replaceShareLink(organisationId: string, dashboardId: string, values: CreateShareLinkInput) {
+  return api.put(
+    buildPath(routes.dashboards.share, { organisationId, dashboardId }),
+    values,
+    shareLinkSchema,
+  );
+}
+
+export function deleteShareLink(organisationId: string, dashboardId: string) {
+  return api.delete(buildPath(routes.dashboards.share, { organisationId, dashboardId }));
+}
+
+export function getPublicDashboard(token: string, signal?: AbortSignal) {
+  return api.get(buildPath(routes.publicDashboards.item, { token }), dashboardDetailSchema, { signal });
+}
+
+export function queryPublicDashboard(token: string, period: PublicDashboardQuery, signal?: AbortSignal) {
+  return api.post(buildPath(routes.publicDashboards.query, { token }), period, analyticsBatchResultSchema, {
+    signal,
+  });
+}
+
 export function runAnalytics(organisationId: string, queries: AnalyticsQuery[], signal?: AbortSignal) {
   return api.post(
     buildPath(routes.analytics.query, { organisationId }),
@@ -129,21 +157,5 @@ export function discoverMetrics(
     {
       signal,
     },
-  );
-}
-
-export function getDeviceStatus(organisationId: string, signal?: AbortSignal) {
-  return api.get(buildPath(routes.analytics.devices, { organisationId }), deviceStatusListSchema, { signal });
-}
-
-export function getOrganisationSettings(organisationId: string, signal?: AbortSignal) {
-  return api.get(buildPath(routes.settings.item, { organisationId }), organisationSettingsSchema, { signal });
-}
-
-export function updateOrganisationSettings(organisationId: string, timezone: string) {
-  return api.patch(
-    buildPath(routes.settings.item, { organisationId }),
-    { timezone },
-    organisationSettingsSchema,
   );
 }

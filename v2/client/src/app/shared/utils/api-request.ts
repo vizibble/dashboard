@@ -50,7 +50,7 @@ function getAxiosErrorMessage(error: AxiosError): string {
   return 'Unable to reach the server. Check your connection and try again.';
 }
 
-export const apiClient = axios.create({
+const apiClient = axios.create({
   baseURL: `${API_BASE_URL.replace(/\/+$/, '')}/api/v2`,
   withCredentials: true,
   headers: {
@@ -63,7 +63,7 @@ export const apiClient = axios.create({
  * is validated against it, so a server that drifts from the contract fails loudly here
  * instead of leaking malformed data into the UI.
  */
-export async function apiRequest<T>(config: ApiRequestConfig, schema?: z.ZodType<T>): Promise<T> {
+async function apiRequest<T>(config: ApiRequestConfig, schema?: z.ZodType<T>): Promise<T> {
   let response: AxiosResponse<unknown>;
 
   try {

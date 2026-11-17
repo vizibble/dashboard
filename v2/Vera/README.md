@@ -1,102 +1,86 @@
-# Vera: Vizibble AI
+# Vera: Vizibble's MCP server
 
-Vera is Vizibble's AI integration service. It lets people work with their industrial IoT data from **ChatGPT**, **Claude** (remote MCP) and **WhatsApp** (Meta Cloud API).
-
-Vera is a separate application with its own process, database, queue workers, configuration and deployment. It never touches the main Vizibble database. Every read and write goes through the main app's versioned integration API, which applies the same roles and permissions as the dashboard.
+Vera lets people work with their industrial IoT data from any AI assistant that supports **remote MCP** (ChatGPT, Claude, Gemini-based tools and others). It is a small, **stateless** server: it has no database and no queue. Everything it reads or writes goes through the main server's integration API, which checks the person's role on every call.
 
 ```
-ChatGPT / Claude ─ MCP (Streamable HTTP + OAuth) ─┐
-                                                  ├─► Vera ─ service token + user delegation ─► /api/v2/integrations/v1 (main app) ─► existing controllers ─► main DB
-WhatsApp ─ Meta webhook ─► BullMQ ─► agent ───────┘    └─► Vera DB (links, conversations, approvals, tool audit, webhook events)
+Claude / ChatGPT / any MCP client ── MCP + OAuth ──► Vera ──► main server (/api/v2/integrations/v1) ──► Postgres
+                                                      ▲
+WhatsApp ─► main server (webhook, queue, worker) ─────┘  the worker's assistant calls Vera over MCP too
 ```
 
-## What it does
+The main server owns all storage and the WhatsApp side (webhook, queue, assistant, chat memory). Vera is only the tools. Because it is stateless, run as many copies as you like behind a load balancer.
 
-- **Shared tools (35)**, one allowlist for every channel ([src/tools](src/tools)):
-  - **Reads:** organisations, locations, devices with connectivity, metrics, latest readings, telemetry history, device comparisons, metric summaries against the previous period, dashboards, templates, metric catalogue, settings.
-  - **Changes:** create/rename/delete locations; register/update/delete devices; create/update/delete templates and their parameters; create/update/delete dashboards and widgets; set the organisation timezone.
-  - Analytic tools return **computed highlights** (trend, extremes with times, % change, rankings), so answers never depend on model arithmetic.
-- **MCP server** at `/mcp` (official SDK v2, stateless Streamable HTTP; serves the 2026-07-28 and 2025 protocol revisions). It's an OAuth resource server: tokens are issued by the main app's Better Auth and verified against its JWKS (issuer, audience = this endpoint, `at+jwt`, expiry, scope).
-- **WhatsApp assistant** built on the **OpenAI Agents SDK**:
-  - One manager agent works with the shared tools.
-  - Webhooks are signature-checked, deduplicated, persisted, queued and acknowledged straight away. A worker does the AI work.
-  - Account linking uses single-use codes created in the dashboard.
+## Tools (52)
+
+- **Reads:** organisations, locations, devices with connectivity, metrics, latest readings, telemetry history, device comparisons, metric summaries against the previous period, dashboards, templates, metric catalogue, settings, alerts (list, details, history), reports (list, details, run history).
+- **Complex questions:** `query_metrics` runs up to 8 queries in one call, with computed highlights and change against the previous period.
+- **Changes:** locations, devices, templates and their parameters, dashboards and widgets, custom metrics, organisation settings, alerts and reports (create, edit, pause or resume, delete; reports can also be sent now).
+
+Tools return computed highlights (trend, extremes, % change, rankings), so answers never depend on model arithmetic. Two chat-only tools, `send_chart` and `select_organisation`, live in the main server's WhatsApp assistant, not here.
+
+## Two ways in
+
+- **`/mcp` (public).** OAuth 2.1 resource server. Tokens are issued by the main server's Better Auth and verified here against its JWKS (issuer, audience, `at+jwt`, expiry, scope). The consent screen offers a separate `vizibble:write` scope.
+- **The internal endpoint (port 4101, internal only).** For the main server's WhatsApp worker. It is a separate listener that is never published or proxied, so public traffic cannot reach it at all. It needs the shared service token plus the user's WhatsApp grant, and also offers `describe_change`, which gives the sentence shown to the user for approval.
+
+**Audit** is written by the main server, not by Vera: every API call a tool makes carries the tool's name (`x-vizibble-tool`), and the integration API records it with the user, organisation, outcome and timing. A misbehaving Vera cannot skip or falsify it, and no inputs, results or error text are stored.
+
+**Contracts** come straight from the main server's `shared` package (`@vizibble/shared`), not copies, so a change to an API shape is a type error here rather than a runtime surprise.
 
 ## Safety model
 
-| Concern          | How it's handled                                                                                                                                                                                                                                                                                               |
-| ---------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| Who is asking    | MCP: verified OAuth JWT. WhatsApp: a phone number grants nothing until linked with a single-use code                                                                                                                                                                                                           |
-| What they may do | The main API re-checks membership and role on **every** call. Organisation ids from a model are only requests                                                                                                                                                                                                  |
-| Revocation       | Disconnecting or unlinking in the dashboard blocks the **next** call (consent/grant checked server-side)                                                                                                                                                                                                       |
-| Changes          | ChatGPT/Claude: a separate `vizibble:write` consent, opt-in on the consent screen. Write tools are marked non-read-only or destructive, so the apps ask before each call. WhatsApp: every write pauses the run (`needsApproval`); Vera states the exact change and runs it only after the user replies **YES** |
-| Never offered    | Members/roles, deleting organisations, device keys, arbitrary HTTP/SQL                                                                                                                                                                                                                                         |
-| Prompt injection | Tool results are data, there are no hidden capabilities, and authorisation lives outside the model                                                                                                                                                                                                             |
-| Cost and abuse   | Per-user limits (20 msgs/10 min, 200/day), MCP rate limit, max 10 agent turns, bounded ranges and result sizes                                                                                                                                                                                                 |
-| Secrets          | Grant tokens and paused runs are AES-256-GCM encrypted, phone numbers are stored as HMAC, logs are redacted, the MCP token is never forwarded                                                                                                                                                                  |
-| Grounding        | Numbers come only from tools; missing data stays missing (never zero)                                                                                                                                                                                                                                          |
+| Concern          | How it's handled                                                                                                                                                          |
+| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| Who is asking    | A verified OAuth JWT (public), or the service token plus a WhatsApp grant (internal)                                                                                      |
+| What they may do | The main API re-checks membership and role on **every** call. Organisation ids from a model are only requests                                                             |
+| Revocation       | Disconnecting or unlinking blocks the **next** call                                                                                                                       |
+| Changes          | MCP: a separate `vizibble:write` consent, and write tools are marked non-read-only or destructive so clients ask each time. WhatsApp: every write needs the user's YES    |
+| Alerts, reports  | Made or edited through an AI channel they notify or email **only the user asking**, and reports use email-safe blocks only. The main server enforces this, not the prompt |
+| Never offered    | Members and roles, deleting organisations, device keys, arbitrary HTTP or SQL                                                                                             |
+| Prompt injection | Tool results are data, there are no hidden capabilities, and authorisation lives outside the model                                                                        |
+| Abuse            | Per-token and per-IP rate limits, 256 KB body limit, bounded ranges and result sizes                                                                                      |
+| Transport        | MCP `Origin` and `Host` validation, `no-store` responses, asymmetric-only JWT algorithms, constant-time service-token check                                               |
+
+ChatGPT, Claude and other clients keep their own conversations under their own providers' terms. Vizibble sees only the tool calls.
 
 ## Run locally
 
 ```sh
-bun install                    # from the repository root (Vera is a workspace member)
-cp Vera/.env.example Vera/.env # fill in
-cd Vera
-bun run db:migrate # Vera's own database
-bun run dev        # API: MCP, WhatsApp webhook, /health
-bun run worker:dev # WhatsApp worker
+docker compose -f infra/docker-compose.dev.yml up -d
+cd server && bun run dev       # the main server
+cp Vera/.env.example Vera/.env # fill in the service token
+cd Vera && bun run dev         # Vera on :4100
 ```
 
-On the main server, set `AI_INTEGRATIONS_ENABLED=true`, `VERA_MCP_URL`, `VERA_SERVICE_TOKEN` (same value as Vera's `VIZIBBLE_SERVICE_TOKEN`) and optionally `VERA_WHATSAPP_NUMBER`. Then run its migrations.
-
-## Deploy
+In `server/.env` add:
 
 ```sh
-docker compose -f Vera/docker-compose.yml --env-file Vera/.env up -d --build
-docker compose -f Vera/docker-compose.yml up -d --scale api=2 --scale worker=3
+AI_INTEGRATIONS_ENABLED=true
+VERA_SERVICE_TOKEN=<openssl rand -base64 48>   # the same value as VIZIBBLE_SERVICE_TOKEN in Vera/.env
+VERA_MCP_URL=http://localhost:4100/mcp
 ```
 
-Put Vera behind HTTPS at its own domain (for example `https://ai.vizibble.in`). Expose only:
+Test with `npx @modelcontextprotocol/inspector` against `http://localhost:4100/mcp`. For WhatsApp see [server/docs/whatsapp.md](../server/docs/whatsapp.md).
 
-| Endpoint                                      | Purpose                                                                  |
-| --------------------------------------------- | ------------------------------------------------------------------------ |
-| `/mcp`                                        | MCP server                                                               |
-| `/.well-known/oauth-protected-resource[/mcp]` | Tells AI clients where to sign in                                        |
-| `/webhooks/whatsapp`                          | Meta webhook                                                             |
-| `/health`                                     | Database, queue depth and failed jobs, main API, circuit state, counters |
+## Production
 
-Restarting or redeploying Vera never affects the dashboard, the API or telemetry ingestion. If Vera is down, only the AI channels stop.
+Vera is a container in the same compose stack, started with the `ai` profile and routed by the same Caddy and domain (`/mcp` and `/.well-known/oauth-protected-resource*`). See [infra/README.md](../infra/README.md).
 
-## Connect ChatGPT and Claude
+## Connect an AI assistant
 
-In Vizibble, open **Integrations** to copy the connector address (`https://ai.vizibble.in/mcp`).
+In Vizibble, open **Integrations** to copy the connector address. In the assistant's connector, app or integration settings, add a **custom connector (remote MCP server)**, paste the address and sign in. On the consent screen, tick **Also allow it to make changes** only if you want edits. Connections appear under **Integrations**, where you can disconnect them.
 
-- **ChatGPT:** Settings → Apps & Connectors → Create → paste the address → OAuth.
-- **Claude:** Settings → Connectors → Add custom connector → paste the address.
+`/mcp` answers CORS preflights and accepts any origin by default because it uses bearer tokens, not cookies. Set `MCP_ALLOWED_ORIGINS` to a hostname list to restrict browser clients.
 
-The app registers itself (dynamic client registration) and sends you to Vizibble to sign in. On the consent screen, tick **Also allow it to make changes** only if you want edits. Connections appear under **Integrations**, where you can disconnect them.
+## List Vera in connector directories
 
-## Set up WhatsApp (Meta Cloud API)
+Anthropic's connector directory and OpenAI's app directory both accept a remote MCP server. Check each directory's current rules before submitting; they change.
 
-1. In Meta for Developers, create an app with the WhatsApp product and add a business phone number.
-2. Create a system user with a permanent token (`whatsapp_business_messaging`). This is `WHATSAPP_ACCESS_TOKEN`. Note `WHATSAPP_PHONE_NUMBER_ID` and the app secret (`WHATSAPP_APP_SECRET`).
-3. Configure the webhook: callback `https://ai.vizibble.in/webhooks/whatsapp`, verify token = `WHATSAPP_VERIFY_TOKEN`. Subscribe to `messages`.
-4. Set `WHATSAPP_ENABLED=true` and `OPENAI_API_KEY`. On the main server, set `VERA_WHATSAPP_NUMBER` to the display number.
-5. Users link their number from **Integrations → WhatsApp → Connect** and send the `LINK XXXX-XXXX` code.
-   - Send **UNLINK** to disconnect.
-   - Reply **YES** or **NO** to approve or decline a proposed change.
-
-Vera only replies to messages users send, so it stays inside WhatsApp's 24-hour customer-service window and needs no message templates. Proactive messages (scheduled summaries, alerts) would need approved templates.
+- Public HTTPS endpoint, OAuth with PKCE, and a stable production deployment.
+- Every tool has a title and read-only or destructive annotations ([src/mcp/server.ts](src/mcp/server.ts)).
+- Public privacy policy and terms: set `VERA_PRIVACY_URL`, `VERA_TERMS_URL` and `VERA_DOCS_URL`; they are published in the OAuth resource metadata.
+- Listing assets: name, description, logo, screenshots and a test account with sample data for reviewers.
 
 ## Configuration
 
-See [.env.example](.env.example). Every variable is validated at start-up ([src/config/env.ts](src/config/env.ts)), and the service refuses to start with an invalid configuration.
-
-## Not built yet
-
-- **Alarms.** The main app has no alarms yet, so there are no alarm tools.
-- **Reports and exports.** They don't exist in the main app yet.
-- **Specialist agents.** One manager agent is enough today. Add specialists (diagnostics, reporting) as Agents SDK handoffs when there's real need.
-- **Real ChatGPT/Claude/Meta tests.** These need the deployed HTTPS endpoints and Meta credentials.
-
-More detail: [docs/ASSESSMENT.md](docs/ASSESSMENT.md) (design decisions) and [docs/MAIN_APP_CHANGES.md](docs/MAIN_APP_CHANGES.md) (every change to the main application).
+See [.env.example](.env.example). Every variable is validated at start-up ([src/core/config.ts](src/core/config.ts)); Vera refuses to start with an invalid configuration.

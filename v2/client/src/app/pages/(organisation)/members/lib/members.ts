@@ -29,7 +29,7 @@ export const ACCESS_COLUMNS = [
 /** `undefined` when the resource has no such action, otherwise whether it is allowed. */
 export type AccessCell = boolean | undefined;
 
-export type AccessRow = {
+type AccessRow = {
   resource: Resource;
   label: string;
   cells: AccessCell[];
@@ -121,10 +121,6 @@ export function removeBlockedReason({
   }
 
   return viewerIsOwner ? null : 'Only owners can remove other owners';
-}
-
-export function canRemoveMember(rules: TargetRules & { canRemove: boolean; ownerCount: number }) {
-  return removeBlockedReason(rules) === null;
 }
 
 export function canResendInvitation({

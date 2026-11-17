@@ -3,14 +3,11 @@ import { useState } from 'react';
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useReplaceTemplateParameters } from '@/app/pages/templates/shared/hooks/use-template-mutations';
 import { useFetchTemplate } from '@/app/pages/templates/shared/hooks/use-template-queries';
-import {
-  countRemovedParameters,
-  pluralise,
-  toParameterInput,
-} from '@/app/pages/templates/shared/lib/parameters';
+import { countRemovedParameters, toParameterInput } from '@/app/pages/templates/shared/lib/parameters';
 import type { TemplateParameterInput } from '@/app/pages/templates/shared/types';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { pluralise } from '@/app/shared/utils/pluralise';
 
 /** Loads a template's parameters into local state while the dialog is open and saves the edited list. */
 export function useTemplateParametersEditor(templateId: string | undefined, onSaved: () => void) {

@@ -1,4 +1,4 @@
-import { z } from "zod";
+import { z } from 'zod';
 
 export const nameSchema = z.string().trim().min(1).max(160);
 
@@ -17,11 +17,11 @@ export const timestampSchema = z.iso.datetime();
 
 export const numericMetricValueSchema = z
   .number()
-  .max(99_999_999_999_999_999_999)
-  .min(-99_999_999_999_999_999_999)
+  .max(1e20)
+  .min(-1e20)
   .refine((value) => Number(value.toFixed(10)) === value, {
-    message: "Numeric values support at most 10 decimal places",
+    message: 'Numeric values support at most 10 decimal places',
   })
   .refine((value) => Math.abs(value) < 1e20, {
-    message: "Numeric value is out of range",
+    message: 'Numeric value is out of range',
   });

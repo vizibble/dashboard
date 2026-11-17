@@ -8,7 +8,7 @@ import { useLocationActions } from '@/app/pages/locations/shared/hooks/use-locat
 import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
 import { getLocationType } from '@/app/pages/locations/shared/lib/location-type';
 import type { Location } from '@/app/pages/locations/shared/types';
-import { SectionSearch } from '@/app/shared/components/section-search';
+import { SearchInput } from '@/app/shared/components/search-input';
 import { EmptySearchResult, EmptyState } from '@/app/shared/components/states/empty-state';
 import { Button } from '@/app/shared/components/ui/button';
 import { useTextFilter } from '@/app/shared/hooks/use-text-filter';
@@ -27,7 +27,11 @@ export function LocationChildrenSection({ parentId }: { parentId: string }) {
     [locations, parentId],
   );
 
-  const search = useTextFilter(childrenLocations, getSearchText, { minItems: SEARCH_THRESHOLD });
+  const { isSearchable, query, setQuery, filtered, trimmedQuery, clear } = useTextFilter(
+    childrenLocations,
+    getSearchText,
+    { minItems: SEARCH_THRESHOLD },
+  );
 
   return (
     <section aria-labelledby="sub-locations-heading" className="space-y-4">
@@ -36,8 +40,16 @@ export function LocationChildrenSection({ parentId }: { parentId: string }) {
           Sub-locations
         </h2>
 
-        {search.isSearchable && (
-          <SectionSearch value={search.query} onChange={search.setQuery} label="Filter sub-locations" />
+        {isSearchable && (
+          <SearchInput
+            size="compact"
+            containerClassName="w-full flex-none sm:w-64"
+            value={query}
+            onChange={(event) => setQuery(event.target.value)}
+            onClear={clear}
+            placeholder="Filter sub-locations"
+            aria-label="Filter sub-locations"
+          />
         )}
       </div>
 
@@ -50,11 +62,11 @@ export function LocationChildrenSection({ parentId }: { parentId: string }) {
       return <NoSubLocations parentId={parentId} />;
     }
 
-    if (search.filtered.length === 0) {
-      return <EmptySearchResult query={search.trimmedQuery} onClear={search.clear} />;
+    if (filtered.length === 0) {
+      return <EmptySearchResult query={trimmedQuery} onClear={clear} />;
     }
 
-    return <SubLocationList locations={search.filtered} />;
+    return <SubLocationList locations={filtered} />;
   }
 }
 

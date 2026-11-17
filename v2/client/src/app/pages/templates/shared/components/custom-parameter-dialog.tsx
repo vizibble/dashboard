@@ -53,7 +53,9 @@ export function CustomParameterDialog({
     <Dialog
       open={open}
       onOpenChange={(nextOpen) => {
-        if (!isPending) onOpenChange(nextOpen);
+        if (!isPending) {
+          onOpenChange(nextOpen);
+        }
       }}
     >
       <DialogContent className="sm:max-w-md">

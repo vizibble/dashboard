@@ -4,11 +4,16 @@ import {
   discoverMetrics,
   getDashboard,
   getDashboards,
-  getDeviceStatus,
-  getOrganisationSettings,
+  getPublicDashboard,
+  getShareLink,
+  queryPublicDashboard,
   runAnalytics,
 } from '@/app/pages/dashboards/shared/api';
-import type { AnalyticsQuery, DashboardTarget } from '@/app/pages/dashboards/shared/types';
+import type {
+  AnalyticsQuery,
+  DashboardTarget,
+  PublicDashboardQuery,
+} from '@/app/pages/dashboards/shared/types';
 
 /** Query definitions for dashboards. Keys: ['dashboards', organisationId, scope, ...params]. */
 export const dashboardQueries = {
@@ -24,14 +29,36 @@ export const dashboardQueries = {
       queryKey: [...dashboardQueries.all(organisationId), 'detail', dashboardId] as const,
       queryFn: ({ signal }) => getDashboard(organisationId, dashboardId, signal),
     }),
+  shareLink: (organisationId: string, dashboardId: string) =>
+    queryOptions({
+      queryKey: [...dashboardQueries.all(organisationId), 'share-link', dashboardId] as const,
+      queryFn: ({ signal }) => getShareLink(organisationId, dashboardId, signal),
+    }),
+};
+
+/** Query definitions for a dashboard opened through a share link. Keys: ['public-dashboard', token, ...]. */
+export const publicDashboardQueries = {
+  all: (token: string) => ['public-dashboard', token] as const,
+  detail: (token: string) =>
+    queryOptions({
+      queryKey: [...publicDashboardQueries.all(token), 'detail'] as const,
+      queryFn: ({ signal }) => getPublicDashboard(token, signal),
+      retry: false,
+    }),
+  data: (token: string, period: PublicDashboardQuery) =>
+    queryOptions({
+      queryKey: [...publicDashboardQueries.all(token), 'data', period] as const,
+      queryFn: ({ signal }) => queryPublicDashboard(token, period, signal),
+    }),
 };
 
 /** Query definitions for analytics. Keys: ['analytics', organisationId, scope, ...params]. */
 export const analyticsQueries = {
   all: (organisationId: string) => ['analytics', organisationId] as const,
+  dataKey: (organisationId: string) => [...analyticsQueries.all(organisationId), 'data'] as const,
   data: (organisationId: string, queries: AnalyticsQuery[]) =>
     queryOptions({
-      queryKey: [...analyticsQueries.all(organisationId), 'data', queries] as const,
+      queryKey: [...analyticsQueries.dataKey(organisationId), queries] as const,
       queryFn: ({ signal }) => runAnalytics(organisationId, queries, signal),
     }),
   metrics: (organisationId: string, scope: AnalyticsQuery['scope']) =>
@@ -39,21 +66,5 @@ export const analyticsQueries = {
       queryKey: [...analyticsQueries.all(organisationId), 'metrics', scope] as const,
       queryFn: ({ signal }) => discoverMetrics(organisationId, scope, signal),
       staleTime: 60_000,
-    }),
-  deviceStatus: (organisationId: string) =>
-    queryOptions({
-      queryKey: [...analyticsQueries.all(organisationId), 'devices'] as const,
-      queryFn: ({ signal }) => getDeviceStatus(organisationId, signal),
-    }),
-};
-
-/** Query definitions for organisation settings. Keys: ['settings', organisationId, scope]. */
-export const organisationSettingsQueries = {
-  all: (organisationId: string) => ['settings', organisationId] as const,
-  detail: (organisationId: string) =>
-    queryOptions({
-      queryKey: [...organisationSettingsQueries.all(organisationId), 'detail'] as const,
-      queryFn: ({ signal }) => getOrganisationSettings(organisationId, signal),
-      staleTime: 5 * 60_000,
     }),
 };

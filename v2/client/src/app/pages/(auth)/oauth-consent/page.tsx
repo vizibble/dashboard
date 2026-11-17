@@ -15,6 +15,7 @@ import {
   CardTitle,
 } from '@/app/shared/components/ui/card';
 import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { pluralise } from '@/app/shared/utils/pluralise';
 
 const SCOPE_DESCRIPTIONS: Record<string, string> = {
   'vizibble:read': 'View information and data within your organisation, subject to your assigned role.',
@@ -57,10 +58,12 @@ export function OAuthConsentPage() {
 
   const [error, setError] = useState<string | null>(null);
 
-  const client = useOAuthClient(clientId);
+  const { data: client, isPending, isError } = useOAuthClient(clientId);
 
   const respond = async (accept: boolean) => {
-    if (submitting !== null) return;
+    if (submitting !== null) {
+      return;
+    }
 
     setSubmitting(accept ? 'allow' : 'deny');
     setError(null);
@@ -92,11 +95,11 @@ export function OAuthConsentPage() {
     );
   }
 
-  if (client.isPending) {
+  if (isPending) {
     return <LoadingState variant="fullscreen" label="Loading authorization" />;
   }
 
-  if (client.isError || !client.data) {
+  if (isError || !client) {
     return (
       <ErrorState
         variant="fullscreen"
@@ -106,7 +109,7 @@ export function OAuthConsentPage() {
     );
   }
 
-  const applicationName = client.data.client_name ?? 'Unknown application';
+  const applicationName = client.client_name ?? 'Unknown application';
 
   return (
     <main className="bg-background flex min-h-svh items-center justify-center px-4 py-10">
@@ -133,7 +136,7 @@ export function OAuthConsentPage() {
                 <h2 className="text-sm font-semibold">Requested permissions</h2>
 
                 <span className="text-muted-foreground text-xs">
-                  {readScopes.length} {readScopes.length === 1 ? 'permission' : 'permissions'}
+                  {pluralise(readScopes.length, 'permission')}
                 </span>
               </div>
 

@@ -5,7 +5,7 @@ import type * as React from 'react';
 import { cn } from '@/app/shared/utils/cn';
 import { transition } from '@/app/shared/utils/motion';
 
-export type StatusBannerProps = {
+type StatusBannerProps = {
   variant: 'destructive' | 'success' | 'warning' | 'info';
   title?: string;
   children: React.ReactNode;

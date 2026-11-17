@@ -15,6 +15,9 @@ WORKDIR /app
 
 ENV NODE_ENV=production
 
+# Report charts are rasterised by resvg, which needs a system font for their labels.
+RUN apk add --no-cache font-dejavu
+
 COPY --from=deps /app ./
 
 # shared dependencies change less frequently than server code

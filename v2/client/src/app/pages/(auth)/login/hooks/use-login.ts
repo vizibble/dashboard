@@ -50,7 +50,7 @@ export function useLogin() {
 
         return;
       }
-      // Signing in for an AI app (ChatGPT, Claude): the OAuth client plugin continues to consent.
+      // Signing in for an AI app (any MCP client): the OAuth client plugin continues to consent.
       if (isOAuthRequest(searchParams)) {
         return;
       }

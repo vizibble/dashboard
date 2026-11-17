@@ -33,6 +33,19 @@ export function formatValue(
   return symbol ? `${text} ${symbol}` : text;
 }
 
+/** The number and its unit apart, so the unit can be set smaller beside a large value. */
+export function formatValueParts(
+  value: number | string | boolean | null | undefined,
+  metric: MetricInfo | null,
+  presentation: Presentation,
+) {
+  const text = formatValue(value, metric, presentation, { withUnit: false });
+
+  const full = formatValue(value, metric, presentation);
+
+  return { text, unit: full === text ? null : full.slice(text.length).trim() };
+}
+
 export function formatTimestamp(value: Date, timezone: string | undefined, withDate = true) {
   const options: Intl.DateTimeFormatOptions = {
     timeZone: timezone,
@@ -83,14 +96,4 @@ export function thresholdColor(value: number | null, thresholds: WidgetThreshold
   }
 
   return color;
-}
-
-/** An ISO instant as the value of a `datetime-local` input, in the browser's timezone. */
-export function toLocalInputValue(value: string | null) {
-  if (!value) {
-    return '';
-  }
-  const date = new Date(value);
-
-  return new Date(date.getTime() - date.getTimezoneOffset() * 60_000).toISOString().slice(0, 16);
 }

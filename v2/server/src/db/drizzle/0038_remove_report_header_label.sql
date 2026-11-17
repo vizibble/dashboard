@@ -1,0 +1,1 @@
+ALTER TABLE "email_reports" DROP COLUMN "header_title";

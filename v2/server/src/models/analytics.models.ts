@@ -1,8 +1,8 @@
-import { sql, type SQL } from "drizzle-orm";
-import type { Aggregation, BucketSize } from "@vizibble/shared/dashboards";
+import type { Aggregation, BucketSize } from '@vizibble/shared/dashboards';
+import { sql, type SQL } from 'drizzle-orm';
 
-import { db } from "@/db/client";
-import { BUCKET_INTERVAL } from "@/lib/time-range";
+import { analyticsDb as db } from '@/db/client';
+import { BUCKET_INTERVAL, type Calendar } from '@/lib/analytics/time-range';
 
 /**
  * Read-only telemetry queries for dashboards. Everything here takes already-validated,
@@ -45,40 +45,40 @@ function idList(ids: string[]): SQL {
 }
 
 /** Ids from the request that really are live devices of this organisation. */
-export async function findOrganisationDeviceIdsQuery(
-  organisationId: string,
-  ids: string[],
-) {
-  if (ids.length === 0) return [];
+export async function findOrganisationDeviceIdsQuery(organisationId: string, ids: string[]) {
+  if (ids.length === 0) {
+    return [];
+  }
   const rows = await db.execute<{ id: string }>(sql`
     select id from devices
     where organization_id = ${organisationId}
       and deleted_at is null
       and id = any(${idList(ids)})`);
+
   return rows.map((row) => row.id);
 }
 
-export async function findOrganisationTemplateIdsQuery(
-  organisationId: string,
-  ids: string[],
-) {
-  if (ids.length === 0) return [];
+export async function findOrganisationTemplateIdsQuery(organisationId: string, ids: string[]) {
+  if (ids.length === 0) {
+    return [];
+  }
   const rows = await db.execute<{ id: string }>(sql`
     select id from device_templates
     where organization_id = ${organisationId}
       and deleted_at is null
       and id = any(${idList(ids)})`);
+
   return rows.map((row) => row.id);
 }
 
-export async function findOrganisationLocationIdsQuery(
-  organisationId: string,
-  ids: string[],
-) {
-  if (ids.length === 0) return [];
+export async function findOrganisationLocationIdsQuery(organisationId: string, ids: string[]) {
+  if (ids.length === 0) {
+    return [];
+  }
   const rows = await db.execute<{ id: string }>(sql`
     select id from locations
     where organization_id = ${organisationId} and id = any(${idList(ids)})`);
+
   return rows.map((row) => row.id);
 }
 
@@ -97,14 +97,12 @@ export async function resolveScopeDevicesQuery(
   limit: number,
 ) {
   const everything =
-    scope.deviceIds.length === 0 &&
-    scope.locationIds.length === 0 &&
-    scope.templateIds.length === 0;
-  const locationFilter =
-    scope.locationIds.length === 0
-      ? sql`false`
-      : scope.includeChildLocations
-        ? sql`d.location_id in (
+    scope.deviceIds.length === 0 && scope.locationIds.length === 0 && scope.templateIds.length === 0;
+
+  let locationFilter = sql`false`;
+
+  if (scope.locationIds.length > 0 && scope.includeChildLocations) {
+    locationFilter = sql`d.location_id in (
             with recursive tree as (
               select id from locations
               where organization_id = ${organisationId} and id = any(${idList(scope.locationIds)})
@@ -112,16 +110,16 @@ export async function resolveScopeDevicesQuery(
               select l.id from locations l join tree on l.parent_id = tree.id
               where l.organization_id = ${organisationId}
             )
-            select id from tree)`
-        : sql`d.location_id = any(${idList(scope.locationIds)})`;
+            select id from tree)`;
+  } else if (scope.locationIds.length > 0) {
+    locationFilter = sql`d.location_id = any(${idList(scope.locationIds)})`;
+  }
+
   const deviceFilter =
-    scope.deviceIds.length === 0
-      ? sql`false`
-      : sql`d.id = any(${idList(scope.deviceIds)})`;
+    scope.deviceIds.length === 0 ? sql`false` : sql`d.id = any(${idList(scope.deviceIds)})`;
+
   const templateFilter =
-    scope.templateIds.length === 0
-      ? sql`false`
-      : sql`tv.template_id = any(${idList(scope.templateIds)})`;
+    scope.templateIds.length === 0 ? sql`false` : sql`tv.template_id = any(${idList(scope.templateIds)})`;
 
   const rows = await db.execute<{
     id: string;
@@ -147,6 +145,7 @@ export async function resolveScopeDevicesQuery(
     templateName: row.template_name,
     lastSeenAt: row.last_seen_at ? new Date(row.last_seen_at) : null,
   }));
+
   return { devices, truncated: rows.length > limit };
 }
 
@@ -155,11 +154,10 @@ export async function resolveScopeDevicesQuery(
  * configuration, or else the newest earlier configuration of the same template that had it,
  * so readings recorded before a template change keep their label and unit.
  */
-export async function resolveMetricQuery(
-  deviceIds: string[],
-  metricKey: string,
-): Promise<ResolvedMetric[]> {
-  if (deviceIds.length === 0) return [];
+export async function resolveMetricQuery(deviceIds: string[], metricKey: string): Promise<ResolvedMetric[]> {
+  if (deviceIds.length === 0) {
+    return [];
+  }
   const rows = await db.execute<{
     device_id: string;
     key: string;
@@ -182,6 +180,7 @@ export async function resolveMetricQuery(
     join metric_definitions md on md.id = m.metric_definition_id and md.key = ${metricKey}
     where d.id = any(${idList(deviceIds)})
     order by d.id, tv.version desc`);
+
   return rows.map((row) => ({
     deviceId: row.device_id,
     key: row.key,
@@ -196,7 +195,10 @@ export async function resolveMetricQuery(
 
 /** Parameters available on the current configuration of the given devices. */
 export async function discoverMetricsQuery(deviceIds: string[]) {
-  if (deviceIds.length === 0) return [];
+  if (deviceIds.length === 0) {
+    return [];
+  }
+
   return db.execute<{
     key: string;
     label: string;
@@ -221,55 +223,62 @@ export async function discoverMetricsQuery(deviceIds: string[]) {
 
 function numericAggregate(aggregation: Aggregation): SQL {
   switch (aggregation) {
-    case "avg":
+    case 'avg':
       return sql`avg(t.value_numeric)::float8`;
-    case "min":
+    case 'min':
       return sql`min(t.value_numeric)::float8`;
-    case "max":
+    case 'max':
       return sql`max(t.value_numeric)::float8`;
-    case "sum":
+    case 'sum':
       return sql`sum(t.value_numeric)::float8`;
-    case "count":
+    case 'count':
       return sql`count(*)::float8`;
-    case "latest":
-    case "raw":
+    case 'latest':
+    case 'raw':
       throw new Error(`${aggregation} is not an aggregate`);
   }
 }
 
-function bucketStart(
-  size: Exclude<BucketSize, "auto">,
-  from: Date,
-  timezone: string,
-): SQL {
+function bucketStart(size: Exclude<BucketSize, 'auto'>, from: Date, calendar: Calendar): SQL {
+  const { timezone } = calendar;
+
   const fromSql = sql`${from.toISOString()}::timestamptz`;
-  if (size === "1d") return sql`date_trunc('day', ${fromSql}, ${timezone})`;
-  if (size === "1w") return sql`date_trunc('week', ${fromSql}, ${timezone})`;
+
+  // Day and week buckets start at the production-day start (e.g. 06:00), in local time.
+  if (size === '1d' || size === '1w') {
+    const unit = size === '1d' ? 'day' : 'week';
+
+    const offset = sql`${calendar.dayStart}::interval`;
+
+    return sql`((date_trunc(${unit}, (${fromSql} at time zone ${timezone}) - ${offset}) + ${offset}) at time zone ${timezone})`;
+  }
+
   // Sub-day buckets align to local wall-clock time (matters for +05:30 style zones).
   return sql`(date_bin(${BUCKET_INTERVAL[size]}::interval, ${fromSql} at time zone ${timezone}, timestamp '2000-01-03') at time zone ${timezone})`;
 }
 
 /** Bucket boundaries, generated in the organisation timezone so day buckets follow DST. */
 function bucketSeries(
-  size: Exclude<BucketSize, "auto">,
+  size: Exclude<BucketSize, 'auto'>,
   range: { from: Date; to: Date },
-  timezone: string,
+  calendar: Calendar,
 ): SQL {
   return sql`generate_series(
-    ${bucketStart(size, range.from, timezone)},
+    ${bucketStart(size, range.from, calendar)},
     ${range.to.toISOString()}::timestamptz - interval '1 microsecond',
     ${BUCKET_INTERVAL[size]}::interval,
-    ${timezone})`;
+    ${calendar.timezone})`;
 }
 
 export async function bucketStartsQuery(
-  size: Exclude<BucketSize, "auto">,
+  size: Exclude<BucketSize, 'auto'>,
   range: { from: Date; to: Date },
-  timezone: string,
+  calendar: Calendar,
 ) {
   const rows = await db.execute<{ s: string }>(
-    sql`select s from ${bucketSeries(size, range, timezone)} as s order by s`,
+    sql`select s from ${bucketSeries(size, range, calendar)} as s order by s`,
   );
+
   return rows.map((row) => new Date(row.s));
 }
 
@@ -278,12 +287,13 @@ export async function bucketedAggregateQuery(params: {
   deviceIds: string[];
   metricKey: string;
   aggregation: Aggregation;
-  size: Exclude<BucketSize, "auto">;
+  size: Exclude<BucketSize, 'auto'>;
   range: { from: Date; to: Date };
-  timezone: string;
+  calendar: Calendar;
   splitByDevice: boolean;
 }) {
   const deviceColumn = params.splitByDevice ? sql`t.device_id` : sql`null`;
+
   return db.execute<{
     device_id: string | null;
     bucket: number;
@@ -292,7 +302,7 @@ export async function bucketedAggregateQuery(params: {
   }>(sql`
     with buckets as (
       select array_agg(s order by s) as starts
-      from ${bucketSeries(params.size, params.range, params.timezone)} as s
+      from ${bucketSeries(params.size, params.range, params.calendar)} as s
     )
     select ${deviceColumn} as device_id,
       width_bucket(t.timestamp, buckets.starts) as bucket,
@@ -316,6 +326,7 @@ export async function summaryAggregateQuery(params: {
   splitByDevice: boolean;
 }) {
   const deviceColumn = params.splitByDevice ? sql`t.device_id` : sql`null`;
+
   return db.execute<{
     device_id: string | null;
     value: number | null;
@@ -333,12 +344,11 @@ export async function summaryAggregateQuery(params: {
 }
 
 /** Newest reading per device at or before `to`. One index probe per device. */
-export async function latestReadingsQuery(
-  deviceIds: string[],
-  metricKey: string,
-  to: Date,
-) {
-  if (deviceIds.length === 0) return [];
+export async function latestReadingsQuery(deviceIds: string[], metricKey: string, to: Date) {
+  if (deviceIds.length === 0) {
+    return [];
+  }
+
   return db.execute<RawValueRow>(sql`
     select ids.id as device_id, r.timestamp as t, r.value_numeric, r.value_text, r.value_boolean
     from unnest(${idList(deviceIds)}) as ids(id)
@@ -353,22 +363,35 @@ export async function latestReadingsQuery(
     ) r`);
 }
 
-/** Individual readings in time order, capped at `limit` + 1 so callers can flag truncation. */
+/**
+ * The newest readings in the range, newest first, capped at `limit` + 1 so callers can flag
+ * truncation. Each device is read through its own primary-key index scan, newest first, so
+ * a long range costs at most `limit` + 1 rows per device instead of sorting every reading.
+ */
 export async function rawReadingsQuery(params: {
   deviceIds: string[];
   metricKey: string;
   range: { from: Date; to: Date };
   limit: number;
-  newestFirst?: boolean;
 }) {
+  if (params.deviceIds.length === 0) {
+    return [];
+  }
+
   return db.execute<RawValueRow>(sql`
-    select t.device_id, t.timestamp as t, t.value_numeric, t.value_text, t.value_boolean
-    from telemetry t
-    where t.device_id = any(${idList(params.deviceIds)})
-      and t.metric_key = ${params.metricKey}
-      and t.timestamp >= ${params.range.from.toISOString()}::timestamptz
-      and t.timestamp < ${params.range.to.toISOString()}::timestamptz
-    order by t.timestamp ${params.newestFirst ? sql`desc` : sql`asc`}, t.device_id
+    select ids.id as device_id, r.timestamp as t, r.value_numeric, r.value_text, r.value_boolean
+    from unnest(${idList(params.deviceIds)}) as ids(id)
+    cross join lateral (
+      select t.timestamp, t.value_numeric, t.value_text, t.value_boolean
+      from telemetry t
+      where t.device_id = ids.id
+        and t.metric_key = ${params.metricKey}
+        and t.timestamp >= ${params.range.from.toISOString()}::timestamptz
+        and t.timestamp < ${params.range.to.toISOString()}::timestamptz
+      order by t.timestamp desc
+      limit ${params.limit + 1}
+    ) r
+    order by r.timestamp desc, ids.id
     limit ${params.limit + 1}`);
 }
 
@@ -378,7 +401,9 @@ export async function devicesWithDataQuery(
   metricKey: string,
   range: { from: Date; to: Date },
 ) {
-  if (deviceIds.length === 0) return new Set<string>();
+  if (deviceIds.length === 0) {
+    return new Set<string>();
+  }
   const rows = await db.execute<{ device_id: string }>(sql`
     select ids.id as device_id
     from unnest(${idList(deviceIds)}) as ids(id)
@@ -389,21 +414,6 @@ export async function devicesWithDataQuery(
         and t.timestamp >= ${range.from.toISOString()}::timestamptz
         and t.timestamp < ${range.to.toISOString()}::timestamptz
     )`);
+
   return new Set(rows.map((row) => row.device_id));
-}
-
-export async function findOrganisationTimezoneQuery(organisationId: string) {
-  const [row] = await db.execute<{ timezone: string }>(
-    sql`select timezone from organization where id = ${organisationId}`,
-  );
-  return row?.timezone ?? "UTC";
-}
-
-export async function updateOrganisationTimezoneQuery(
-  organisationId: string,
-  timezone: string,
-) {
-  await db.execute(
-    sql`update organization set timezone = ${timezone} where id = ${organisationId}`,
-  );
 }

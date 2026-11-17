@@ -72,7 +72,7 @@ export function TemplateEditDialog() {
         </form>
 
         <DialogFooter>
-          <Button type="button" variant="destructive" disabled={isUpdating} onClick={closeDialog}>
+          <Button type="button" variant="ghost" disabled={isUpdating} onClick={closeDialog}>
             Cancel
           </Button>
           <Button type="submit" form={DETAILS_FORM_ID} loading={isUpdating} loadingText="Saving…">

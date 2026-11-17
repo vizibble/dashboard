@@ -1,3 +1,4 @@
+import { pluralise } from '@/app/shared/utils/pluralise';
 import { useNavigate, useParams } from 'react-router-dom';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
@@ -29,7 +30,9 @@ export function TemplateDeleteDialog() {
   const isInUse = (template?.device_count ?? 0) > 0;
 
   const handleDelete = async () => {
-    if (!template || isInUse) return;
+    if (!template || isInUse) {
+      return;
+    }
 
     try {
       await deleteTemplate(template.id);
@@ -71,8 +74,8 @@ export function TemplateDeleteDialog() {
           role="alert"
           className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border p-3.5 text-xs"
         >
-          {template.device_count} {template.device_count === 1 ? 'device uses' : 'devices use'} this template.
-          Move them to another template or delete them first.
+          {pluralise(template.device_count, 'device uses', 'devices use')} this template. Move them to another
+          template or delete them first.
         </p>
       )}
     </ConfirmDialog>

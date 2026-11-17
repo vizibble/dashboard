@@ -4,7 +4,6 @@ import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useSaveLayout } from '@/app/pages/dashboards/shared/hooks/use-dashboard-mutations';
 import {
   applyLayoutDraft,
-  moveLayoutItem,
   resizeLayoutItem,
   toLayoutInput,
   toLayoutItems,
@@ -15,8 +14,9 @@ import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/error-message';
 
 /**
- * Edit mode for one dashboard: reorder (buttons or drag) and resize widgets as a local
- * draft, then save the whole layout at once. Switching dashboards leaves edit mode.
+ * Edit mode for one dashboard: move and resize widgets on the grid (drag, or the size
+ * controls) as a local draft, then save the whole layout at once. Switching dashboards
+ * leaves edit mode.
  */
 export function useLayoutEditor(dashboard: DashboardDetail | undefined) {
   const { organisation } = useOrganisationContext();
@@ -29,8 +29,6 @@ export function useLayoutEditor(dashboard: DashboardDetail | undefined) {
   const [editingId, setEditingId] = useState<string | null>(null);
 
   const [draft, setDraft] = useState<LayoutItem[] | null>(null);
-
-  const [dragging, setDragging] = useState<string | null>(null);
 
   const editing = Boolean(dashboard) && editingId === dashboard?.id;
 
@@ -75,33 +73,24 @@ export function useLayoutEditor(dashboard: DashboardDetail | undefined) {
     }
   };
 
-  const move = (id: string, toIndex: number) => updateDraft((items) => moveLayoutItem(items, id, toIndex));
+  /** The grid reports every drag and resize as a complete, collision-free layout. */
+  const change = (items: LayoutItem[]) => {
+    if (editing) {
+      setDraft(toLayoutItems(items));
+    }
+  };
 
   const resize = (id: string, size: { width?: number; height?: number }) =>
     updateDraft((items) => resizeLayoutItem(items, id, size));
-
-  /** While dragging, entering another widget moves the dragged one into its place. */
-  const dragOver = (id: string, index: number) => {
-    if (!dragging || dragging === id) {
-      return;
-    }
-    move(dragging, index);
-  };
 
   return {
     editing,
     widgets,
     isSaving,
-    dragging,
     start,
     cancel,
     save,
-    move,
+    change,
     resize,
-    startDrag: setDragging,
-    dragOver,
-    endDrag: () => setDragging(null),
   };
 }
-
-export type LayoutEditor = ReturnType<typeof useLayoutEditor>;

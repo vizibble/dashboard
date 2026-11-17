@@ -9,31 +9,35 @@ import type {
 export const dashboardFormSchema = z.object({
   name: z.string().min(1, 'Name is required.').max(160),
   description: z.string().max(2000).optional(),
-  refresh: z.number(),
-  timezone: z.string(),
   shared: z.boolean(),
   isDefault: z.boolean(),
 });
 
 export type DashboardFormValues = z.infer<typeof dashboardFormSchema>;
 
+/**
+ * Form values: an existing dashboard's settings, or empty for a new one. The first dashboard on a
+ * page becomes its default, so it opens automatically.
+ */
 export function dashboardFormDefaults(
   existing: DashboardDetail | null,
-  timezone: string,
+  isFirst: boolean,
 ): DashboardFormValues {
-  return {
-    name: existing?.name ?? '',
-    description: existing?.description ?? '',
-    refresh: existing?.refresh_seconds ?? 60,
-    timezone,
-    shared: (existing?.visibility ?? 'organisation') === 'organisation',
-    isDefault: existing?.is_default ?? false,
-  };
+  if (existing) {
+    return {
+      name: existing.name,
+      description: existing.description ?? '',
+      shared: existing.visibility === 'organisation',
+      isDefault: existing.is_default,
+    };
+  }
+
+  return { name: '', description: '', shared: true, isDefault: isFirst };
 }
 
 type DashboardSettingsInput = Pick<
   CreateDashboardInput,
-  'name' | 'description' | 'visibility' | 'is_default' | 'refresh_seconds'
+  'name' | 'description' | 'visibility' | 'is_default'
 >;
 
 export function toDashboardInput(values: DashboardFormValues): DashboardSettingsInput {
@@ -42,7 +46,6 @@ export function toDashboardInput(values: DashboardFormValues): DashboardSettings
     description: values.description?.trim() || null,
     visibility: values.shared ? 'organisation' : 'private',
     is_default: values.isDefault,
-    refresh_seconds: values.refresh,
   };
 }
 

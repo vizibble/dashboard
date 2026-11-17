@@ -92,6 +92,237 @@
       "when": 1794761131555,
       "tag": "0012_dashboard_template_scope",
       "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794806833403,
+      "tag": "0013_widget_column_position",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1794807009478,
+      "tag": "0014_telemetry_dedupe",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1794807034925,
+      "tag": "0015_telemetry_natural_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1794807050617,
+      "tag": "0016_telemetry_hypertable",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794831865252,
+      "tag": "0017_dashboard_share_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794839688311,
+      "tag": "0018_organisation_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794839700956,
+      "tag": "0019_copy_organisation_timezone",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794839706993,
+      "tag": "0020_drop_organization_timezone",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1794840124065,
+      "tag": "0021_remove_redundant_constraints",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1794841029014,
+      "tag": "0022_fix_telemetry_metric_type_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1794841228917,
+      "tag": "0023_drop_dashboard_refresh_seconds",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794843061159,
+      "tag": "0024_widget_y",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1794843066638,
+      "tag": "0025_pack_widget_positions",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1794843072296,
+      "tag": "0026_widget_grid_position",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1794847555019,
+      "tag": "0027_production_day_and_shifts",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1794848294719,
+      "tag": "0028_widget_template_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1794900911983,
+      "tag": "0029_widget_compare_previous",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1794903491888,
+      "tag": "0030_widget_scada_types",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1794904825158,
+      "tag": "0031_email_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1794913669853,
+      "tag": "0032_widget_visual_types",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1794914758194,
+      "tag": "0033_email_report_setup",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1794914760672,
+      "tag": "0034_drop_report_logo_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1794915348342,
+      "tag": "0035_remove_report_logo",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1794916006516,
+      "tag": "0036_remove_report_image_block",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1794921397487,
+      "tag": "0037_reports_acid_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1794922567107,
+      "tag": "0038_remove_report_header_label",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1794925204453,
+      "tag": "0039_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1794934843281,
+      "tag": "0040_alert_conditions",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1794934896825,
+      "tag": "0041_drop_alert_summaries",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1794936518544,
+      "tag": "0042_breezy_roulette",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1794936542418,
+      "tag": "0043_hard_black_bird",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1794936560277,
+      "tag": "0044_ai_merge",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1794942120963,
+      "tag": "0045_fair_falcon",
+      "breakpoints": true
     }
   ]
 }

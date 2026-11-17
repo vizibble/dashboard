@@ -13,7 +13,7 @@
 **/.env.*
 !**/.env.example
 
-# Vera — only its package.json is needed for workspace lockfile resolution
+# Vera has its own image; the other images need only its package.json for the lockfile
 Vera/**
 !Vera/package.json
 

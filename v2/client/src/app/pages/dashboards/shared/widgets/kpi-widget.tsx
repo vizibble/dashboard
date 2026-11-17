@@ -1,29 +1,43 @@
-import { ArrowDownRightIcon, ArrowUpRightIcon } from '@phosphor-icons/react';
-
-import { formatRelative, formatValue, thresholdColor } from '@/app/pages/dashboards/shared/lib/format';
+import {
+  formatRelative,
+  formatValue,
+  formatValueParts,
+  thresholdColor,
+} from '@/app/pages/dashboards/shared/lib/format';
 import type { SummaryValue } from '@/app/pages/dashboards/shared/types';
 import type { WidgetViewProps } from '@/app/pages/dashboards/shared/widgets/types';
-import { cn } from '@/app/shared/utils/cn';
+import { DeltaBadge, ValueText } from '@/app/pages/dashboards/shared/widgets/value-text';
 
 /** One headline number, or a compact list when the widget is split by device. */
 export function KpiWidget({ presentation, result }: WidgetViewProps) {
   if (result.values.length > 1) {
     return (
-      <ul className="-mx-1 flex h-full flex-col gap-0.5 overflow-y-auto">
-        {result.values.map((item) => (
-          <li
-            key={item.device_id ?? 'all'}
-            className="hover:bg-muted/60 flex items-baseline justify-between gap-3 rounded px-1 py-1 text-sm"
-          >
-            <span className="text-muted-foreground truncate">{item.device_name}</span>
-            <span
-              className="shrink-0 font-medium tabular-nums"
-              style={{ color: colorOf(item, presentation) ?? undefined }}
+      <ul className="scrollbar-subtle -mx-1.5 flex h-full flex-col divide-y overflow-y-auto">
+        {result.values.map((item) => {
+          const color = colorOf(item, presentation);
+
+          const { text, unit } = formatValueParts(item.value, result.metric, presentation);
+
+          return (
+            <li
+              key={item.device_id ?? 'all'}
+              className="hover:bg-muted/50 flex items-center justify-between gap-3 rounded-sm px-1.5 py-1.5 text-sm transition-colors"
             >
-              {formatValue(item.value, result.metric, presentation)}
-            </span>
-          </li>
-        ))}
+              <span className="text-muted-foreground flex min-w-0 items-center gap-2">
+                <span
+                  aria-hidden="true"
+                  className="bg-muted-foreground/30 size-1.5 shrink-0 rounded-full"
+                  style={color ? { background: color } : undefined}
+                />
+                <span className="truncate">{item.device_name}</span>
+              </span>
+              <span className="shrink-0 font-semibold tabular-nums" style={{ color: color ?? undefined }}>
+                {text}
+                {unit && <span className="text-muted-foreground ml-0.5 text-xs font-normal">{unit}</span>}
+              </span>
+            </li>
+          );
+        })}
       </ul>
     );
   }
@@ -35,16 +49,15 @@ export function KpiWidget({ presentation, result }: WidgetViewProps) {
   const delta =
     typeof value === 'number' && typeof item?.previous === 'number' ? value - item.previous : null;
 
+  const { text, unit } = formatValueParts(value, result.metric, presentation);
+
   return (
-    <div className="flex h-full flex-col justify-center gap-1">
-      <p
-        className="text-foreground text-3xl font-semibold tracking-tight tabular-nums"
-        style={{
-          color: (item && colorOf(item, presentation)) ?? presentation.color ?? undefined,
-        }}
-      >
-        {formatValue(value, result.metric, presentation)}
-      </p>
+    <div className="@container flex h-full flex-col justify-center gap-2">
+      <ValueText
+        text={text}
+        unit={unit}
+        color={(item && colorOf(item, presentation)) ?? presentation.color}
+      />
       <KpiFooter item={item} delta={delta} presentation={presentation} metric={result.metric} />
     </div>
   );
@@ -60,19 +73,17 @@ type KpiFooterProps = {
 /** Change from the previous period, else when the reading arrived, else why there's no comparison. */
 function KpiFooter({ item, delta, presentation, metric }: KpiFooterProps) {
   if (delta !== null) {
+    const previous = item?.previous;
+
+    // A percentage reads faster than an absolute change, but only means something from a non-zero base.
+    const percent =
+      typeof previous === 'number' && previous !== 0
+        ? ` (${Math.abs((delta / previous) * 100).toFixed(1)}%)`
+        : '';
+
     return (
-      <p className="text-muted-foreground flex items-center gap-1 text-xs">
-        <span
-          className={cn(
-            'inline-flex items-center gap-0.5 font-medium tabular-nums',
-            delta > 0 && 'text-emerald-700 dark:text-emerald-400',
-            delta < 0 && 'text-amber-700 dark:text-amber-400',
-          )}
-        >
-          {delta > 0 && <ArrowUpRightIcon size={12} weight="bold" aria-hidden="true" />}
-          {delta < 0 && <ArrowDownRightIcon size={12} weight="bold" aria-hidden="true" />}
-          {formatValue(Math.abs(delta), metric, presentation)}
-        </span>
+      <p className="text-muted-foreground flex flex-wrap items-center gap-1.5 text-xs">
+        <DeltaBadge delta={delta} label={`${formatValue(Math.abs(delta), metric, presentation)}${percent}`} />
         vs previous period
       </p>
     );

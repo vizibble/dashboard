@@ -19,6 +19,7 @@ import {
 import { Spinner } from '@/app/shared/components/ui/spinner';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { pluralise } from '@/app/shared/utils/pluralise';
 
 export function LocationDeleteDialog() {
   const navigate = useNavigate();
@@ -46,17 +47,17 @@ export function LocationDeleteDialog() {
   // The server refuses to delete a spot that still has devices, so check up front.
   const isSpot = Boolean(location && !location.can_have_children);
 
-  const devicesQuery = useFetchFilteredDevices(
+  const { data: spotDevices, isPending: isLoadingDevices } = useFetchFilteredDevices(
     organisation.id,
     { location_id: location?.id ?? '' },
     isOpen && isSpot,
   );
 
-  const deviceCount = devicesQuery.data?.length ?? 0;
+  const deviceCount = spotDevices?.length ?? 0;
 
   const hasDevices = deviceCount > 0;
 
-  const isCheckingDevices = isSpot && devicesQuery.isPending;
+  const isCheckingDevices = isSpot && isLoadingDevices;
 
   const canConfirm = !hasChildren && !hasDevices && !isCheckingDevices;
 
@@ -138,10 +139,8 @@ export function LocationDeleteDialog() {
                 <p className="text-destructive font-semibold">Cannot delete a spot that has devices</p>
                 <p className="text-muted-foreground mt-1">
                   This spot currently has{' '}
-                  <span className="text-foreground font-semibold">
-                    {deviceCount} {deviceCount === 1 ? 'device' : 'devices'}
-                  </span>
-                  . Move or delete them before deleting this spot.
+                  <span className="text-foreground font-semibold">{pluralise(deviceCount, 'device')}</span>.
+                  Move or delete them before deleting this spot.
                 </p>
               </div>
             </div>
@@ -149,7 +148,7 @@ export function LocationDeleteDialog() {
         )}
 
         <DialogFooter className="border-border mt-6 gap-2 border-t px-6 py-4 sm:justify-end">
-          <Button type="button" variant="destructive" disabled={isDeleting} onClick={closeDialog}>
+          <Button type="button" variant="ghost" disabled={isDeleting} onClick={closeDialog}>
             Cancel
           </Button>
           <Button

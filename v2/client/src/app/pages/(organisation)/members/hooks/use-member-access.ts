@@ -24,5 +24,3 @@ export function useMemberAccess() {
     grantableRoles: isOwner ? assignableRoles : assignableRoles.filter((item) => item !== OWNER),
   };
 }
-
-export type MemberAccess = ReturnType<typeof useMemberAccess>;

@@ -1,5 +1,3 @@
-import js from '@eslint/js';
-import stylistic from '@stylistic/eslint-plugin';
 import pluginQuery from '@tanstack/eslint-plugin-query';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
 import boundaries from 'eslint-plugin-boundaries';
@@ -8,7 +6,7 @@ import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
 import { defineConfig } from 'eslint/config';
 import globals from 'globals';
-import tseslint from 'typescript-eslint';
+import { restrictedSyntax, sharedExtends, sharedPlugins, sharedRules } from '../eslint.config.base.mjs';
 
 const AXIOS = {
   name: 'axios',
@@ -33,8 +31,7 @@ export default defineConfig([
   {
     files: ['src/**/*.{ts,tsx}'],
     extends: [
-      js.configs.recommended,
-      tseslint.configs.recommendedTypeChecked,
+      ...sharedExtends,
       react.configs.flat.recommended,
       react.configs.flat['jsx-runtime'],
       reactHooks.configs.flat.recommended,
@@ -45,6 +42,7 @@ export default defineConfig([
       globals: globals.browser,
       parserOptions: {
         projectService: true,
+        tsconfigRootDir: import.meta.dirname,
       },
     },
     settings: {
@@ -59,7 +57,7 @@ export default defineConfig([
     plugins: {
       boundaries,
       '@tanstack/query': pluginQuery,
-      '@stylistic': stylistic,
+      ...sharedPlugins,
     },
     rules: {
       ...boundaries.configs.recommended.rules,
@@ -80,94 +78,19 @@ export default defineConfig([
         },
       ],
 
-      // Code shape: nudges, not gates. Warnings point at the pattern; use judgement.
-      'no-nested-ternary': 'warn',
-      'no-else-return': 'warn',
-      'max-lines': ['warn', { max: 400, skipBlankLines: true, skipComments: true }],
+      ...sharedRules,
       'no-restricted-syntax': [
         'warn',
-        {
-          selector: 'SpreadElement > ConditionalExpression',
-          message:
-            'No conditional spreads. Build the object/array with `if` + assignment/push, or a typed helper.',
-        },
-        {
-          selector: 'SpreadElement > LogicalExpression',
-          message: 'No `...(cond && x)` spreads. Build the object/array with `if` + assignment/push.',
-        },
+        ...restrictedSyntax,
         {
           selector: "ConditionalExpression[test.operator='instanceof'][test.right.name='Error']",
           message: 'Use getErrorMessage(cause, fallback) from @/app/shared/utils/error-message.',
         },
-        {
-          selector: 'TSAsExpression > TSNeverKeyword',
-          message: '`as never` hides a type error. Fix the type or add a type guard.',
-        },
       ],
-
-      // TypeScript: discourage type escapes
-      '@typescript-eslint/no-non-null-assertion': 'warn',
-
-      // TypeScript
-      '@typescript-eslint/consistent-type-imports': [
-        'error',
-        {
-          prefer: 'type-imports',
-          fixStyle: 'separate-type-imports',
-        },
-      ],
-      '@typescript-eslint/consistent-type-exports': 'error',
-      '@typescript-eslint/switch-exhaustiveness-check': 'error',
 
       // React
       'react/no-array-index-key': 'warn',
       'react/jsx-no-useless-fragment': 'warn',
-
-      // Consistent whitespace
-      '@stylistic/no-multiple-empty-lines': [
-        'error',
-        {
-          max: 1,
-          maxBOF: 0,
-          maxEOF: 0,
-        },
-      ],
-      '@stylistic/padding-line-between-statements': [
-        'error',
-
-        // Keep consecutive variable declarations together.
-        {
-          blankLine: 'any',
-          prev: ['const', 'let'],
-          next: ['const', 'let'],
-        },
-
-        // Separate variable declarations from subsequent operations.
-        {
-          blankLine: 'always',
-          prev: ['const', 'let'],
-          next: '*',
-        },
-
-        // Separate return statements from preceding operations.
-        {
-          blankLine: 'always',
-          prev: '*',
-          next: 'return',
-        },
-
-        // Separate function and class declarations from surrounding code.
-        {
-          blankLine: 'always',
-          prev: '*',
-          next: ['function', 'class'],
-        },
-        {
-          blankLine: 'always',
-          prev: ['function', 'class'],
-          next: '*',
-        },
-      ],
     },
   },
 

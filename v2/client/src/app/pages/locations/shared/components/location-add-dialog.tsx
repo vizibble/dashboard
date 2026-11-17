@@ -138,7 +138,7 @@ export function LocationAddDialog() {
             </Field>
           </div>
           <DialogFooter className="border-border/60 -mx-6 -mb-5 border-t px-6 py-4 sm:justify-end">
-            <Button type="button" variant="destructive" disabled={isCreating} onClick={closeDialog}>
+            <Button type="button" variant="ghost" disabled={isCreating} onClick={closeDialog}>
               Cancel
             </Button>
             <Button type="submit" disabled={isCreating}>

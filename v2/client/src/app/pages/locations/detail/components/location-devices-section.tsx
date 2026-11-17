@@ -11,11 +11,21 @@ export function LocationDevicesSection({ locationId }: { locationId: string }) {
 
   const { can } = useDeviceActions();
 
-  const query = useFetchFilteredDevices(organisation.id, { location_id: locationId });
+  const {
+    data: devices = [],
+    isPending,
+    isError,
+    isFetching,
+    refetch,
+  } = useFetchFilteredDevices(organisation.id, { location_id: locationId });
 
   return (
     <DeviceListSection
-      query={query}
+      devices={devices}
+      isPending={isPending}
+      isError={isError}
+      isFetching={isFetching}
+      onRetry={() => void refetch()}
       getSubtitle={getTemplateName}
       empty={{
         title: 'No devices in this spot',

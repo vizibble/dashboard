@@ -1,5 +1,4 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
@@ -7,10 +6,6 @@ import {
   useCreateDashboard,
   useUpdateDashboard,
 } from '@/app/pages/dashboards/shared/hooks/use-dashboard-mutations';
-import {
-  useOrganisationSettings,
-  useUpdateOrganisationSettings,
-} from '@/app/pages/dashboards/shared/hooks/use-organisation-settings';
 import {
   dashboardFormDefaults,
   dashboardFormSchema,
@@ -25,54 +20,28 @@ import { getErrorMessage } from '@/app/shared/utils/error-message';
 type UseDashboardFormOptions = {
   target: DashboardTarget;
   existing: DashboardDetail | null;
+  /** No dashboards exist on this page yet. */
+  isFirst: boolean;
   onClose: () => void;
   onCreated: (dashboardId: string) => void;
 };
 
-/** Create/settings form for a dashboard. Also saves the organisation timezone when it changed. */
-export function useDashboardForm({ target, existing, onClose, onCreated }: UseDashboardFormOptions) {
+/** Create/settings form for a dashboard. */
+export function useDashboardForm({ target, existing, isFirst, onClose, onCreated }: UseDashboardFormOptions) {
   const { organisation } = useOrganisationContext();
 
   const { mutateAsync: create, isPending: isCreating } = useCreateDashboard(organisation.id);
 
   const { mutateAsync: update, isPending: isUpdating } = useUpdateDashboard(organisation.id);
 
-  const { data: settings } = useOrganisationSettings(organisation.id);
-
-  const { mutateAsync: updateSettings, isPending: isUpdatingSettings } = useUpdateOrganisationSettings(
-    organisation.id,
-  );
-
   const form = useForm<DashboardFormValues>({
     resolver: zodResolver(dashboardFormSchema),
-    defaultValues: dashboardFormDefaults(existing, settings?.timezone ?? 'UTC'),
+    defaultValues: dashboardFormDefaults(existing, isFirst),
   });
 
-  const { reset, setError } = form;
-
-  // Keep the timezone default in sync once settings load.
-  useEffect(() => {
-    if (!settings?.timezone) {
-      return;
-    }
-    reset(
-      (current) => ({
-        ...current,
-        timezone: current.timezone || settings.timezone,
-      }),
-      { keepDirty: true },
-    );
-  }, [settings?.timezone, reset]);
-
-  const saveTimezone = async (timezone: string) => {
-    if (!settings?.can_edit || timezone === settings.timezone) {
-      return;
-    }
-    await updateSettings(timezone);
-  };
+  const { setError } = form;
 
   const save = async (values: DashboardFormValues) => {
-    await saveTimezone(values.timezone);
     if (existing) {
       await update({
         dashboardId: existing.id,
@@ -101,8 +70,7 @@ export function useDashboardForm({ target, existing, onClose, onCreated }: UseDa
 
   return {
     form,
-    settings,
     onSubmit: form.handleSubmit(onSubmit),
-    isSaving: isCreating || isUpdating || isUpdatingSettings,
+    isSaving: isCreating || isUpdating,
   };
 }

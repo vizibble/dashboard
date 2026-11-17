@@ -7,27 +7,39 @@
     "@types/bun": "catalog:",
     "@types/cors": "^2.8.19",
     "@types/express": "^5.0.6",
+    "@types/mjml": "^5.4.2",
     "@types/nodemailer": "^8.0.2",
+    "@types/sanitize-html": "^2.16.2",
     "auth": "1.7.20",
     "drizzle-kit": "^0.31.11",
-    "prettier": "catalog:"
-  },
-  "peerDependencies": {
-    "typescript": "^7"
+    "eslint": "^9",
+    "prettier": "catalog:",
+    "typescript": "^6.0.2"
   },
   "dependencies": {
     "@better-auth/drizzle-adapter": "^1.7.20",
     "@better-auth/oauth-provider": "^1.7.20",
+    "@modelcontextprotocol/client": "^2.4.0",
+    "@openai/agents": "^0.21.0",
+    "@resvg/resvg-js": "^2.6.2",
+    "@socket.io/redis-adapter": "^8.3.0",
     "@vizibble/shared": "workspace:*",
+    "axios": "^1.20.0",
     "better-auth": "catalog:",
     "bullmq": "^6.7.3",
     "cors": "^2.8.6",
+    "cron-parser": "^5.10.6",
     "drizzle-orm": "^0.45.4",
+    "echarts": "5.6.0",
     "express": "^5.3.0",
     "express-rate-limit": "^8.7.1",
     "ioredis": "^6.0.0",
+    "mjml": "^5.4.1",
     "nodemailer": "^10.1.1",
+    "openai": "^7.55.0",
     "postgres": "^3.4.9",
+    "sanitize-html": "^2.18.2",
+    "socket.io": "^4.8.4",
     "zod": "catalog:"
   },
   "scripts": {
@@ -35,9 +47,14 @@
     "start": "bun src/index.ts",
     "worker": "bun src/worker.ts",
     "worker:dev": "bun --watch src/worker.ts",
-    "typecheck": "tsc --noEmit",
     "db:generate": "drizzle-kit generate",
     "db:migrate": "drizzle-kit migrate",
-    "format": "bunx prettier . --write"
+    "typecheck": "tsc --noEmit",
+    "lint": "eslint .",
+    "lint:fix": "eslint . --fix",
+    "format": "prettier . --write",
+    "format:check": "prettier . --check",
+    "check": "bun run format:check && bun run lint && bun run typecheck",
+    "fix": "bun run lint:fix; bun run format"
   }
 }

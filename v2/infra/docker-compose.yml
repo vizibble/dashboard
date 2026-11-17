@@ -2,7 +2,7 @@ name: vizibble
 
 x-server-env: &server-env
   NODE_ENV: production
-  PORT: "3000"
+  PORT: '3000'
   DATABASE_URL: postgres://${POSTGRES_USER}:${POSTGRES_PASSWORD}@postgres:5432/${POSTGRES_DB}
   REDIS_URL: redis://redis:6379
   FRONTEND_URL: ${PUBLIC_URL}
@@ -14,10 +14,37 @@ x-server-env: &server-env
   SMTP_USER: ${SMTP_USER}
   SMTP_PASSWORD: ${SMTP_PASSWORD}
   SMTP_FROM: ${SMTP_FROM}
+  # AI integration. Off by default and never blocks startup (see server/src/lib/config/env.ts).
+  # Vera, the MCP server, is its own container (profile "ai"); WhatsApp runs in api and worker.
   AI_INTEGRATIONS_ENABLED: ${AI_INTEGRATIONS_ENABLED:-false}
-  VERA_MCP_URL: ${VERA_MCP_URL:-}
   VERA_SERVICE_TOKEN: ${VERA_SERVICE_TOKEN:-}
+  VERA_INTERNAL_URL: http://vera:4101 # Vera's internal port: never published or proxied
+  AI_API_URL: http://api:3000 # how the worker reaches the integration API
+  AI_ENCRYPTION_KEY: ${AI_ENCRYPTION_KEY:-}
   VERA_WHATSAPP_NUMBER: ${VERA_WHATSAPP_NUMBER:-}
+  OPENAI_API_KEY: ${OPENAI_API_KEY:-}
+  AI_MODEL: ${AI_MODEL:-gpt-5.5}
+  WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-false}
+  WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
+  WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
+  WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
+  WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
+  SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-60}
+
+x-vera-env: &vera-env
+  NODE_ENV: production
+  PORT: '4100'
+  VERA_PUBLIC_URL: ${PUBLIC_URL}
+  # Vera keeps no data. Everything goes through the API, over the internal network.
+  VIZIBBLE_API_URL: http://api:3000
+  VIZIBBLE_SERVICE_TOKEN: ${VERA_SERVICE_TOKEN:-}
+  VIZIBBLE_OAUTH_ISSUER: ${PUBLIC_URL}/api/v2/auth
+  VIZIBBLE_JWKS_URL: http://api:3000/api/v2/auth/jwks
+  MCP_ALLOWED_ORIGINS: ${MCP_ALLOWED_ORIGINS:-*}
+  VERA_DOCS_URL: ${VERA_DOCS_URL:-}
+  VERA_PRIVACY_URL: ${VERA_PRIVACY_URL:-}
+  VERA_TERMS_URL: ${VERA_TERMS_URL:-}
+  HEALTH_TOKEN: ${VERA_HEALTH_TOKEN:-}
 
 x-server-build: &server-build
   context: ..
@@ -27,8 +54,8 @@ x-server-build: &server-build
 x-logging: &default-logging
   driver: json-file
   options:
-    max-size: "10m"
-    max-file: "3"
+    max-size: '10m'
+    max-file: '3'
 
 services:
   web:
@@ -40,9 +67,9 @@ services:
     environment:
       DOMAIN: ${DOMAIN}
     ports:
-      - "${HTTP_PORT:-80}:80"
-      - "${HTTPS_PORT:-443}:443"
-      - "${HTTPS_PORT:-443}:443/udp" # http/3 quic
+      - '${HTTP_PORT:-80}:80'
+      - '${HTTPS_PORT:-443}:443'
+      - '${HTTPS_PORT:-443}:443/udp' # http/3 quic
     volumes:
       - caddy-data:/data
       - caddy-config:/config
@@ -65,7 +92,7 @@ services:
     init: true # pid 1 signal handling and zombie reaping
     environment: *server-env
     healthcheck:
-      test: ["CMD", "wget", "-qO-", "http://127.0.0.1:3000/api/v2/auth/ok"]
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/v2/auth/ok']
       interval: 10s
       timeout: 3s
       retries: 6
@@ -94,7 +121,7 @@ services:
 
   worker:
     image: vizibble-server
-    command: ["bun", "src/worker.ts"]
+    command: ['bun', 'src/worker.ts']
     init: true
     environment: *server-env
     depends_on:
@@ -104,6 +131,7 @@ services:
         condition: service_healthy
     networks:
       - backend
+      - ai
     restart: unless-stopped
     logging: *default-logging
     read_only: true
@@ -118,9 +146,45 @@ services:
         reservations:
           memory: 64M
 
+  # Vera: the MCP server for Claude, ChatGPT and other AI clients. Stateless, no database.
+  # Start it with COMPOSE_PROFILES=ai (set in infra/.env together with AI_INTEGRATIONS_ENABLED).
+  vera:
+    profiles: ['ai']
+    build:
+      context: ..
+      dockerfile: infra/docker/vera.Dockerfile
+    image: vizibble-vera
+    init: true
+    environment: *vera-env
+    healthcheck:
+      test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:4100/health']
+      interval: 10s
+      timeout: 3s
+      retries: 6
+      start_period: 15s
+    depends_on:
+      api:
+        condition: service_healthy
+    networks:
+      - frontend
+      - ai
+    restart: unless-stopped
+    logging: *default-logging
+    read_only: true
+    tmpfs:
+      - /tmp:noexec,nosuid
+    security_opt:
+      - no-new-privileges:true
+    deploy:
+      resources:
+        limits:
+          memory: 256M
+        reservations:
+          memory: 64M
+
   migrate:
     image: vizibble-server
-    command: ["bunx", "drizzle-kit", "migrate"]
+    command: ['bunx', 'drizzle-kit', 'migrate']
     init: true
     environment: *server-env
     depends_on:
@@ -128,7 +192,7 @@ services:
         condition: service_healthy
     networks:
       - backend
-    restart: "no"
+    restart: 'no'
     logging: *default-logging
     read_only: true
     tmpfs:
@@ -145,7 +209,7 @@ services:
     volumes:
       - postgres-data:/var/lib/postgresql/data
     healthcheck:
-      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
       interval: 5s
       timeout: 3s
       retries: 10
@@ -178,7 +242,7 @@ services:
     volumes:
       - redis-data:/data
     healthcheck:
-      test: ["CMD", "redis-cli", "ping"]
+      test: ['CMD', 'redis-cli', 'ping']
       interval: 5s
       timeout: 3s
       retries: 10
@@ -202,6 +266,7 @@ services:
 networks:
   frontend:
   backend:
+  ai:
 
 volumes:
   postgres-data:

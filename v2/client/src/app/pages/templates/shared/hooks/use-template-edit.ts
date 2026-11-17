@@ -17,7 +17,7 @@ const detailsSchema = z.object({
 
 const emptyDetails: EditFormValues = { name: '', description: '' };
 
-export type EditFormValues = z.infer<typeof detailsSchema>;
+type EditFormValues = z.infer<typeof detailsSchema>;
 
 function toTemplateDetails(values: EditFormValues) {
   return {
@@ -52,7 +52,9 @@ export function useTemplateEdit() {
   const { setError } = form;
 
   const submit = async (values: EditFormValues) => {
-    if (!template) return;
+    if (!template) {
+      return;
+    }
 
     try {
       await update({

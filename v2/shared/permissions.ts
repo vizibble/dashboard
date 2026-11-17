@@ -1,10 +1,5 @@
-import { createAccessControl } from "better-auth/plugins/access";
-import {
-  adminAc,
-  defaultStatements,
-  memberAc,
-  ownerAc,
-} from "better-auth/plugins/organization/access";
+import { createAccessControl } from 'better-auth/plugins/access';
+import { adminAc, defaultStatements, memberAc, ownerAc } from 'better-auth/plugins/organization/access';
 
 /**
  * The single permission model for Vizibble, shared by the Better Auth server plugin,
@@ -20,12 +15,14 @@ import {
  */
 export const statements = {
   ...defaultStatements,
-  settings: ["read", "update"],
-  location: ["read", "create", "update", "delete"],
-  device: ["read", "create", "update", "delete"],
-  template: ["read", "create", "update", "delete"],
-  telemetry: ["read"],
-  dashboard: ["read", "create", "update", "delete"],
+  settings: ['read', 'update'],
+  location: ['read', 'create', 'update', 'delete'],
+  device: ['read', 'create', 'update', 'delete'],
+  template: ['read', 'create', 'update', 'delete'],
+  telemetry: ['read'],
+  dashboard: ['read', 'create', 'update', 'delete'],
+  report: ['read', 'create', 'update', 'delete'],
+  alert: ['read', 'create', 'update', 'delete'],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -42,38 +39,42 @@ export const ac = createAccessControl(statements);
  */
 
 const readOnly = {
-  settings: ["read"],
-  location: ["read"],
-  device: ["read"],
-  template: ["read"],
-  telemetry: ["read"],
-  dashboard: ["read"],
+  settings: ['read'],
+  location: ['read'],
+  device: ['read'],
+  template: ['read'],
+  telemetry: ['read'],
+  dashboard: ['read'],
+  report: ['read'],
+  alert: ['read'],
 } as const;
 
 const fullResources = {
-  location: ["read", "create", "update", "delete"],
-  device: ["read", "create", "update", "delete"],
-  template: ["read", "create", "update", "delete"],
-  telemetry: ["read"],
-  dashboard: ["read", "create", "update", "delete"],
+  location: ['read', 'create', 'update', 'delete'],
+  device: ['read', 'create', 'update', 'delete'],
+  template: ['read', 'create', 'update', 'delete'],
+  telemetry: ['read'],
+  dashboard: ['read', 'create', 'update', 'delete'],
+  report: ['read', 'create', 'update', 'delete'],
+  alert: ['read', 'create', 'update', 'delete'],
 } as const;
 
 export const owner = ac.newRole({
   ...ownerAc.statements,
   ...fullResources,
-  settings: ["read", "update"],
+  settings: ['read', 'update'],
 });
 
 export const admin = ac.newRole({
   ...adminAc.statements,
   ...fullResources,
-  settings: ["read", "update"],
+  settings: ['read', 'update'],
 });
 
 export const engineer = ac.newRole({
   ...memberAc.statements,
   ...fullResources,
-  settings: ["read"],
+  settings: ['read'],
 });
 
 export const member = ac.newRole({
@@ -91,25 +92,25 @@ export type Permissions = {
 
 /** Roles that can be chosen when inviting or changing a member, highest first. */
 export const assignableRoles = [
-  "owner",
-  "admin",
-  "engineer",
-  "member",
+  'owner',
+  'admin',
+  'engineer',
+  'member',
 ] as const satisfies readonly RoleName[];
 
 export type AssignableRole = (typeof assignableRoles)[number];
 
 export const roleLabels: Record<RoleName, string> = {
-  owner: "Owner",
-  admin: "Admin",
-  engineer: "Engineer",
-  member: "Viewer",
+  owner: 'Owner',
+  admin: 'Admin',
+  engineer: 'Engineer',
+  member: 'Viewer',
 };
 
 export const roleDescriptions: Record<AssignableRole, string> = {
-  owner: "Full control, including deleting the organisation.",
-  admin: "Manages the team, settings and everything in the plant.",
-  engineer: "Sets up machines, sensors, templates and dashboards.",
+  owner: 'Full control, including deleting the organisation.',
+  admin: 'Manages the team, settings and everything in the plant.',
+  engineer: 'Sets up machines, sensors, templates and dashboards.',
   member: "Watches dashboards and live readings. Can't change anything.",
 };
 
@@ -118,13 +119,14 @@ export const roleDescriptions: Record<AssignableRole, string> = {
  * multiple roles as a comma-separated string; any matching role grants access.
  * Server code uses this only after membership has been re-read from the database.
  */
-export function roleHasPermission(
-  role: string | null | undefined,
-  permissions: Permissions,
-): boolean {
-  if (!role) return false;
-  return role.split(",").some((name) => {
+export function roleHasPermission(role: string | null | undefined, permissions: Permissions): boolean {
+  if (!role) {
+    return false;
+  }
+
+  return role.split(',').some((name) => {
     const definition = roles[name.trim() as RoleName];
+
     return definition?.authorize(permissions).success ?? false;
   });
 }

@@ -11,6 +11,7 @@ import { useWhatsappLinking } from '@/app/pages/integrations/shared/hooks/use-wh
 import { ConfirmDialog } from '@/app/shared/components/confirm-dialog';
 import { Button } from '@/app/shared/components/ui/button';
 import { Card, CardContent, CardDescription, CardHeader, CardTitle } from '@/app/shared/components/ui/card';
+import { pluralise } from '@/app/shared/utils/pluralise';
 
 type WhatsappCardProps = {
   whatsappNumber: string | null;
@@ -20,20 +21,33 @@ type WhatsappCardProps = {
   onLinkCode: (code: WhatsappLinkCode | null) => void;
 };
 
-type WhatsappLinking = ReturnType<typeof useWhatsappLinking>;
-
 type LinkSectionProps = {
   whatsappNumber: string | null;
   hasConnections: boolean;
   linkCode: WhatsappLinkCode | null;
-  linking: WhatsappLinking;
+  organisationName: string;
+  expired: boolean;
+  secondsLeft: number;
+  isCreatingCode: boolean;
+  onStart: () => void;
+  onCancel: () => void;
 };
 
 function formatExpiry(seconds: number) {
   return `${Math.floor(seconds / 60)}:${String(seconds % 60).padStart(2, '0')}`;
 }
 
-function LinkSection({ whatsappNumber, hasConnections, linkCode, linking }: LinkSectionProps) {
+function LinkSection({
+  whatsappNumber,
+  hasConnections,
+  linkCode,
+  organisationName,
+  expired,
+  secondsLeft,
+  isCreatingCode,
+  onStart,
+  onCancel,
+}: LinkSectionProps) {
   if (!whatsappNumber) {
     return (
       <div className="flex items-start gap-3 rounded-lg border border-dashed p-4">
@@ -48,7 +62,7 @@ function LinkSection({ whatsappNumber, hasConnections, linkCode, linking }: Link
     );
   }
 
-  if (linkCode && !linking.expired) {
+  if (linkCode && !expired) {
     return (
       <section
         aria-labelledby="whatsapp-link-heading"
@@ -61,13 +75,13 @@ function LinkSection({ whatsappNumber, hasConnections, linkCode, linking }: Link
               Complete your WhatsApp connection
             </h3>
             <p className="text-muted-foreground text-xs leading-relaxed">
-              Send the message below from the phone number you want to link.
+              Send the message below from the WhatsApp number you want to link.
             </p>
           </div>
 
           <div className="bg-muted flex shrink-0 items-center gap-1.5 rounded-md px-2.5 py-1.5">
             <ClockIcon className="text-muted-foreground size-3.5" aria-hidden="true" />
-            <span className="font-mono text-xs tabular-nums">{formatExpiry(linking.secondsLeft)}</span>
+            <span className="font-mono text-xs tabular-nums">{formatExpiry(secondsLeft)}</span>
           </div>
         </div>
 
@@ -87,14 +101,14 @@ function LinkSection({ whatsappNumber, hasConnections, linkCode, linking }: Link
             </a>
           </Button>
 
-          <Button type="button" variant="destructive" onClick={linking.cancelLinking}>
+          <Button type="button" variant="ghost" onClick={onCancel}>
             Cancel
           </Button>
         </div>
 
         <p className="text-muted-foreground text-xs leading-relaxed">
-          This code is valid for a limited time and can only be used once. This page will update automatically
-          after your number is linked.
+          The code works once and expires when the timer ends. This page updates by itself when your number is
+          linked. To disconnect later, send UNLINK to Vera or remove the number here.
         </p>
       </section>
     );
@@ -107,17 +121,17 @@ function LinkSection({ whatsappNumber, hasConnections, linkCode, linking }: Link
           {hasConnections ? 'Connect another number' : 'Connect your WhatsApp number'}
         </h3>
         <p className="text-muted-foreground text-xs leading-relaxed">
-          Generate a secure linking code to connect your personal WhatsApp number.
+          Create a one-time code, then send it to Vera from the number you want to use.
         </p>
       </div>
 
-      {linking.expired && (
+      {expired && (
         <p className="text-muted-foreground rounded-md border px-3 py-2 text-xs" role="status">
-          Your previous linking code has expired. Generate a new one to continue.
+          That code has expired. Create a new one to continue.
         </p>
       )}
 
-      <Button onClick={linking.startLinking} loading={linking.isCreatingCode}>
+      <Button onClick={onStart} loading={isCreatingCode}>
         <LinkIcon className="size-4" aria-hidden="true" />
         {hasConnections ? 'Link another number' : 'Connect WhatsApp'}
       </Button>
@@ -125,9 +139,9 @@ function LinkSection({ whatsappNumber, hasConnections, linkCode, linking }: Link
       <div className="bg-muted/40 flex items-start gap-2.5 rounded-lg border p-3">
         <ShieldCheckIcon className="text-muted-foreground mt-0.5 size-4 shrink-0" aria-hidden="true" />
         <p className="text-muted-foreground text-xs leading-relaxed">
-          Messages are handled by Vera, Vizibble&apos;s assistant. Your default organisation is{' '}
-          <span className="text-foreground font-medium">{linking.organisation.name}</span>. You can also ask
-          about your other organisations in the conversation.
+          Vera answers about <span className="text-foreground font-medium">{organisationName}</span> by
+          default. Ask about another organisation by name. Vera only sees what your role allows, and changes
+          to your data always wait for your YES.
         </p>
       </div>
     </section>
@@ -136,10 +150,10 @@ function LinkSection({ whatsappNumber, hasConnections, linkCode, linking }: Link
 
 function LinkedNumbers({
   connections,
-  linking,
+  onUnlink,
 }: {
   connections: WhatsappConnection[];
-  linking: WhatsappLinking;
+  onUnlink: (connection: WhatsappConnection) => void;
 }) {
   return (
     <section aria-labelledby="linked-numbers-heading" className="space-y-3">
@@ -148,11 +162,11 @@ function LinkedNumbers({
           <h3 id="linked-numbers-heading" className="text-sm font-medium">
             Linked numbers
           </h3>
-          <p className="text-muted-foreground text-xs">Manage the phone numbers connected to Vera.</p>
+          <p className="text-muted-foreground text-xs">Numbers that can chat with Vera on your behalf.</p>
         </div>
 
         <span className="text-muted-foreground shrink-0 text-xs tabular-nums">
-          {connections.length} {connections.length === 1 ? 'number' : 'numbers'}
+          {pluralise(connections.length, 'number')}
         </span>
       </div>
 
@@ -160,9 +174,7 @@ function LinkedNumbers({
         <div className="rounded-lg border border-dashed px-4 py-8 text-center">
           <ChatCircleDotsIcon className="text-muted-foreground mx-auto size-6" aria-hidden="true" />
           <p className="mt-2 text-sm font-medium">No linked numbers</p>
-          <p className="text-muted-foreground mt-1 text-xs">
-            Your connected WhatsApp numbers will appear here.
-          </p>
+          <p className="text-muted-foreground mt-1 text-xs">Numbers you link will appear here.</p>
         </div>
       ) : (
         <ul className="divide-y rounded-lg border">
@@ -194,7 +206,7 @@ function LinkedNumbers({
                 variant="outline"
                 size="sm"
                 className="shrink-0"
-                onClick={() => linking.requestUnlink(connection)}
+                onClick={() => onUnlink(connection)}
               >
                 Unlink
               </Button>
@@ -207,7 +219,19 @@ function LinkedNumbers({
 }
 
 export function WhatsappCard({ whatsappNumber, connections, linkCode, onLinkCode }: WhatsappCardProps) {
-  const linking = useWhatsappLinking(linkCode, onLinkCode);
+  const {
+    organisation,
+    secondsLeft,
+    expired,
+    isCreatingCode,
+    startLinking,
+    cancelLinking,
+    pendingUnlink,
+    requestUnlink,
+    cancelUnlink,
+    confirmUnlink,
+    isUnlinking,
+  } = useWhatsappLinking(linkCode, onLinkCode);
 
   return (
     <Card>
@@ -219,13 +243,13 @@ export function WhatsappCard({ whatsappNumber, connections, linkCode, onLinkCode
 
           <div className="min-w-0 space-y-1">
             <CardTitle>WhatsApp</CardTitle>
-            <CardDescription>Connect with Vera</CardDescription>
+            <CardDescription>Ask Vera from your phone</CardDescription>
           </div>
         </div>
 
         <p className="text-muted-foreground text-sm leading-relaxed">
-          Message Vera, Vizibble&apos;s assistant, directly from WhatsApp to access information about your
-          devices, telemetry, and organisation.
+          Message Vera, Vizibble&apos;s assistant, in plain language: check a device, compare lines or review
+          trends. If your role allows it, Vera can also make changes, but only after you reply YES.
         </p>
       </CardHeader>
 
@@ -234,21 +258,26 @@ export function WhatsappCard({ whatsappNumber, connections, linkCode, onLinkCode
           whatsappNumber={whatsappNumber}
           hasConnections={connections.length > 0}
           linkCode={linkCode}
-          linking={linking}
+          organisationName={organisation.name}
+          expired={expired}
+          secondsLeft={secondsLeft}
+          isCreatingCode={isCreatingCode}
+          onStart={startLinking}
+          onCancel={cancelLinking}
         />
 
-        <LinkedNumbers connections={connections} linking={linking} />
+        <LinkedNumbers connections={connections} onUnlink={requestUnlink} />
       </CardContent>
 
       <ConfirmDialog
-        open={linking.pendingUnlink !== null}
-        onClose={linking.cancelUnlink}
-        onConfirm={linking.confirmUnlink}
+        open={pendingUnlink !== null}
+        onClose={cancelUnlink}
+        onConfirm={confirmUnlink}
         title="Unlink this number?"
-        description={`${linking.pendingUnlink?.phone ?? 'This number'} will immediately lose access to Vera. You can link it again at any time.`}
+        description={`${pendingUnlink?.phone ?? 'This number'} will immediately lose access to Vera. You can link it again at any time.`}
         confirmLabel="Unlink"
         destructive
-        isPending={linking.isUnlinking}
+        isPending={isUnlinking}
       />
     </Card>
   );

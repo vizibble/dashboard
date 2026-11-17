@@ -1,6 +1,10 @@
 import { CheckIcon, MinusIcon, ShieldCheckIcon } from '@phosphor-icons/react';
 
-import { ACCESS_COLUMNS, getAccessMatrix, type AccessCell } from '@/app/pages/(organisation)/members/lib/members';
+import {
+  ACCESS_COLUMNS,
+  getAccessMatrix,
+  type AccessCell,
+} from '@/app/pages/(organisation)/members/lib/members';
 import { roleCan } from '@/app/pages/(organisation)/shared/hooks/use-permission';
 import { Button } from '@/app/shared/components/ui/button';
 import { Popover, PopoverContent, PopoverTrigger } from '@/app/shared/components/ui/popover';
@@ -67,7 +71,11 @@ function AccessMark({ cell }: { cell: AccessCell }) {
   if (cell) {
     return (
       <>
-        <CheckIcon aria-hidden="true" weight="bold" className="inline size-4 text-emerald-600 dark:text-emerald-400" />
+        <CheckIcon
+          aria-hidden="true"
+          weight="bold"
+          className="inline size-4 text-emerald-600 dark:text-emerald-400"
+        />
         <span className="sr-only">Allowed</span>
       </>
     );

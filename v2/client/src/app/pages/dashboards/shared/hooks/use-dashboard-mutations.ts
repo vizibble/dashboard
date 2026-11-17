@@ -4,7 +4,9 @@ import {
   createDashboard,
   createWidget,
   deleteDashboard,
+  deleteShareLink,
   deleteWidget,
+  replaceShareLink,
   saveLayout,
   updateDashboard,
   updateWidget,
@@ -12,6 +14,7 @@ import {
 import { dashboardQueries } from '@/app/pages/dashboards/shared/queries';
 import type {
   CreateDashboardInput,
+  CreateShareLinkInput,
   DashboardDetail,
   UpdateDashboardInput,
   WidgetInput,
@@ -100,5 +103,25 @@ export function useSaveLayout(organisationId: string, dashboardId: string) {
   return useMutation({
     mutationFn: (values: WidgetLayoutInput) => saveLayout(organisationId, dashboardId, values),
     onSuccess: store,
+  });
+}
+
+export function useReplaceShareLink(organisationId: string, dashboardId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (values: CreateShareLinkInput) => replaceShareLink(organisationId, dashboardId, values),
+    onSuccess: (link) =>
+      queryClient.setQueryData(dashboardQueries.shareLink(organisationId, dashboardId).queryKey, link),
+  });
+}
+
+export function useDeleteShareLink(organisationId: string, dashboardId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: () => deleteShareLink(organisationId, dashboardId),
+    onSuccess: () =>
+      queryClient.setQueryData(dashboardQueries.shareLink(organisationId, dashboardId).queryKey, null),
   });
 }

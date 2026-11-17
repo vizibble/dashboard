@@ -7,21 +7,21 @@ import { z } from 'zod';
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useDeviceActions } from '@/app/pages/devices/shared/hooks/use-device-actions';
 import { useCreateDevice } from '@/app/pages/devices/shared/hooks/use-device-mutations';
-import { useDeviceSpotOptions } from '@/app/pages/devices/shared/lib/device-spots';
+import { useDeviceSpotOptions } from '@/app/pages/devices/shared/hooks/use-device-spot-options';
 import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
 import { useFetchTemplates } from '@/app/pages/templates/shared/hooks/use-template-queries';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/error-message';
 
-export const deviceCreateSchema = z.object({
+const deviceCreateSchema = z.object({
   template_id: z.string().min(1, 'Please choose a template.'),
   name: z.string().min(1, 'Device name is required.').max(160),
   location_id: z.string().min(1, 'Please choose a spot.'),
 });
 
-export type DeviceCreateFormValues = z.infer<typeof deviceCreateSchema>;
+type DeviceCreateFormValues = z.infer<typeof deviceCreateSchema>;
 
-export interface CreatedDeviceState {
+interface CreatedDeviceState {
   deviceId: string;
   key: string;
 }

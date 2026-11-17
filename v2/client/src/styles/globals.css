@@ -247,6 +247,20 @@
 }
 
 /* Interactive surfaces: colour, border, ring, opacity and scale feedback. Never `transition: all`. */
+@utility scrollbar-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
+}
+
+/* Still scrolls (wheel, touch, keyboard); only the bar is hidden. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
 @utility transition-interactive {
   transition-property:
     color, background-color, border-color, outline-color, box-shadow, opacity, scale, transform;
@@ -348,6 +362,21 @@
   }
 }
 
+/* The liquid surface of a tank-level widget drifting sideways. Off when motion is reduced. */
+@keyframes widget-wave {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@utility animate-widget-wave {
+  animation: widget-wave 6s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
 @keyframes popover-in {
   from {
     opacity: 0;
@@ -372,5 +401,47 @@
     font-feature-settings:
       'rlig' 1,
       'calt' 1;
+  }
+}
+
+/* Dashboard grid (react-grid-layout): drop preview in the brand colour, not the library's red. */
+.react-grid-item.react-grid-placeholder {
+  background: var(--primary);
+  opacity: 0.15;
+  border-radius: var(--radius-lg, 0.5rem);
+}
+
+/* Widgets make way for a dragged one with a soft ease-out rather than the library's linear ease. */
+.react-grid-item.cssTransforms {
+  transition-duration: 220ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.react-grid-item.react-grid-placeholder {
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The widget being dragged or resized lifts above the others and follows the pointer exactly. */
+.react-grid-item.react-draggable-dragging,
+.react-grid-item.resizing {
+  z-index: 3;
+  will-change: transform;
+}
+
+.react-grid-item.react-draggable-dragging > *,
+.react-grid-item.resizing > * {
+  box-shadow: var(--shadow-lg, 0 10px 24px -8px rgb(0 0 0 / 0.25));
+}
+
+.react-grid-item.react-draggable-dragging > * {
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-grid-item,
+  .react-grid-item.cssTransforms,
+  .react-grid-item.react-grid-placeholder {
+    transition: none;
   }
 }

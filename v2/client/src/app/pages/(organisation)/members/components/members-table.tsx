@@ -1,10 +1,14 @@
 import { DotsThreeIcon, TrashIcon } from '@phosphor-icons/react';
 import { roleLabels } from '@vizibble/shared/permissions';
 
+import {
+  RemoveMemberDialog,
+  RoleChangeDialog,
+} from '@/app/pages/(organisation)/members/components/member-confirm-dialogs';
 import { RolePermissions } from '@/app/pages/(organisation)/members/components/role-permissions';
 import { RoleSelect } from '@/app/pages/(organisation)/members/components/role-select';
-import type { MemberAccess } from '@/app/pages/(organisation)/members/hooks/use-member-access';
-import type { RoleChange } from '@/app/pages/(organisation)/members/hooks/use-member-actions';
+import { useMemberAccess } from '@/app/pages/(organisation)/members/hooks/use-member-access';
+import { useMemberRowActions } from '@/app/pages/(organisation)/members/hooks/use-member-row-actions';
 import { canEditMemberRole, removeBlockedReason } from '@/app/pages/(organisation)/members/lib/members';
 import type { Member } from '@/app/pages/(organisation)/members/types';
 import { primaryRole } from '@/app/pages/(organisation)/shared/lib/roles';
@@ -42,7 +46,6 @@ const memberSkeletonColumns = [
 ];
 
 type MembersTableProps = {
-  access: MemberAccess;
   members: Member[];
   ownerCount: number;
   search: string;
@@ -51,13 +54,10 @@ type MembersTableProps = {
   isError: boolean;
   isFetching: boolean;
   onRetry: () => void;
-  onRoleChange: (change: RoleChange) => void;
-  onRemove: (member: Member) => void;
 };
 
 /** The members list with its loading, error and no-match states. */
 export function MembersTable({
-  access,
   members,
   ownerCount,
   search,
@@ -66,9 +66,22 @@ export function MembersTable({
   isError,
   isFetching,
   onRetry,
-  onRoleChange,
-  onRemove,
 }: MembersTableProps) {
+  const { myUserId, isOwner, canChangeRoles, canRemove, grantableRoles } = useMemberAccess();
+
+  const {
+    roleChange,
+    requestRoleChange,
+    closeRoleChange,
+    confirmRoleChange,
+    isChangingRole,
+    removing,
+    requestRemove,
+    closeRemove,
+    confirmRemove,
+    isRemoving,
+  } = useMemberRowActions();
+
   if (isLoading) {
     return <TableSkeleton columns={memberSkeletonColumns} rowCount={4} />;
   }
@@ -90,8 +103,6 @@ export function MembersTable({
     return <ListNoMatch query={search} onClear={onClearSearch} />;
   }
 
-  const { myUserId, isOwner, canChangeRoles, canRemove, grantableRoles } = access;
-
   const columns: DataTableColumn<Member>[] = [
     {
       id: 'name',
@@ -105,7 +116,9 @@ export function MembersTable({
           <div className="min-w-0">
             <p className="truncate font-medium">
               {member.user.name}
-              {member.userId === myUserId && <span className="text-muted-foreground font-normal"> (you)</span>}
+              {member.userId === myUserId && (
+                <span className="text-muted-foreground font-normal"> (you)</span>
+              )}
             </p>
             <p className="text-muted-foreground truncate text-xs">{member.user.email}</p>
           </div>
@@ -134,7 +147,7 @@ export function MembersTable({
                 value={current}
                 roles={grantableRoles}
                 className="h-8 w-36"
-                onChange={(role) => role !== current && onRoleChange({ member, role })}
+                onChange={(role) => role !== current && requestRoleChange({ member, role })}
               />
             ) : (
               <Badge variant="secondary">{roleLabels[current]}</Badge>
@@ -164,13 +177,31 @@ export function MembersTable({
             viewerIsOwner: isOwner,
             ownerCount,
           })}
-          onRemove={onRemove}
+          onRemove={requestRemove}
         />
       ),
     },
   ];
 
-  return <DataTable columns={columns} rows={members} getRowId={(member) => member.id} />;
+  return (
+    <>
+      <DataTable columns={columns} rows={members} getRowId={(member) => member.id} />
+
+      <RoleChangeDialog
+        roleChange={roleChange}
+        onClose={closeRoleChange}
+        onConfirm={() => void confirmRoleChange()}
+        isPending={isChangingRole}
+      />
+
+      <RemoveMemberDialog
+        member={removing}
+        onClose={closeRemove}
+        onConfirm={() => void confirmRemove()}
+        isPending={isRemoving}
+      />
+    </>
+  );
 }
 
 function initials(name: string): string {
