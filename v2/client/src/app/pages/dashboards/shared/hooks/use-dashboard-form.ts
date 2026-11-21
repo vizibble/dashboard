@@ -63,7 +63,7 @@ export function useDashboardForm({ target, existing, isFirst, onClose, onCreated
       await save(values);
     } catch (cause: unknown) {
       setError('root', {
-        message: getErrorMessage(cause, 'Unable to save dashboard.'),
+        message: getErrorMessage(cause, "Couldn't save dashboard."),
       });
     }
   };

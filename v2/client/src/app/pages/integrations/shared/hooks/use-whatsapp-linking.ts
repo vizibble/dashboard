@@ -27,7 +27,7 @@ function useSecondsLeft(until: Date | undefined) {
   return Math.max(0, Math.round((until.getTime() - now) / 1000));
 }
 
-/** Generating a single-use link code with its countdown, and unlinking a number behind a confirm. */
+/** Generates a single-use WhatsApp link code and unlinks a number after confirmation. */
 export function useWhatsappLinking(
   linkCode: WhatsappLinkCode | null,
   onLinkCode: (code: WhatsappLinkCode | null) => void,

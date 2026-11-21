@@ -26,6 +26,7 @@ function defaultTimezone() {
   return device && isValidTimezone(device) ? device : 'UTC';
 }
 
+/** Organisation setup form: suggests a slug, checks it is free, then creates the organisation. */
 export function useCreateOrganisation() {
   const navigate = useNavigate();
 
@@ -76,7 +77,7 @@ export function useCreateOrganisation() {
     if (!available) {
       form.setError('slug', {
         type: 'manual',
-        message: 'This organisation URL is already taken.',
+        message: 'That web address is already taken.',
       });
       markTaken(submittedSlug);
 

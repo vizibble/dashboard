@@ -62,7 +62,7 @@ export function DashboardHeading({ variant, title, description }: DashboardHeadi
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-2 border-t pt-5">
+    <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-6">
       <div className="min-w-0">
         <h2 className="truncate text-base font-semibold">
           {hasDashboards ? <DashboardSwitcher name={name} /> : name}

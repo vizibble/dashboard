@@ -22,9 +22,8 @@ export function whatsappQueue() {
     defaultJobOptions: {
       attempts: 4,
       backoff: { type: 'exponential', delay: 3_000 },
-      removeOnComplete: { age: 24 * 60 * 60 },
-      // Failed jobs stay for a week as the dead-letter list (see /health).
-      removeOnFail: { age: 7 * 24 * 60 * 60 },
+      removeOnComplete: true,
+      removeOnFail: { age: 3600, count: 10 },
     },
   });
 

@@ -24,8 +24,8 @@ const schedulerId = (reportId: string) => `${SCHEDULER_PREFIX}${reportId}`;
 const RUN_OPTIONS = {
   attempts: 3,
   backoff: { type: 'exponential', delay: 30_000 },
-  removeOnComplete: { count: 500 },
-  removeOnFail: { age: 7 * 24 * 60 * 60 },
+  removeOnComplete: true,
+  removeOnFail: { age: 3600, count: 10 },
 };
 
 function cronOf(schedule: ReportSchedule) {

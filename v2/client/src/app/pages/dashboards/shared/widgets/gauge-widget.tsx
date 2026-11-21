@@ -1,6 +1,6 @@
 import { useCallback } from 'react';
 
-import type { ChartTheme } from '@/app/pages/dashboards/shared/lib/chart-theme';
+import { CHART_MOTION, type ChartTheme } from '@/app/pages/dashboards/shared/lib/chart-theme';
 import { formatValue, formatValueParts, thresholdColor } from '@/app/pages/dashboards/shared/lib/format';
 import { EChart } from '@/app/pages/dashboards/shared/widgets/echart';
 import { valueRange } from '@/app/pages/dashboards/shared/widgets/scale';
@@ -126,11 +126,12 @@ export function GaugeWidget({ presentation, result }: WidgetViewProps) {
           axisLabel: { show: false },
           title: { show: false },
           detail: { show: false },
+          silent: true,
           data: [],
         });
       }
 
-      return { animation: false, series };
+      return { ...CHART_MOTION, series };
     },
     [presentation, result.metric, value],
   );

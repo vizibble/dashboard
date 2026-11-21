@@ -1,4 +1,5 @@
 import { API_BASE_URL } from '@/app/shared/utils/config';
+import { friendlyMessage, UserMessageError } from '@/app/shared/utils/error-message';
 import { oauthProviderClient } from '@better-auth/oauth-provider/client';
 import { ac, roles } from '@vizibble/shared/permissions';
 import { organizationClient } from 'better-auth/client/plugins';
@@ -13,7 +14,7 @@ export const authClient = createAuthClient({
 
 type BetterAuthResult<T> = {
   data: T | null;
-  error: { message?: string } | null;
+  error: { message?: string; status?: number } | null;
 };
 
 /** Better Auth returns `{ data, error }`; callers such as react-query expect a throw on failure. */
@@ -21,7 +22,7 @@ export async function unwrap<T>(request: Promise<BetterAuthResult<T>>, fallback:
   const { data, error } = await request;
 
   if (error || data === null) {
-    throw new Error(error?.message || fallback);
+    throw new UserMessageError(friendlyMessage(error?.message, error?.status, fallback));
   }
 
   return data;

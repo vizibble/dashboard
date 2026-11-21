@@ -48,7 +48,6 @@ export function InviteMemberDialog({ open, onClose, roles }: InviteMemberDialogP
     defaultValues: { email: '', role: 'member' },
   });
 
-  // Reset form when dialog opens/closes.
   useEffect(() => {
     if (open) {
       reset({ email: '', role: 'member' });

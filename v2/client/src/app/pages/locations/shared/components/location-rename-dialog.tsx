@@ -66,7 +66,7 @@ export function LocationRenameDialog() {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to rename location',
+        title: "Couldn't rename location",
         description: getErrorMessage(cause),
       });
     }
@@ -86,7 +86,7 @@ export function LocationRenameDialog() {
               </FieldLabel>
               <Input
                 id="location-rename"
-                // eslint-disable-next-line jsx-a11y/no-autofocus
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- the dialog exists for this one field.
                 autoFocus
                 maxLength={160}
                 placeholder={

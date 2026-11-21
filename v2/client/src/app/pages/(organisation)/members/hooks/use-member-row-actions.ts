@@ -9,6 +9,7 @@ import type { Member } from '@/app/pages/(organisation)/members/types';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/error-message';
 
+/** A role change waiting for confirmation. */
 export type RoleChange = { member: Member; role: AssignableRole };
 
 /** Confirm dialog state and workflows for changing a member's role or removing them. */
@@ -39,7 +40,7 @@ export function useMemberRowActions() {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to change role',
+        title: "Couldn't change role",
         description: getErrorMessage(cause),
       });
     }
@@ -60,7 +61,7 @@ export function useMemberRowActions() {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to remove member',
+        title: "Couldn't remove member",
         description: getErrorMessage(cause),
       });
     }

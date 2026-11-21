@@ -4,7 +4,7 @@ import { integrationQueries } from '@/app/pages/integrations/shared/queries';
 
 const LINK_POLL_INTERVAL_MS = 4000;
 
-/** Connections for the signed-in user. Polls while a WhatsApp code is waiting to be used. */
+/** Loads integrations for the signed-in user and polls while WhatsApp linking is in progress. */
 export function useIntegrations(pollWhileLinking: boolean) {
   return useQuery({
     ...integrationQueries.overview(),

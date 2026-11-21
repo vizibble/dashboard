@@ -9,6 +9,7 @@ import {
   toParameterKey,
 } from '@/app/pages/templates/shared/lib/parameters';
 import type { MetricDataType, TemplateParameterInput } from '@/app/pages/templates/shared/types';
+import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/error-message';
 
 type CustomParameterFormOptions = {
@@ -17,7 +18,7 @@ type CustomParameterFormOptions = {
   onCreated: (parameter: TemplateParameterInput) => void;
 };
 
-/** State and save flow for creating a custom catalogue parameter. The key is auto-generated from the name. */
+/** State and save flow for creating a custom catalogue parameter. The key is generated from the name. */
 export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: CustomParameterFormOptions) {
   const { organisation } = useOrganisationContext();
 
@@ -25,7 +26,7 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
 
   const [label, setLabelState] = useState(initialLabel);
 
-  // Key is derived from label — never exposed to the user.
+  // The key is derived from the label and never shown to the user.
   const [key, setKeyState] = useState(toParameterKey(initialLabel));
 
   const [symbol, setSymbol] = useState('');
@@ -82,9 +83,10 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
         unit: unit.trim(),
       });
 
+      toast({ variant: 'success', title: 'Reading created' });
       onCreated(parameterFromDefinition(definition));
     } catch (cause: unknown) {
-      setError(getErrorMessage(cause, 'Unable to create parameter.'));
+      setError(getErrorMessage(cause, "Couldn't create parameter."));
     }
   };
 

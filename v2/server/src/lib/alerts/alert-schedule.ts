@@ -6,8 +6,8 @@ const SWEEP_SCHEDULER_ID = 'alerts-sweep';
 const JOB_OPTIONS = {
   attempts: 3,
   backoff: { type: 'exponential', delay: 15_000 },
-  removeOnComplete: { count: 1000 },
-  removeOnFail: { age: 7 * 24 * 60 * 60 },
+  removeOnComplete: true,
+  removeOnFail: { age: 3600, count: 10 },
 };
 
 /**

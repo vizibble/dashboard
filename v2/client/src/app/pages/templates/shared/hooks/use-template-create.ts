@@ -19,6 +19,7 @@ const detailsSchema = z.object({
 
 const emptyDetails: CreateFormValues = { name: '', description: '' };
 
+/** Fields of the template details step. */
 export type CreateFormValues = z.infer<typeof detailsSchema>;
 
 type TemplateCreateStep = 'details' | 'parameters';
@@ -37,6 +38,7 @@ function toTemplateDetails(values: CreateFormValues) {
   };
 }
 
+/** Create-template workflow: the details step, the parameters step and submission. */
 export function useTemplateCreate() {
   const navigate = useNavigate();
 
@@ -107,7 +109,7 @@ export function useTemplateCreate() {
     } catch (cause: unknown) {
       setStep('details');
       setError('root', {
-        message: getErrorMessage(cause, 'Unable to create template.'),
+        message: getErrorMessage(cause, "Couldn't create template."),
       });
     }
   };

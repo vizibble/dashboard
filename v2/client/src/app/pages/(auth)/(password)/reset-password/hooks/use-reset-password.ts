@@ -6,6 +6,7 @@ import { useSearchParams } from 'react-router-dom';
 
 type ResetStatus = 'ready' | 'invalid' | 'done';
 
+/** Reset-password form. The link is treated as invalid when its token is missing or errored. */
 export function useResetPassword() {
   const [searchParams] = useSearchParams();
 
@@ -37,7 +38,7 @@ export function useResetPassword() {
           getAuthErrorMessage(
             result.error,
             'Too many attempts. Wait a few minutes and try again.',
-            'Unable to update your password. Try again.',
+            "Couldn't update your password. Try again.",
           ),
         );
 
@@ -46,7 +47,7 @@ export function useResetPassword() {
       setStatus('done');
     } catch (cause) {
       logAuthFailure(cause);
-      setSubmitError('Unable to update your password. Try again.');
+      setSubmitError("Couldn't update your password. Try again.");
     }
   };
 

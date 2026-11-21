@@ -11,6 +11,7 @@ const LOCATION_TYPES = {
   },
 } as const;
 
+/** An area when the location can have sub-locations, otherwise a spot. */
 export function getLocationType(location: Pick<Location, 'can_have_children'>) {
   return location.can_have_children ? LOCATION_TYPES.area : LOCATION_TYPES.spot;
 }

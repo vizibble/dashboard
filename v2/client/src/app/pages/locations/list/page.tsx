@@ -101,8 +101,8 @@ function LocationsContent({ tree, searchQuery, onClearSearch }: LocationsContent
     return (
       <ListMessage>
         <ErrorState
-          title="Unable to load locations"
-          message="We couldn't retrieve your locations. Please verify your connection and try again."
+          title="Couldn't load locations"
+          message="Couldn't load your locations. Check your connection and try again."
           onRetry={() => void refetch()}
           isRetrying={isFetching}
         />

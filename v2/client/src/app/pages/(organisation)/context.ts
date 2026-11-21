@@ -5,6 +5,7 @@ export type { OrganisationContextValue, OrganisationSummary };
 
 export const organisationContext = createContext<OrganisationContextValue | null>(null);
 
+/** The active organisation and the member's role. Throws outside RequireOrganisation. */
 export function useOrganisationContext(): OrganisationContextValue {
   const context = useContext(organisationContext);
 

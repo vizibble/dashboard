@@ -10,4 +10,5 @@ export const resetPasswordSchema = z
     error: "Passwords don't match",
   });
 
+/** Reset-password form values. */
 export type ResetPasswordInput = z.infer<typeof resetPasswordSchema>;

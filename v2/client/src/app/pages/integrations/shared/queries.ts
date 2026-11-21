@@ -2,7 +2,7 @@ import { queryOptions } from '@tanstack/react-query';
 
 import { getIntegrations } from '@/app/pages/integrations/shared/api';
 
-/** Query definitions for integrations. User-scoped (not per organisation): ['integrations', ...]. */
+/** Provides user-scoped integration query keys and options. */
 export const integrationQueries = {
   all: () => ['integrations'] as const,
   overview: () =>

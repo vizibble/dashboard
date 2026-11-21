@@ -6,6 +6,7 @@ import { Link } from 'react-router-dom';
 
 import { useLogin } from '@/app/pages/(auth)/login/hooks/use-login';
 import { loginSchema, type LoginInput } from '@/app/pages/(auth)/login/schemas/login-schema';
+import { GoogleSignInButton } from '@/app/pages/(auth)/shared/components/google-sign-in-button';
 import { PasswordInput } from '@/app/pages/(auth)/shared/components/password-input';
 import { StatusBanner } from '@/app/shared/components/status-banner';
 import { Spinner } from '@/app/shared/components/ui/spinner';
@@ -27,7 +28,7 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'form'>)
     mode: 'onBlur',
   });
 
-  const { onSubmit, submitError, authQuery } = useLogin();
+  const { onSubmit, submitError, setSubmitError, authQuery, callbackURL } = useLogin();
 
   return (
     <form
@@ -36,17 +37,23 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'form'>)
       noValidate
       {...props}
     >
-      {/* Heading */}
       <div className="space-y-1.5">
         <h1 className="text-2xl font-semibold tracking-tight">Welcome back</h1>
-        <p className="text-muted-foreground text-sm">Log in with your email and password.</p>
+        <p className="text-muted-foreground text-sm">Log in with your account.</p>
       </div>
 
-      {/* Global error banner */}
       {submitError && <StatusBanner variant="destructive">{submitError}</StatusBanner>}
 
+      <GoogleSignInButton callbackURL={callbackURL} onError={setSubmitError} disabled={isSubmitting} />
+
+      <div className="relative flex items-center justify-center">
+        <div className="border-border w-full border-t" />
+        <span className="bg-background text-muted-foreground absolute px-3 text-xs tracking-wider uppercase">
+          Or continue with email
+        </span>
+      </div>
+
       <FieldGroup>
-        {/* Email */}
         <Field>
           <FieldLabel htmlFor="email">Email</FieldLabel>
           <Input
@@ -65,7 +72,6 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'form'>)
           )}
         </Field>
 
-        {/* Password */}
         <Field>
           <div className="flex items-center justify-between">
             <FieldLabel htmlFor="password">Password</FieldLabel>
@@ -90,7 +96,6 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'form'>)
           )}
         </Field>
 
-        {/* Submit */}
         <Field>
           <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
             {isSubmitting ? (

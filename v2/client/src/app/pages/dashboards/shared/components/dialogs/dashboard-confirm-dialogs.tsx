@@ -6,6 +6,7 @@ import {
 import type { DashboardDetail, Widget } from '@/app/pages/dashboards/shared/types';
 import { ConfirmDialog } from '@/app/shared/components/confirm-dialog';
 import { toast } from '@/app/shared/hooks/use-toast';
+import { getErrorMessage } from '@/app/shared/utils/error-message';
 
 type DeleteDashboardDialogProps = {
   open: boolean;
@@ -19,23 +20,30 @@ export function DeleteDashboardDialog({ open, dashboard, onClose, onDeleted }: D
 
   const { mutateAsync: deleteDashboard, isPending } = useDeleteDashboard(organisation.id);
 
-  const remove = () => {
+  const remove = async () => {
     if (!dashboard) {
       return;
     }
-    void deleteDashboard(dashboard.id)
-      .then(() => {
-        toast({ variant: 'success', title: 'Dashboard deleted' });
-        onDeleted();
-      })
-      .finally(onClose);
+    try {
+      await deleteDashboard(dashboard.id);
+      toast({ variant: 'success', title: 'Dashboard deleted' });
+      onDeleted();
+    } catch (cause: unknown) {
+      toast({
+        variant: 'destructive',
+        title: "Couldn't delete dashboard",
+        description: getErrorMessage(cause),
+      });
+    } finally {
+      onClose();
+    }
   };
 
   return (
     <ConfirmDialog
       open={open}
       onClose={onClose}
-      onConfirm={remove}
+      onConfirm={() => void remove()}
       title="Delete dashboard?"
       description={`"${dashboard?.name ?? ''}" and its widgets will be deleted for everyone. Device data is not affected.`}
       confirmLabel="Delete dashboard"
@@ -57,20 +65,25 @@ export function RemoveWidgetDialog({ dashboardId, widget, onClose }: RemoveWidge
 
   const { mutateAsync: deleteWidget, isPending } = useDeleteWidget(organisation.id, dashboardId);
 
-  const remove = () => {
+  const remove = async () => {
     if (!widget) {
       return;
     }
-    void deleteWidget(widget.id)
-      .then(() => toast({ variant: 'success', title: 'Widget removed' }))
-      .finally(onClose);
+    try {
+      await deleteWidget(widget.id);
+      toast({ variant: 'success', title: 'Widget removed' });
+    } catch (cause: unknown) {
+      toast({ variant: 'destructive', title: "Couldn't remove widget", description: getErrorMessage(cause) });
+    } finally {
+      onClose();
+    }
   };
 
   return (
     <ConfirmDialog
       open={widget !== null}
       onClose={onClose}
-      onConfirm={remove}
+      onConfirm={() => void remove()}
       title="Remove widget?"
       description={`"${widget?.title ?? ''}" will be removed from this dashboard. Device data is not affected.`}
       confirmLabel="Remove"

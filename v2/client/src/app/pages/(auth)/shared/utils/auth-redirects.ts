@@ -49,6 +49,7 @@ export function getResetPasswordRedirectUrl(): string {
   return new URL('/reset-password', window.location.origin).toString();
 }
 
+/** Router state passed to the check-email page. */
 export type CheckEmailState = {
   email?: string;
   next?: string;

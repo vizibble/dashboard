@@ -91,6 +91,7 @@ export function coveredHours(shifts: Shift[]) {
   return shifts.reduce((sum, shift) => (shift.start === shift.end ? sum : sum + shiftHours(shift)), 0);
 }
 
+/** Formats hours as "8 h" or "7.5 h". */
 export function formatHours(hours: number) {
   return Number.isInteger(hours) ? `${hours} h` : `${hours.toFixed(1)} h`;
 }

@@ -21,7 +21,7 @@ export function MobileNavigation({ theme, onToggleTheme }: MobileNavigationProps
       aria-label="Mobile navigation"
       className={[
         'bg-background/95 fixed inset-x-0 bottom-0 z-50 border-t',
-        'px-2 pt-1.5 pb-[env(safe-area-inset-bottom)] backdrop-blur',
+        'min-h-(--mobile-nav-height) pt-1.5 pr-[max(0.5rem,env(safe-area-inset-right))] pb-[env(safe-area-inset-bottom)] pl-[max(0.5rem,env(safe-area-inset-left))] backdrop-blur',
         'md:hidden',
       ].join(' ')}
     >

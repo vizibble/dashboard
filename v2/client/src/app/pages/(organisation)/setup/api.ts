@@ -1,6 +1,7 @@
 import { authClient, unwrap } from '@/app/pages/(auth)/client';
 import type { OrganisationFormValues } from '@/app/pages/(organisation)/setup/schemas/organisation-setup-schema';
 import type { LocationSuggestion, PhotonFeature } from '@/app/pages/(organisation)/setup/types';
+import { UserMessageError } from '@/app/shared/utils/error-message';
 
 /** Whether a slug is free. A taken slug is an expected answer, not a failure. */
 export async function checkSlugAvailability(slug: string): Promise<boolean> {
@@ -12,7 +13,7 @@ export async function checkSlugAvailability(slug: string): Promise<boolean> {
   if (result.error.code === 'ORGANIZATION_SLUG_ALREADY_TAKEN') {
     return false;
   }
-  throw new Error('Could not check organisation URL.');
+  throw new UserMessageError("Couldn't check that web address. Try again.");
 }
 
 /**
@@ -49,7 +50,7 @@ export async function searchLocations(query: string, signal: AbortSignal): Promi
   const response = await fetch(`https://photon.komoot.io/api/?${params.toString()}`, { signal });
 
   if (!response.ok) {
-    throw new Error(`Location search failed with status ${response.status}.`);
+    throw new UserMessageError("Couldn't search locations. Try again.");
   }
   const data = (await response.json()) as { features?: PhotonFeature[] };
 

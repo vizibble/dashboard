@@ -5,6 +5,7 @@ const MOBILE_VIEWS = [
   { id: 'preview', label: 'Preview' },
 ] as const;
 
+/** Which pane shows on small screens. */
 export type MobileView = (typeof MOBILE_VIEWS)[number]['id'];
 
 /** Small screens: switch between editing the report and seeing the email. */

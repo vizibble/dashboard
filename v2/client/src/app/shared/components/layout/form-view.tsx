@@ -36,12 +36,12 @@ export function FormSection({
   className,
 }: FormSectionProps) {
   return (
-    <section className={cn('px-4 py-5 sm:px-6', className)}>
+    <section className={cn('px-4 py-6 sm:px-6', className)}>
       {(title || actions) && (
-        <div className="mb-4 flex flex-wrap items-start justify-between gap-2">
+        <div className="mb-5 flex flex-wrap items-start justify-between gap-2">
           <div>
-            {title && <h2 className="text-sm font-semibold">{title}</h2>}
-            {description && <p className="text-muted-foreground mt-0.5 text-xs">{description}</p>}
+            {title && <h2 className="text-base font-semibold tracking-tight">{title}</h2>}
+            {description && <p className="text-muted-foreground mt-1 text-sm">{description}</p>}
           </div>
           {actions && <div className="flex items-center gap-2">{actions}</div>}
         </div>
@@ -66,7 +66,7 @@ export function FormField({ label, description, children, className }: FormField
   return (
     <div className={cn('min-w-0', className)}>
       <p className="text-muted-foreground mb-1.5 text-xs">{label}</p>
-      <div className="bg-muted/60 flex min-h-8 items-center rounded-md px-3 py-1.5 text-sm break-words">
+      <div className="bg-muted/60 flex min-h-8 items-center rounded-md px-3 py-1.5 text-sm wrap-break-word">
         {isEmpty ? <span className="text-muted-foreground">—</span> : children}
       </div>
       {description && <p className="text-muted-foreground mt-1 text-xs">{description}</p>}

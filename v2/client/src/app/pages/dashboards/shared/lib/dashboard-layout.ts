@@ -6,7 +6,7 @@ export type LayoutItem = Pick<Widget, 'id' | 'x' | 'y' | 'width' | 'height'>;
 /** One grid row: matches the dashboard's 9.5rem rows. */
 export const ROW_HEIGHT_PX = 152;
 
-export const GAP_PX = 12;
+export const GAP_PX = 16;
 
 /** The height of a widget that spans a number of rows. */
 export function stackedHeight(rows: number) {
@@ -75,6 +75,7 @@ export function applyLayoutDraft(widgets: Widget[], draft: LayoutItem[]): Widget
   });
 }
 
+/** Keeps only the placement fields of each widget. */
 export function toLayoutItems(widgets: readonly LayoutItem[]): LayoutItem[] {
   return widgets.map(({ id, x, y, width, height }) => ({ id, x, y, width, height }));
 }
@@ -100,6 +101,7 @@ export function resizeLayoutItem(
   });
 }
 
+/** Request body for saving widget positions. */
 export function toLayoutInput(items: LayoutItem[]): WidgetLayoutInput {
   return { widgets: toLayoutItems(items) };
 }

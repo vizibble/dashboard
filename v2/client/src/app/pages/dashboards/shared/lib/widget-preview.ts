@@ -6,7 +6,7 @@ export function toPresentation(values: WidgetInput): WidgetPresentation {
   return {
     title: values.title || 'Preview',
     type: values.type,
-    aggregation: values.aggregation,
+    aggregation: values.aggregation ?? null,
     decimals: values.decimals ?? null,
     show_unit: values.show_unit ?? true,
     show_legend: values.show_legend ?? true,
@@ -30,7 +30,10 @@ const SPLIT_DEVICES = 3;
 
 type SampleValue = number | boolean | string;
 
-/** The span sample numbers move within: the widget's own range when set, else 0–100 (0–360° for a compass). */
+/**
+ * The span sample numbers move within: the widget's own range when set, else 0–100
+ * (0–360° for a compass).
+ */
 function sampleSpan(values: WidgetInput) {
   const fallbackMax = values.type === 'compass' ? 360 : 100;
 

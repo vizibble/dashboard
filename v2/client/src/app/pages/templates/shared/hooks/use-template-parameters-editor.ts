@@ -21,7 +21,7 @@ export function useTemplateParametersEditor(templateId: string | undefined, onSa
 
   const [error, setError] = useState<string | null>(null);
 
-  // Load the template's parameters once it is available for this open dialog (adjusting state during render).
+  // Load the template's parameters once per open dialog, adjusting state during render.
   const loadedKey = templateId && template ? template.id : null;
 
   const [syncedKey, setSyncedKey] = useState<string | null>(null);
@@ -50,7 +50,7 @@ export function useTemplateParametersEditor(templateId: string | undefined, onSa
       }
       toast({ variant: 'success', title: 'Parameters saved', description });
     } catch (cause: unknown) {
-      setError(getErrorMessage(cause, 'Unable to save parameters.'));
+      setError(getErrorMessage(cause, "Couldn't save parameters."));
     }
   };
 

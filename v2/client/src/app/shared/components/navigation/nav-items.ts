@@ -1,21 +1,20 @@
 import {
+  CustomAlertsIcon,
   CustomDashboardIcon,
   CustomDeviceIcon,
+  CustomIntegrationsIcon,
   CustomLocationIcon,
+  CustomMembersIcon,
+  CustomReportsIcon,
+  CustomSettingsIcon,
   CustomTemplateIcon,
 } from '@/app/shared/components/icons/nav-icons';
 import type { Icon } from '@phosphor-icons/react';
-import {
-  BellIcon,
-  EnvelopeSimpleIcon,
-  GearSixIcon,
-  PlugsConnectedIcon,
-  UsersThreeIcon,
-} from '@phosphor-icons/react';
 import type { Permissions } from '@vizibble/shared/permissions';
 
 import { usePermissions } from '@/app/pages/(organisation)/shared/hooks/use-permission';
 
+/** A destination in the sidebar and the mobile tab bar. */
 export type NavItem = {
   id: string;
   label: string;
@@ -37,14 +36,14 @@ export const MAIN_NAV_ITEMS = [
     id: 'reports',
     label: 'Reports',
     path: '/reports',
-    icon: EnvelopeSimpleIcon,
+    icon: CustomReportsIcon,
     permission: { report: ['read'] },
   },
   {
     id: 'alerts',
     label: 'Alerts',
     path: '/alerts',
-    icon: BellIcon,
+    icon: CustomAlertsIcon,
     permission: { alert: ['read'] },
   },
   {
@@ -71,13 +70,13 @@ export const MAIN_NAV_ITEMS = [
 ] as const satisfies readonly NavItem[];
 
 export const UTILITY_NAV_ITEMS = [
-  { id: 'members', label: 'Members', path: '/members', icon: UsersThreeIcon },
-  { id: 'integrations', label: 'Integrations', path: '/integrations', icon: PlugsConnectedIcon },
+  { id: 'members', label: 'Members', path: '/members', icon: CustomMembersIcon },
+  { id: 'integrations', label: 'Integrations', path: '/integrations', icon: CustomIntegrationsIcon },
   {
     id: 'settings',
     label: 'Settings',
     path: '/settings',
-    icon: GearSixIcon,
+    icon: CustomSettingsIcon,
     permission: { settings: ['read'] },
   },
 ] as const satisfies readonly NavItem[];

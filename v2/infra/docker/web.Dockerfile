@@ -5,7 +5,6 @@ COPY package.json bun.lock ./
 COPY server/package.json server/
 COPY client/package.json client/
 COPY shared/package.json shared/
-COPY Vera/package.json Vera/
 
 RUN bun install --frozen-lockfile
 

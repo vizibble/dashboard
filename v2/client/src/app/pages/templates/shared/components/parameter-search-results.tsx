@@ -35,14 +35,14 @@ export function ParameterSearchResults() {
       ref={listRef}
       id={PARAMETER_RESULTS_ID}
       role="listbox"
-      aria-label="Available parameters"
+      aria-label="Available readings"
       aria-busy={isPending}
       className="border-border/80 bg-popover text-popover-foreground absolute top-full right-0 left-0 z-50 mt-1.5 max-h-64 overflow-y-auto rounded-lg border shadow-xl ring-1 ring-black/5 dark:ring-white/10"
     >
       {isPending ? (
         <div className="text-muted-foreground flex items-center justify-center gap-2.5 py-8 text-sm">
           <Spinner />
-          <span>Searching catalogue…</span>
+          <span>Searching…</span>
         </div>
       ) : (
         <div className="divide-border/40 divide-y p-1">

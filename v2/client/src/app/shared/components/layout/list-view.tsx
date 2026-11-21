@@ -26,7 +26,7 @@ export function ListView({ search, filters, count, isRefetching, children, class
   return (
     <section className={cn('bg-card relative overflow-hidden rounded-lg border', className)}>
       {(search || filters || isRefetching) && (
-        <div className="flex flex-wrap items-center justify-between gap-2 border-b p-2.5">
+        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3">
           <div className="flex flex-wrap items-center gap-2">
             {search && (
               <SearchInput
@@ -52,13 +52,13 @@ export function ListView({ search, filters, count, isRefetching, children, class
       )}
       {children}
       {count && count.total > 0 && (
-        <footer className="text-muted-foreground flex items-center justify-between border-t px-4 py-2 text-xs">
+        <footer className="text-muted-foreground flex items-center justify-between border-t px-4 py-3 text-xs">
           <span>
             {count.shown === count.total
               ? `${count.total} ${count.total === 1 ? 'item' : 'items'}`
               : `${count.shown} of ${count.total}`}
           </span>
-          {isRefetching && <span className="text-[11px] opacity-75">Syncing in background</span>}
+          {isRefetching && <span className="text-[11px] opacity-75">Updating</span>}
         </footer>
       )}
     </section>

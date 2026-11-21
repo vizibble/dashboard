@@ -34,7 +34,7 @@ export async function evaluateAlert(
   const query: ParsedAnalyticsQuery = {
     id: 'alert',
     scope: scopeOf(rule.sources),
-    metric_key: rule.metricKey,
+    metric_key: rule.metricKey ?? '',
     aggregation: (period ? rule.calculation : 'latest') as ParsedAnalyticsQuery['aggregation'],
     mode: 'summary',
     bucket_size: 'auto',

@@ -6,6 +6,7 @@ const INVALID_COLOR_SENTINEL = '#010203';
 
 let canvasContext: CanvasRenderingContext2D | null | undefined;
 
+/** Colours charts draw with, read from the active light or dark theme. */
 export type ChartTheme = {
   series: string[];
   text: string;
@@ -126,4 +127,50 @@ export function readChartTheme(): ChartTheme {
  */
 export function withAlpha(color: string, alpha: number): string {
   return toRgba(color, alpha);
+}
+
+/** Shared look for every chart: Inter type, short ease-out motion, no heavy lines. */
+export const CHART_FONT = "'Inter Variable', ui-sans-serif, system-ui, sans-serif";
+
+export const CHART_MOTION = {
+  animation: true,
+  animationDuration: 500,
+  animationEasing: 'cubicOut',
+  animationDurationUpdate: 300,
+  animationEasingUpdate: 'cubicOut',
+} as const;
+
+/** Tooltip that matches the app's cards: rounded, bordered, softly raised. */
+export function chartTooltip(theme: ChartTheme) {
+  return {
+    confine: true,
+    backgroundColor: theme.background,
+    borderColor: theme.border,
+    borderWidth: 1,
+    padding: [8, 12],
+    extraCssText: 'border-radius:10px;box-shadow:0 8px 24px -6px rgb(15 23 42 / 0.18);',
+    textStyle: { color: theme.text, fontSize: 12, fontFamily: CHART_FONT },
+  };
+}
+
+/** Faint dashed horizontal guides instead of solid gridlines. */
+export function chartGridLine(theme: ChartTheme) {
+  return { lineStyle: { color: withAlpha(theme.border, 0.7), type: [4, 4] as number[] } };
+}
+
+/** Fades an area from the series colour down to nothing. */
+export function areaGradient(color: string) {
+  return {
+    color: {
+      type: 'linear',
+      x: 0,
+      y: 0,
+      x2: 0,
+      y2: 1,
+      colorStops: [
+        { offset: 0, color: withAlpha(color, 0.28) },
+        { offset: 1, color: withAlpha(color, 0) },
+      ],
+    },
+  };
 }

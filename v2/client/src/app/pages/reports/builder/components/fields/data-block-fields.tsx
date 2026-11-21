@@ -157,7 +157,7 @@ function MetricItemsField({
                 id={`${id}-label`}
                 value={item.label ?? ''}
                 maxLength={60}
-                placeholder="Uses the parameter name"
+                placeholder="Uses the reading name"
                 onChange={(event) => update(index, { ...item, label: event.target.value || null })}
               />
             </Field>

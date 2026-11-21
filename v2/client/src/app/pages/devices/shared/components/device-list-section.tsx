@@ -84,8 +84,8 @@ export function DeviceListSection({
       return (
         <div className="border-border/70 bg-card rounded-lg border p-6 shadow-xs">
           <ErrorState
-            title="Unable to load devices"
-            message="We couldn't retrieve these devices. Please try again."
+            title="Couldn't load devices"
+            message="Couldn't load these devices. Try again."
             variant="inline"
             onRetry={onRetry}
             isRetrying={isFetching}

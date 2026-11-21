@@ -19,7 +19,7 @@ export function AcceptInvitation() {
     return <LoadingState label="Accepting your invitation…" variant="inline" />;
   }
   if (state.status === 'error') {
-    return <ErrorState message={state.message} title="Unable to process invitation" variant="inline" />;
+    return <ErrorState message={state.message} title="Couldn't accept the invitation" variant="inline" />;
   }
 
   if (state.status === 'authentication-required') {

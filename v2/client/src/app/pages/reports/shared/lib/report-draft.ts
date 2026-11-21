@@ -16,6 +16,7 @@ import type {
 /** A block being edited. `key` identifies it in the outline, even before it has a saved id. */
 export type DraftBlock = { key: string; block: ReportBlock };
 
+/** A report being edited in the builder. Each block carries a stable key so blocks can be reordered. */
 export type ReportDraft = Omit<Required<ReportInput>, 'blocks' | 'recipients'> & {
   recipients: { email: string; kind: 'to' | 'cc' | 'bcc' }[];
   blocks: DraftBlock[];
@@ -58,6 +59,7 @@ function defaultBlock(type: ReportBlockType): ReportBlock {
   }
 }
 
+/** A new report block of the given type with a stable key. */
 export function createBlock(type: ReportBlockType): DraftBlock {
   return { key: newKey(), block: defaultBlock(type) };
 }
@@ -83,6 +85,7 @@ export function emptyDraft(): ReportDraft {
   };
 }
 
+/** Editable draft of a saved report. */
 export function draftFromReport(report: ReportDetail): ReportDraft {
   return {
     name: report.name,
@@ -114,6 +117,10 @@ function withFrequency(draft: ReportDraft, frequency: ReportFrequency): ReportDr
   };
 }
 
+/**
+ * Request body for saving a draft. Weekdays and day of month are kept only for the frequencies that use
+ * them.
+ */
 export function toReportInput(draft: ReportDraft): ReportInput {
   return {
     ...draft,
@@ -131,10 +138,10 @@ export function blockIssue(block: ReportBlock): string | null {
     return null;
   }
   if (block.type === 'chart' && !block.metric_key) {
-    return 'Choose a parameter';
+    return 'Choose a reading';
   }
   if ((block.type === 'kpi' || block.type === 'table') && block.items.length === 0) {
-    return 'Add a parameter';
+    return 'Add a reading';
   }
   if (block.type === 'button' && !block.link_url) {
     return 'Add a link';
@@ -166,6 +173,7 @@ export function previewInput(draft: ReportDraft): ReportInput {
 /** The builder's sections, in tab order. Every field belongs to exactly one. */
 export const BUILDER_SECTIONS = ['setup', 'content', 'recipients', 'schedule', 'design'] as const;
 
+/** A section of the report builder. */
 export type BuilderSection = (typeof BUILDER_SECTIONS)[number];
 
 const SECTION_OF_FIELD: Record<string, BuilderSection> = {
@@ -185,6 +193,7 @@ const SECTION_OF_FIELD: Record<string, BuilderSection> = {
   recipients: 'recipients',
 };
 
+/** A problem that blocks saving, tied to the section where it is fixed. */
 export type DraftIssue = { section: BuilderSection; message: string };
 
 /** Everything that blocks saving, in tab order, so each tab can show what it still needs. */
@@ -250,6 +259,7 @@ function move<T>(items: T[], from: number, to: number) {
   return next;
 }
 
+/** Applies a builder edit to the draft. */
 export function draftReducer(draft: ReportDraft, action: DraftAction): ReportDraft {
   switch (action.type) {
     case 'reset':

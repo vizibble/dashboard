@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Button } from '@/app/shared/components/ui/button';
 import { cn } from '@/app/shared/utils/cn';
 
+/** One guided section card in the report builder. */
 export type ReportSectionCard<T extends string> = {
   id: T;
   title: string;

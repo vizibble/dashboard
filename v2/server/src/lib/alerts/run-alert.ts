@@ -143,7 +143,7 @@ async function sendNotification(data: Extract<AlertJob, { type: 'alert-notify' }
   const [calendar, organisationName, metric] = await Promise.all([
     findCalendarQuery(rule.organizationId),
     findOrganisationNameQuery(rule.organizationId),
-    metricLabelOf(rule.metricKey, deviceIds),
+    metricLabelOf(rule.metricKey ?? '', deviceIds),
   ]);
 
   const email = await renderAlertEmail({

@@ -33,8 +33,8 @@ export function useShareLink(dashboardId: string) {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to create the link',
-        description: getErrorMessage(cause, 'Unable to complete the operation.'),
+        title: "Couldn't create the link",
+        description: getErrorMessage(cause, "Couldn't complete the operation."),
       });
     }
   };
@@ -46,8 +46,8 @@ export function useShareLink(dashboardId: string) {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to turn off the link',
-        description: getErrorMessage(cause, 'Unable to complete the operation.'),
+        title: "Couldn't turn off the link",
+        description: getErrorMessage(cause, "Couldn't complete the operation."),
       });
     }
   };

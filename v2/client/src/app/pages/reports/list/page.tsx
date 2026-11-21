@@ -69,7 +69,7 @@ export function ReportsListPage() {
         <ListMessage>
           <ErrorState
             title="Could not load reports"
-            message="We couldn't retrieve your reports. Please check your connection and try again."
+            message="Couldn't load your reports. Check your connection and try again."
             onRetry={() => void refetch()}
             isRetrying={isFetching}
           />

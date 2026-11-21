@@ -10,7 +10,6 @@ import {
   WEEKDAYS,
 } from '@/app/pages/reports/shared/lib/labels';
 import { Field, FieldLabel } from '@/app/shared/components/ui/field';
-import { Input } from '@/app/shared/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -18,6 +17,7 @@ import {
   SelectTrigger,
   SelectValue,
 } from '@/app/shared/components/ui/select';
+import { TimePicker } from '@/app/shared/components/ui/time-picker';
 import { cn } from '@/app/shared/utils/cn';
 import { isOneOf } from '@/app/shared/utils/is-one-of';
 
@@ -162,14 +162,11 @@ export function SchedulePanel({ draft, dispatch, nextRunAt }: SchedulePanelProps
 
       <Field>
         <FieldLabel htmlFor="report-time">Send at</FieldLabel>
-        <Input
+        <TimePicker
           id="report-time"
-          type="time"
-          step={300}
-          required
-          className="w-full"
+          aria-label="Send at"
           value={draft.send_time}
-          onChange={(event) => event.target.value && patch({ send_time: event.target.value })}
+          onChange={(send_time) => patch({ send_time })}
         />
       </Field>
 

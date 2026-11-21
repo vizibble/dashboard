@@ -20,14 +20,14 @@ function refetchEvery(pollSeconds: number) {
   return false as const;
 }
 
-// Dashboards saved for one organisation, location or device.
+/** Dashboards saved for one organisation, location or device. */
 export function useFetchDashboards(organisationId: string, target: DashboardTarget) {
   const query = useQuery(dashboardQueries.list(organisationId, target));
 
   return query;
 }
 
-// One dashboard with its widgets.
+/** One dashboard with its widgets. */
 export function useFetchDashboard(organisationId: string, dashboardId: string | undefined) {
   const options = dashboardQueries.detail(organisationId, dashboardId ?? '');
 
@@ -54,7 +54,7 @@ export function useDashboardData(organisationId: string, queries: AnalyticsQuery
   return query;
 }
 
-// Parameters available on the devices in a scope.
+/** Parameters available on the devices in a scope. */
 export function useDiscoverMetrics(organisationId: string, scope: AnalyticsQuery['scope'], enabled = true) {
   const options = analyticsQueries.metrics(organisationId, scope);
 
@@ -66,14 +66,14 @@ export function useDiscoverMetrics(organisationId: string, scope: AnalyticsQuery
   return query;
 }
 
-// The dashboard's share link, or null when it has none. Editors only.
+/** The dashboard's share link, or null when it has none. Editors only. */
 export function useFetchShareLink(organisationId: string, dashboardId: string) {
   const query = useQuery(dashboardQueries.shareLink(organisationId, dashboardId));
 
   return query;
 }
 
-// A dashboard opened through a share link (no sign-in).
+/** A dashboard opened through a share link (no sign-in). */
 export function useFetchPublicDashboard(token: string) {
   const query = useQuery(publicDashboardQueries.detail(token));
 

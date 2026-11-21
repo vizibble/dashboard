@@ -123,7 +123,7 @@ function WidgetEditorForm({ dashboard, filters, editing, onClose }: WidgetEditor
               </FieldLabel>
               <Select value={values.metric_key} onValueChange={chooseMetric} disabled={isMetricsPending}>
                 <SelectTrigger id="widget-metric" className="w-full">
-                  <SelectValue placeholder={isMetricsPending ? 'Loading…' : 'Select a parameter'} />
+                  <SelectValue placeholder={isMetricsPending ? 'Loading…' : 'Select a reading'} />
                 </SelectTrigger>
                 <SelectContent>
                   {metrics.map((item) => (
@@ -167,11 +167,11 @@ function WidgetEditorForm({ dashboard, filters, editing, onClose }: WidgetEditor
                 {(['latitude_metric', 'longitude_metric'] as const).map((key) => (
                   <Field key={key}>
                     <FieldLabel htmlFor={`widget-${key}`} required>
-                      {key === 'latitude_metric' ? 'Latitude parameter' : 'Longitude parameter'}
+                      {key === 'latitude_metric' ? 'Latitude reading' : 'Longitude reading'}
                     </FieldLabel>
                     <Select value={values[key] ?? ''} onValueChange={(value) => set(key, value)}>
                       <SelectTrigger id={`widget-${key}`} className="w-full">
-                        <SelectValue placeholder="Select a parameter" />
+                        <SelectValue placeholder="Select a reading" />
                       </SelectTrigger>
                       <SelectContent>
                         {numericMetrics.map((item) => (

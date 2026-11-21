@@ -161,7 +161,7 @@ export function AlertBuilderView({ initialDraft, alert }: AlertBuilderViewProps)
         onClose={leaveGuard.stay}
         onConfirm={leaveGuard.leave}
         title="Leave without saving?"
-        description="Your changes to this alert haven't been saved and will be lost."
+        description="Your changes to this alert will be lost."
         confirmLabel="Discard changes"
         destructive
       />

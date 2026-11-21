@@ -60,7 +60,7 @@ export function CustomParameterDialog({
     >
       <DialogContent className="sm:max-w-md">
         <DialogHeader>
-          <DialogTitle>Create custom parameter</DialogTitle>
+          <DialogTitle>Create custom reading</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={handleSubmit} className="space-y-5">
@@ -71,7 +71,7 @@ export function CustomParameterDialog({
               </FieldLabel>
               <Input
                 id="custom-parameter-label"
-                // eslint-disable-next-line jsx-a11y/no-autofocus
+                // eslint-disable-next-line jsx-a11y/no-autofocus -- the dialog opens for this one field.
                 autoFocus
                 value={label}
                 placeholder="e.g. Temperature"

@@ -50,7 +50,7 @@ export function LocationAddDialog() {
     },
   });
 
-  // Reset form with context whenever dialog opens
+  // Re-seed the form each time the dialog opens so stale input never carries over.
   useEffect(() => {
     if (isOpen) {
       reset({
@@ -78,7 +78,7 @@ export function LocationAddDialog() {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to create location',
+        title: "Couldn't create location",
         description: getErrorMessage(cause),
       });
     }
@@ -103,7 +103,7 @@ export function LocationAddDialog() {
             </FieldLabel>
             <Input
               id="location-name"
-              // eslint-disable-next-line jsx-a11y/no-autofocus
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- the dialog exists for this one field.
               autoFocus
               maxLength={160}
               placeholder="e.g. Main Plant, Building A"

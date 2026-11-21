@@ -20,9 +20,8 @@ const CHART_HEIGHT = 260;
 const SCALE = 2;
 
 // resvg can't use web fonts. Alpine images install DejaVu (see server.Dockerfile); other
-// systems fall back to Arial. REPORT_FONT_FAMILY overrides both.
-const FONT_FAMILY =
-  process.env.REPORT_FONT_FAMILY ?? (process.platform === 'linux' ? 'DejaVu Sans' : 'Arial');
+// systems fall back to Arial.
+const FONT_FAMILY = process.platform === 'linux' ? 'DejaVu Sans' : 'Arial';
 
 type ChartInput = {
   type: ReportChartType;

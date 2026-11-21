@@ -29,8 +29,8 @@ import { Tooltip, TooltipContent, TooltipTrigger } from '@/app/shared/components
 import { formatDate } from '@/app/shared/utils/format-date';
 
 const memberSkeletonColumns = [
-  { id: 'member', header: 'Member', className: 'w-80', skeletonClassName: 'w-40' },
-  { id: 'role', header: 'Role', className: 'w-52', skeletonClassName: 'w-24' },
+  { id: 'member', header: 'Member', className: 'sm:w-80', skeletonClassName: 'w-40' },
+  { id: 'role', header: 'Role', className: 'sm:w-52', skeletonClassName: 'w-24' },
   {
     id: 'joined',
     header: 'Joined',
@@ -91,7 +91,7 @@ export function MembersTable({
       <ListMessage>
         <ErrorState
           title="Could not load members"
-          message="We couldn't retrieve your organisation's members. Please try again."
+          message="Couldn't load your organisation's members. Try again."
           onRetry={onRetry}
           isRetrying={isFetching}
         />
@@ -107,7 +107,7 @@ export function MembersTable({
     {
       id: 'name',
       header: 'Member',
-      className: 'w-80',
+      className: 'sm:w-80',
       cell: (member) => (
         <div className="flex min-w-0 items-center gap-3">
           <Avatar>
@@ -128,7 +128,7 @@ export function MembersTable({
     {
       id: 'role',
       header: 'Role',
-      className: 'w-52',
+      className: 'sm:w-52',
       cell: (member) => {
         const current = primaryRole(member.role);
 

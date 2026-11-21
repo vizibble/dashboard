@@ -1,6 +1,7 @@
 import { useParams } from 'react-router-dom';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { DashboardSection } from '@/app/pages/dashboards/shared/components/workspace/dashboard-workspace';
 import { TemplateDetails } from '@/app/pages/templates/detail/components/template-details';
 import { TemplateDialogs } from '@/app/pages/templates/shared/components/template-dialogs';
 import { useFetchTemplate } from '@/app/pages/templates/shared/hooks/use-template-queries';
@@ -47,6 +48,7 @@ export function TemplateDetailPage() {
   return (
     <PageContainer>
       <TemplateDetails template={template} />
+      <DashboardSection target={{ scope: 'template', templateId: template.id }} title="Dashboard" />
       <TemplateDialogs />
     </PageContainer>
   );

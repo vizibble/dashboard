@@ -13,10 +13,6 @@
 **/.env.*
 !**/.env.example
 
-# Vera has its own image; the other images need only its package.json for the lockfile
-Vera/**
-!Vera/package.json
-
 # IDE, editors, agents
 .vscode/
 .idea/

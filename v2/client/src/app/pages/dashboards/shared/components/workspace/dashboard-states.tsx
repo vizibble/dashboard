@@ -25,7 +25,7 @@ export function DashboardsError() {
   return (
     <ErrorPanel
       title="Dashboards unavailable"
-      message="We could not load your dashboards. Check your connection and try again."
+      message="Couldn't load your dashboards. Check your connection and try again."
     />
   );
 }

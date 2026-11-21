@@ -26,6 +26,7 @@ type DialogParams = {
   parentId?: string;
 };
 
+/** Which location dialog is open, for which location and parent, kept in the URL search params. */
 export function useLocationActions() {
   const [searchParams, setSearchParams] = useSearchParams();
 

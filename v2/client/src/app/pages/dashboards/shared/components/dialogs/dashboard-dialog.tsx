@@ -63,7 +63,6 @@ function DashboardForm({
   } = form;
 
   if (!existing) {
-    // Minimal, fast creation form — just the essentials.
     return (
       <>
         <DialogHeader>

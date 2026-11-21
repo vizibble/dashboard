@@ -4,10 +4,7 @@ import { useEffect, useRef, useState } from 'react';
 import { useIntegrations } from '@/app/pages/integrations/shared/hooks/use-integration-queries';
 import { toast } from '@/app/shared/hooks/use-toast';
 
-/**
- * Loads the overview and owns the WhatsApp code being shown. While a code is showing the overview
- * polls; a newly linked number means the user just sent the code, so it is cleared.
- */
+/** Loads the integration overview and clears a link code after a new WhatsApp number connects. */
 export function useIntegrationsOverview() {
   const [linkCode, setLinkCode] = useState<WhatsappLinkCode | null>(null);
 

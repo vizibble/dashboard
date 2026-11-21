@@ -26,6 +26,7 @@ function toTemplateDetails(values: EditFormValues) {
   };
 }
 
+/** Edit-template dialog form and submission for the template chosen in the page actions. */
 export function useTemplateEdit() {
   const { organisation } = useOrganisationContext();
 
@@ -66,7 +67,7 @@ export function useTemplateEdit() {
       toast({ variant: 'success', title: 'Template updated' });
     } catch (cause: unknown) {
       setError('root', {
-        message: getErrorMessage(cause, 'Unable to save template.'),
+        message: getErrorMessage(cause, "Couldn't save template."),
       });
     }
   };

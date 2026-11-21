@@ -1,6 +1,7 @@
 import { getLocationPathLabel } from '@/app/pages/locations/shared/lib/get-location-path';
 import type { Location } from '@/app/pages/locations/shared/types';
 
+/** A spot a device can be placed in. */
 export interface DeviceSpotOption {
   id: string;
   label: string;

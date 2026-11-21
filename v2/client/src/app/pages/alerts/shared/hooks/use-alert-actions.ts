@@ -9,6 +9,7 @@ const ACTIONS = ['delete', 'history'] as const;
 
 const ACTION_PERMISSION = { delete: 'delete', history: 'read' } as const;
 
+/** What the current member may do with alerts. */
 export function useAlertPermissions() {
   const { can: hasPermission } = usePermissions();
 
@@ -51,7 +52,7 @@ export function useAlertQuickActions() {
       await setEnabled({ alertId, enabled });
       toast({ variant: 'success', title: enabled ? 'Alert resumed' : 'Alert paused' });
     } catch (cause) {
-      toast({ variant: 'destructive', title: 'Unable to update alert', description: getErrorMessage(cause) });
+      toast({ variant: 'destructive', title: "Couldn't update alert", description: getErrorMessage(cause) });
     }
   };
 
@@ -64,7 +65,7 @@ export function useAlertQuickActions() {
         description: 'Check your inbox for the [Test] alert.',
       });
     } catch (cause) {
-      toast({ variant: 'destructive', title: 'Unable to send test', description: getErrorMessage(cause) });
+      toast({ variant: 'destructive', title: "Couldn't send test", description: getErrorMessage(cause) });
     }
   };
 

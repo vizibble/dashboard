@@ -1,10 +1,10 @@
 import { WarningCircleIcon } from '@phosphor-icons/react';
-import type { ReactNode } from 'react';
+import { Suspense, type ReactNode } from 'react';
 
 import type { AnalyticsResult } from '@/app/pages/dashboards/shared/types';
 import { WIDGET_COMPONENTS } from '@/app/pages/dashboards/shared/widgets/registry';
 import { hasValues, type WidgetPresentation } from '@/app/pages/dashboards/shared/widgets/types';
-import { Spinner } from '@/app/shared/components/ui/spinner';
+import { Skeleton } from '@/app/shared/components/ui/skeleton';
 
 type WidgetBodyProps = {
   presentation: WidgetPresentation;
@@ -20,7 +20,7 @@ export function WidgetBody({ presentation, result, isLoading, isError }: WidgetB
       return <WidgetMessage tone="error">Could not load data.</WidgetMessage>;
     }
 
-    return <WidgetMessage>{isLoading ? <Spinner aria-label="Loading" /> : 'No data yet'}</WidgetMessage>;
+    return isLoading ? <WidgetSkeleton /> : <WidgetMessage>No data yet</WidgetMessage>;
   }
   if (result.error) {
     return <WidgetMessage tone="error">{result.error}</WidgetMessage>;
@@ -29,7 +29,7 @@ export function WidgetBody({ presentation, result, isLoading, isError }: WidgetB
     return (
       <WidgetMessage>
         {result.missing.length > 0
-          ? 'None of the selected devices record this parameter.'
+          ? 'None of the selected devices send this reading.'
           : 'No devices match this widget.'}
       </WidgetMessage>
     );
@@ -43,7 +43,11 @@ export function WidgetBody({ presentation, result, isLoading, isError }: WidgetB
   }
   const View = WIDGET_COMPONENTS[presentation.type];
 
-  return <View presentation={presentation} result={result} />;
+  return (
+    <Suspense fallback={<WidgetSkeleton />}>
+      <View presentation={presentation} result={result} />
+    </Suspense>
+  );
 }
 
 function WidgetMessage({ children, tone }: { children: ReactNode; tone?: 'error' }) {
@@ -57,6 +61,16 @@ function WidgetMessage({ children, tone }: { children: ReactNode; tone?: 'error'
     >
       {tone === 'error' && <WarningCircleIcon size={16} aria-hidden="true" className="shrink-0" />}
       {children}
+    </div>
+  );
+}
+
+/** Placeholder shaped like a chart, so the widget doesn't jump when data arrives. */
+function WidgetSkeleton() {
+  return (
+    <div role="status" aria-label="Loading" className="flex h-full flex-col justify-end gap-2 pb-1">
+      <Skeleton className="h-3 w-1/3" />
+      <Skeleton className="min-h-0 w-full flex-1 rounded-md" />
     </div>
   );
 }

@@ -18,8 +18,8 @@ export function useDuplicateWidget(dashboardId: string) {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to duplicate widget',
-        description: getErrorMessage(cause, 'Unable to complete the operation.'),
+        title: "Couldn't duplicate widget",
+        description: getErrorMessage(cause, "Couldn't complete the operation."),
       });
     }
   };

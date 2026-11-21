@@ -10,7 +10,7 @@ export function maintenanceQueue() {
   queue ??= new Queue(AI_MAINTENANCE_QUEUE_NAME, {
     connection: createRedisConnection(),
     skipVersionCheck: true,
-    defaultJobOptions: { removeOnComplete: true, removeOnFail: { age: 24 * 60 * 60 } },
+    defaultJobOptions: { removeOnComplete: true, removeOnFail: { age: 3600, count: 5 } },
   });
 
   return queue;

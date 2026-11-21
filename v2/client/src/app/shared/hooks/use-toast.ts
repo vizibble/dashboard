@@ -65,6 +65,7 @@ function addToRemoveQueue(toastId: string) {
   toastTimeouts.set(toastId, timeout);
 }
 
+/** Applies a toast action to the store. Only the newest toasts are kept. */
 export function reducer(state: State, action: Action): State {
   switch (action.type) {
     case actionTypes.ADD_TOAST:

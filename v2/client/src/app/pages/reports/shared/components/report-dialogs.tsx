@@ -60,7 +60,7 @@ function DeleteReportDialog({ report, onClose }: DialogProps) {
     } catch (cause) {
       toast({
         variant: 'destructive',
-        title: 'Unable to delete report',
+        title: "Couldn't delete report",
         description: getErrorMessage(cause),
       });
     }
@@ -100,7 +100,7 @@ function SendReportDialog({ report, onClose }: DialogProps) {
         description: 'It is being prepared with fresh data. Track its progress in delivery history.',
       });
     } catch (cause) {
-      toast({ variant: 'destructive', title: 'Unable to send report', description: getErrorMessage(cause) });
+      toast({ variant: 'destructive', title: "Couldn't send report", description: getErrorMessage(cause) });
     }
   };
 
@@ -142,7 +142,7 @@ function TestReportDialog({ report, onClose }: DialogProps) {
         description: email.trim() ? `Sent to ${email.trim()}.` : 'Sent to your account email.',
       });
     } catch (cause) {
-      toast({ variant: 'destructive', title: 'Unable to send test', description: getErrorMessage(cause) });
+      toast({ variant: 'destructive', title: "Couldn't send test", description: getErrorMessage(cause) });
     }
   };
 
@@ -152,7 +152,7 @@ function TestReportDialog({ report, onClose }: DialogProps) {
       onClose={close}
       onConfirm={() => void handleSend()}
       title="Send a test email"
-      description="Only you will get it. The subject starts with [Test], and it uses the saved version of the report."
+      description="Sent only to you, with [Test] in the subject. Uses the saved version."
       confirmLabel="Send test"
       isPending={isPending}
     >

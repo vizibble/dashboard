@@ -84,7 +84,7 @@ function HistoryContent({ alertId }: { alertId: string }) {
     return (
       <EmptyState
         title="Nothing has happened yet"
-        description="Each time a device triggers or recovers, it appears here."
+        description="Each time an alert goes off or clears, it appears here."
       />
     );
   }
@@ -135,7 +135,7 @@ function DeleteDialog({ alert, onClose }: { alert: DialogAlert | undefined; onCl
       });
       void navigate('/alerts', { replace: true });
     } catch (cause) {
-      toast({ variant: 'destructive', title: 'Unable to delete alert', description: getErrorMessage(cause) });
+      toast({ variant: 'destructive', title: "Couldn't delete alert", description: getErrorMessage(cause) });
     }
   };
 

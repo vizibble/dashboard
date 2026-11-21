@@ -649,8 +649,8 @@ export const dashboardWidget = pgTable(
     type: text('type').notNull(),
 
     // Query
-    metricKey: text('metric_key').notNull(),
-    aggregation: text('aggregation').notNull(),
+    metricKey: text('metric_key'),
+    aggregation: text('aggregation'),
     bucketSize: text('bucket_size').default('auto').notNull(),
     splitByDevice: boolean('split_by_device').default(true).notNull(),
     // Headline values compare with the previous period; only applies to a value widget with a calculation.
@@ -661,6 +661,10 @@ export const dashboardWidget = pgTable(
     // Map widgets: a device is placed at its latest readings of these two metrics.
     latitudeMetric: text('latitude_metric'),
     longitudeMetric: text('longitude_metric'),
+
+    // Multi-metric / formula
+    formula: text('formula'),
+    unitOverride: text('unit_override'),
 
     // Presentation
     decimals: integer('decimals'),
@@ -1309,6 +1313,8 @@ export const reportBlock = pgTable(
     showDataTable: boolean('show_data_table'),
     showDevices: boolean('show_devices'),
     decimals: integer('decimals'),
+    formula: text('formula'),
+    unitOverride: text('unit_override'),
 
     // Layout: button, spacer
     linkUrl: text('link_url'),
@@ -1383,6 +1389,8 @@ export const reportBlockMetric = pgTable(
     aggregation: text('aggregation').notNull(),
     decimals: integer('decimals'),
     comparePrevious: boolean('compare_previous').default(true).notNull(),
+    formula: text('formula'),
+    unitOverride: text('unit_override'),
   },
   (table) => [
     foreignKey({
@@ -1460,11 +1468,13 @@ export const alertRule = pgTable(
     name: text('name').notNull(),
     severity: text('severity').default('warning').notNull(),
     enabled: boolean('enabled').default(true).notNull(),
-    metricKey: text('metric_key').notNull(),
+    metricKey: text('metric_key'),
     operator: text('operator').notNull(),
     threshold: numeric('threshold', { precision: 30, scale: 10 }).notNull(),
     frequency: text('frequency').default('instant').notNull(),
     calculation: text('calculation').default('latest').notNull(),
+    formula: text('formula'),
+    unitOverride: text('unit_override'),
     /** End of the last finished hour, day or week that was checked; null until the first check. */
     lastPeriodEnd: timestamp('last_period_end', { withTimezone: true }),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),

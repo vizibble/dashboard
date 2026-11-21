@@ -47,7 +47,7 @@ export function WidgetFrame({
         </div>
         {actions && <div className="flex shrink-0 items-center">{actions}</div>}
       </header>
-      <div className="min-h-0 flex-1 px-4 pt-1 pb-3">{children}</div>
+      <div className="numeric min-h-0 flex-1 px-4 pt-1 pb-3">{children}</div>
     </section>
   );
 }

@@ -1,4 +1,5 @@
 import { authClient } from '@/app/pages/(auth)/client';
+import { friendlyMessage } from '@/app/shared/utils/error-message';
 
 type SessionState =
   | { status: 'loading' }
@@ -6,7 +7,7 @@ type SessionState =
   | { status: 'signed-out' }
   | { status: 'error'; error: string };
 
-const SESSION_ERROR = 'Unable to verify your session.';
+const SESSION_ERROR = "Couldn't verify your session.";
 
 /** Better Auth's reactive session, narrowed to what route guards need. */
 export function useSession(): SessionState {
@@ -16,7 +17,7 @@ export function useSession(): SessionState {
     return { status: 'loading' };
   }
   if (error) {
-    return { status: 'error', error: error.message || SESSION_ERROR };
+    return { status: 'error', error: friendlyMessage(error.message, error.status, SESSION_ERROR) };
   }
   if (!data) {
     return { status: 'signed-out' };

@@ -29,8 +29,8 @@ export function ParameterPicker({ value, onChange, disabled = false }: Parameter
           <SearchInput
             {...inputProps}
             disabled={disabled}
-            placeholder="Search catalogue metrics (e.g. pressure, RPM, °C)…"
-            aria-label="Search parameters"
+            placeholder="Search readings, like pressure or temperature…"
+            aria-label="Search readings"
             className={cn(
               'bg-background transition-all',
               isOpen && 'border-primary ring-primary/20 shadow-xs ring-2',

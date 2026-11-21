@@ -34,7 +34,7 @@ export function MetricSelect({
 }: MetricSelectProps) {
   const options = numericOnly ? metrics.filter(isNumeric) : metrics;
 
-  const placeholder = isLoading ? 'Loading parameters…' : 'Choose a parameter';
+  const placeholder = isLoading ? 'Loading parameters…' : 'Choose a reading';
 
   return (
     <Field>

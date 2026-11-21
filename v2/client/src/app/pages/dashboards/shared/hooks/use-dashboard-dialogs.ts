@@ -35,4 +35,5 @@ export function useDashboardDialogs() {
   };
 }
 
+/** Open and close handlers for the dashboard dialogs. */
 export type DashboardDialogs = ReturnType<typeof useDashboardDialogs>;

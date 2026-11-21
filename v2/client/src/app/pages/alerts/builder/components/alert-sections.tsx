@@ -5,6 +5,7 @@ import { useEffect, type ReactNode } from 'react';
 import { Button } from '@/app/shared/components/ui/button';
 import { cn } from '@/app/shared/utils/cn';
 
+/** One guided section card in the alert builder. */
 export type AlertSectionCard<T extends string> = {
   id: T;
   title: string;

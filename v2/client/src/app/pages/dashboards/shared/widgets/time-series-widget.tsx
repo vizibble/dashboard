@@ -1,6 +1,13 @@
 import { useCallback, useState } from 'react';
 
-import { withAlpha, type ChartTheme } from '@/app/pages/dashboards/shared/lib/chart-theme';
+import {
+  areaGradient,
+  CHART_FONT,
+  CHART_MOTION,
+  chartGridLine,
+  chartTooltip,
+  type ChartTheme,
+} from '@/app/pages/dashboards/shared/lib/chart-theme';
 import { formatTimestamp, formatValue } from '@/app/pages/dashboards/shared/lib/format';
 import { EChart } from '@/app/pages/dashboards/shared/widgets/echart';
 import type { WidgetViewProps } from '@/app/pages/dashboards/shared/widgets/types';
@@ -72,7 +79,8 @@ export function TimeSeriesWidget({ presentation, result }: WidgetViewProps) {
           : null;
 
       return {
-        animation: false,
+        ...CHART_MOTION,
+        textStyle: { fontFamily: CHART_FONT },
 
         grid: {
           left: 8,
@@ -125,13 +133,7 @@ export function TimeSeriesWidget({ presentation, result }: WidgetViewProps) {
 
         tooltip: {
           trigger: 'axis',
-          confine: true,
-          backgroundColor: theme.background,
-          borderColor: theme.border,
-          textStyle: {
-            color: theme.text,
-            fontSize: 12,
-          },
+          ...chartTooltip(theme),
           valueFormatter: (value: unknown) =>
             formatValue(
               typeof value === 'number' && Number.isFinite(value) ? value : null,
@@ -204,11 +206,11 @@ export function TimeSeriesWidget({ presentation, result }: WidgetViewProps) {
             fontSize: 11,
           },
 
-          splitLine: {
-            lineStyle: {
-              color: theme.border,
-            },
-          },
+          axisLine: { show: false },
+
+          axisTick: { show: false },
+
+          splitLine: chartGridLine(theme),
         },
 
         series: series.map((item, index) => {
@@ -223,6 +225,8 @@ export function TimeSeriesWidget({ presentation, result }: WidgetViewProps) {
             name: getSeriesName(item.device_name, metric?.label, series.length, index),
 
             type: isBar ? 'bar' : 'line',
+
+            smooth: !isBar && item.points.length <= LARGE_SERIES_POINTS ? 0.25 : false,
 
             showSymbol: validPointCount <= 1,
             symbol: 'circle',
@@ -251,9 +255,7 @@ export function TimeSeriesWidget({ presentation, result }: WidgetViewProps) {
           };
 
           if (isArea) {
-            chartSeries.areaStyle = {
-              color: withAlpha(seriesColor, 0.15),
-            };
+            chartSeries.areaStyle = areaGradient(seriesColor);
           }
 
           // Render threshold lines only once to avoid duplication.

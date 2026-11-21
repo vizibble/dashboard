@@ -17,12 +17,17 @@ export const DATA_TYPE_LABELS: Record<MetricDataType, string> = {
 /** Data types in the order they are offered. */
 export const DATA_TYPES: MetricDataType[] = ['number', 'integer', 'boolean', 'string'];
 
+/** Type guard for a metric data type. */
 export function isMetricDataType(value: string): value is MetricDataType {
   return metricDataTypeSchema.safeParse(value).success;
 }
 
 const PARAMETER_KEY_PATTERN = /^[a-zA-Z][a-zA-Z0-9_.-]*$/;
 
+/**
+ * Whether the key is a valid telemetry key: a letter first, then letters, digits, dots, underscores or
+ * dashes.
+ */
 export function isValidParameterKey(key: string) {
   return PARAMETER_KEY_PATTERN.test(key);
 }
@@ -55,10 +60,12 @@ function buildParameterInput(metricDefinitionId: string, source: ParameterFields
   return parameter;
 }
 
+/** Template parameter input for a reading picked from the catalogue. */
 export function parameterFromDefinition(definition: MetricDefinition): TemplateParameterInput {
   return buildParameterInput(definition.id, definition);
 }
 
+/** Input for saving an existing template parameter again. */
 export function toParameterInput(parameter: TemplateParameter): TemplateParameterInput {
   return buildParameterInput(parameter.metric_definition_id, parameter);
 }

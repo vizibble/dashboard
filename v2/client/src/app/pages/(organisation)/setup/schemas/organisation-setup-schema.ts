@@ -14,4 +14,5 @@ export const organisationSchema = z.object({
   timezone: timezoneSchema,
 });
 
+/** Fields of the organisation setup form. */
 export type OrganisationFormValues = z.infer<typeof organisationSchema>;

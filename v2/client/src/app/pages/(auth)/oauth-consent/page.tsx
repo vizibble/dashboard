@@ -14,21 +14,21 @@ import {
   CardHeader,
   CardTitle,
 } from '@/app/shared/components/ui/card';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { friendlyMessage, getErrorMessage, UserMessageError } from '@/app/shared/utils/error-message';
 import { pluralise } from '@/app/shared/utils/pluralise';
 
 const SCOPE_DESCRIPTIONS: Record<string, string> = {
-  'vizibble:read': 'View information and data within your organisation, subject to your assigned role.',
-  openid: 'Verify your identity when signing in.',
-  profile: 'Access your basic profile information.',
-  email: 'Access your email address.',
-  offline_access: 'Maintain access when you are not actively using the application.',
+  'vizibble:read': "View your organisation's data, based on your role.",
+  openid: 'Confirm who you are.',
+  profile: 'See your name and photo.',
+  email: 'See your email address.',
+  offline_access: "Stay connected when you're not using the app.",
 };
 
 const SCOPE_LABELS: Record<string, string> = {
   'vizibble:read': 'Read access',
   offline_access: 'Persistent access',
-  openid: 'Identity verification',
+  openid: 'Your identity',
   profile: 'Profile information',
   email: 'Email address',
 };
@@ -77,7 +77,7 @@ export function OAuthConsentPage() {
       });
 
       if (result.error) {
-        throw new Error(result.error.message);
+        throw new UserMessageError(friendlyMessage(result.error.message, result.error.status));
       }
     } catch (err) {
       setError(getErrorMessage(err, 'Something went wrong. Please try connecting again.'));
@@ -89,22 +89,22 @@ export function OAuthConsentPage() {
     return (
       <ErrorState
         variant="fullscreen"
-        title="Invalid authorization request"
-        message="The application ID is missing. Return to the application and start the connection process again."
+        title="This request isn't valid"
+        message="This request is incomplete. Go back to the app and try connecting again."
       />
     );
   }
 
   if (isPending) {
-    return <LoadingState variant="fullscreen" label="Loading authorization" />;
+    return <LoadingState variant="fullscreen" label="Loading…" />;
   }
 
   if (isError || !client) {
     return (
       <ErrorState
         variant="fullscreen"
-        title="Unable to verify application"
-        message="This application is not registered with Vizibble or the authorization request has expired."
+        title="Couldn't verify this app"
+        message="This app isn't registered with Vizibble, or the request has expired."
       />
     );
   }
@@ -147,7 +147,7 @@ export function OAuthConsentPage() {
                       <p className="text-sm font-medium">{getScopeLabel(scope)}</p>
 
                       <p className="text-muted-foreground text-xs leading-relaxed">
-                        {SCOPE_DESCRIPTIONS[scope] ?? 'Access to the requested resource.'}
+                        {SCOPE_DESCRIPTIONS[scope] ?? 'Other access this app asks for.'}
                       </p>
                     </li>
                   ))}

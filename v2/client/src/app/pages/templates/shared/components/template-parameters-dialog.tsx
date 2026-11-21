@@ -36,7 +36,7 @@ export function TemplateParametersDialog() {
     >
       <DialogContent className="max-h-[90vh] overflow-visible sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Edit template parameters</DialogTitle>
+          <DialogTitle>Edit template readings</DialogTitle>
         </DialogHeader>
 
         {isLoading ? (

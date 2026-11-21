@@ -13,6 +13,7 @@ export const dashboardFormSchema = z.object({
   isDefault: z.boolean(),
 });
 
+/** Fields of the dashboard settings form. */
 export type DashboardFormValues = z.infer<typeof dashboardFormSchema>;
 
 /**
@@ -40,6 +41,7 @@ type DashboardSettingsInput = Pick<
   'name' | 'description' | 'visibility' | 'is_default'
 >;
 
+/** Request body for the dashboard form. Trims text and maps sharing to visibility. */
 export function toDashboardInput(values: DashboardFormValues): DashboardSettingsInput {
   return {
     name: values.name.trim(),

@@ -45,7 +45,7 @@ export function DeviceDeleteDialog() {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to delete device',
+        title: "Couldn't delete device",
         description: getErrorMessage(cause),
       });
     }
@@ -65,7 +65,7 @@ export function DeviceDeleteDialog() {
   );
 }
 
-/** ?action=rotate-key&id=… — confirm, then show the new key once. */
+/** ?action=rotate-key&id=… Confirms, then shows the new key once. */
 export function DeviceRotateKeyDialog() {
   const { organisation } = useOrganisationContext();
 
@@ -97,7 +97,7 @@ export function DeviceRotateKeyDialog() {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to generate a new key',
+        title: "Couldn't create a new key",
         description: getErrorMessage(cause),
       });
     }

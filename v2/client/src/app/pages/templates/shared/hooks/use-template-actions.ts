@@ -10,6 +10,7 @@ const ACTION_PERMISSION = {
   delete: 'delete',
 } as const;
 
+/** Template permissions and which template dialog is open. */
 export function useTemplateActions() {
   const { can: hasPermission } = usePermissions();
 

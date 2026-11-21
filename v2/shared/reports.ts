@@ -2,6 +2,7 @@ import { z } from 'zod';
 
 import { idSchema, metricKeySchema, nameSchema } from './common';
 import { bucketSizes } from './dashboards';
+import { configurableMetricInputSchema } from './metric-formula';
 import { clockTimeSchema } from './settings';
 
 // Vocabulary
@@ -94,6 +95,11 @@ const metricItemSchema = z
     aggregation: z.enum(summaryAggregations),
     decimals: z.number().int().min(0).max(6).nullable().optional(),
     compare_previous: z.boolean().default(true),
+
+    // Multi-metric / formula derivation
+    metrics: z.array(configurableMetricInputSchema).max(10).optional(),
+    formula: z.string().max(200).nullable().optional(),
+    unit_override: z.string().trim().max(20).nullable().optional(),
   })
   .strict();
 
@@ -137,6 +143,11 @@ const chartBlockSchema = z
     show_data_table: z.boolean().default(false),
     decimals: z.number().int().min(0).max(6).nullable().optional(),
     sources: sourcesSchema,
+
+    // Multi-metric / formula derivation
+    metrics: z.array(configurableMetricInputSchema).max(10).optional(),
+    formula: z.string().max(200).nullable().optional(),
+    unit_override: z.string().trim().max(20).nullable().optional(),
   })
   .strict();
 

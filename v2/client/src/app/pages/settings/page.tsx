@@ -14,11 +14,12 @@ export function OrganisationSettingsPage() {
     <PageContainer size="normal">
       <PageHeader title="Settings" description="Preferences that apply to your whole organisation." />
 
+      {/* Three exclusive states (loading, error, form) read most clearly as one chain. */}
       {/* eslint-disable-next-line no-nested-ternary */}
       {isPending ? (
         <Skeleton className="h-40 w-full rounded-lg" />
       ) : isError ? (
-        <p className="text-destructive text-sm">We couldn&apos;t load your settings. Please try again.</p>
+        <p className="text-destructive text-sm">Couldn&apos;t load your settings. Try again.</p>
       ) : (
         <SettingsForm settings={settings} />
       )}

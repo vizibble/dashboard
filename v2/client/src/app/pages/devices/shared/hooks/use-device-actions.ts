@@ -10,6 +10,7 @@ const ACTION_PERMISSION = {
   'rotate-key': 'update',
 } as const;
 
+/** Device permissions and which device dialog is open. */
 export function useDeviceActions() {
   const { can: hasPermission } = usePermissions();
 

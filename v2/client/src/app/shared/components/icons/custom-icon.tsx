@@ -27,6 +27,7 @@ export function createCustomIcon(name: string, outline: ReactNode, tint: ReactNo
             {tint}
           </g>
         )}
+
         <g
           fill="none"
           stroke="currentColor"

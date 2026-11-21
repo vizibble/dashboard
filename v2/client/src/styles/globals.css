@@ -1,9 +1,20 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
+@import 'timepicker-ui/main.css';
+
+/* Latin subset only: Bun inlines fonts into the CSS, so loading every subset would add ~400 KB. */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+}
 
 @custom-variant dark (&:is(.dark *));
 
 @theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
   --color-background: var(--background);
   --color-foreground: var(--foreground);
   --color-sidebar-ring: var(--sidebar-ring);
@@ -199,6 +210,41 @@
   --status-neutral-fg: oklch(0.82 0.008 252);
 }
 
+/* Clock time picker (timepicker-ui) drawn in the app's own colours, so it follows light and dark. */
+:root {
+  --tp-font-family: var(--font-sans);
+  --tp-bg: var(--popover);
+  --tp-surface: var(--muted);
+  --tp-surface-hover: var(--accent);
+  --tp-surface-container: var(--muted);
+  --tp-input-bg: var(--muted);
+  --tp-hover-bg: var(--accent);
+  --tp-text: var(--popover-foreground);
+  --tp-text-secondary: var(--muted-foreground);
+  --tp-text-type-time: var(--muted-foreground);
+  --tp-text-icon: var(--muted-foreground);
+  --tp-on-surface: var(--popover-foreground);
+  --tp-on-surface-variant: var(--muted-foreground);
+  --tp-primary: var(--primary);
+  --tp-on-primary: var(--primary-foreground);
+  --tp-primary-rgb: 63, 175, 213;
+  --tp-primary-container: var(--accent);
+  --tp-on-primary-container: var(--accent-foreground);
+  --tp-am-pm-active: var(--accent);
+  --tp-am-pm-text-selected: var(--accent-foreground);
+  --tp-am-pm-text-unselected: var(--muted-foreground);
+  --tp-border: var(--border);
+  --tp-outline: var(--ring);
+  --tp-outline-variant: var(--border);
+  --tp-error: var(--destructive);
+  --tp-shadow: var(--shadow-lg);
+  --tp-on-surface-rgb: 30, 35, 45;
+}
+
+.dark {
+  --tp-on-surface-rgb: 235, 238, 243;
+}
+
 /*
  * Motion language. Mirrored for JS in app/shared/utils/motion.ts — keep the two in sync.
  * enter: strong ease-out, things arrive quickly and settle (Slow In/Slow Out).
@@ -207,6 +253,10 @@
  * spring: responsive, critically damped UI spring bezier curve.
  */
 @theme {
+  --shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.05);
+  --shadow-md: 0 2px 4px -1px rgb(15 23 42 / 0.05), 0 6px 12px -2px rgb(15 23 42 / 0.07);
+  --shadow-lg: 0 4px 8px -2px rgb(15 23 42 / 0.06), 0 16px 32px -8px rgb(15 23 42 / 0.12);
   --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
   --ease-exit: cubic-bezier(0.4, 0, 1, 1);
   --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
@@ -215,6 +265,9 @@
 }
 
 :root {
+  /* Bottom tab bar on phones, including the home-indicator inset. Pages and sticky footers clear it. */
+  --mobile-nav-height: calc(3.75rem + env(safe-area-inset-bottom));
+
   --motion-press: 90ms;
   --motion-fast: 150ms;
   --motion-normal: 200ms;
@@ -308,6 +361,45 @@
   }
 }
 
+/* Route change: the new page fades in with a short rise. Opacity-only under reduced motion. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-rise));
+  }
+}
+
+@utility animate-page-in {
+  animation: page-in var(--motion-slow) var(--ease-enter);
+}
+
+/* Loading placeholders: a soft highlight sweeps across instead of the whole block pulsing. */
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@utility animate-shimmer {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in oklab, var(--foreground) 6%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Numbers that change or line up in columns keep a steady width. */
+@utility numeric {
+  font-variant-numeric: tabular-nums;
+}
+
 /* Exaggerated feedback for validation errors and alerts (Principle 10: Exaggerated Feedback). */
 @keyframes error-shake {
   0%,
@@ -396,6 +488,16 @@
     @apply border-border outline-ring/50;
   }
 
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
   body {
     @apply bg-background text-foreground selection:bg-primary selection:text-primary-foreground antialiased;
     font-feature-settings:
@@ -443,5 +545,16 @@
   .react-grid-item.cssTransforms,
   .react-grid-item.react-grid-placeholder {
     transition: none;
+  }
+}
+
+/*
+ * Foldables spanned across a hinge: keep dialogs inside the first screen instead of
+ * letting the fold cut through them. Ignored where viewport segments aren't supported.
+ */
+@media (horizontal-viewport-segments: 2) {
+  [data-slot='dialog-content'] {
+    left: calc(env(viewport-segment-width 0 0) / 2);
+    max-width: calc(env(viewport-segment-width 0 0) - 2rem);
   }
 }

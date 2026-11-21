@@ -15,6 +15,8 @@ export const metricKeySchema = z
 
 export const timestampSchema = z.iso.datetime();
 
+export const aggregations = ['latest', 'raw', 'avg', 'min', 'max', 'sum', 'count'] as const;
+
 export const numericMetricValueSchema = z
   .number()
   .max(1e20)

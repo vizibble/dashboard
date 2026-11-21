@@ -55,10 +55,29 @@ if (env.AI_INTEGRATIONS.enabled) {
 }
 
 // WhatsApp webhook (Meta calls it, not a browser), so it sits before the dashboard's CORS rules
-// and before any JSON parsing. Mounted only when WhatsApp is usable; Vera, the MCP server, is a
-// separate service and is not part of this process.
+// and before any JSON parsing.
 if (env.AI_INTEGRATIONS.whatsapp.enabled) {
   app.use(whatsappRouter);
+}
+
+// MCP Server (Vera): mounted directly into the main app when AI integrations are enabled
+if (env.AI_INTEGRATIONS.enabled) {
+  const { modules } = await import('@/mcp/modules');
+
+  const { vizibble } = await import('@/mcp/upstream/client');
+
+  const { internalMcpRouter, mcpRouter } = await import('@/mcp/mcp/transport');
+
+  const mcpDeps = {
+    tools: modules.flatMap((module) => module.tools),
+    client: vizibble,
+  };
+
+  // Public MCP endpoint (OAuth bearer tokens) and OAuth protected-resource metadata
+  app.use(mcpRouter(mcpDeps));
+
+  // Internal MCP endpoint (for WhatsApp assistant worker)
+  app.use('/internal', internalMcpRouter(mcpDeps));
 }
 
 app.use(

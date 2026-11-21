@@ -34,10 +34,12 @@ const RANGED_TYPES: readonly WidgetType[] = [
 /** Widgets that show the unit nowhere else: charts label their axis and value widgets their number. */
 const UNIT_IN_TITLE_TYPES: readonly WidgetType[] = ['table', 'map'];
 
+/** Whether the widget plots values over time. */
 export function isTimeSeries(type: WidgetType) {
   return TIME_SERIES_TYPES.includes(type);
 }
 
+/** Whether the widget groups readings into time buckets. */
 export function usesTimeIntervals(type: WidgetType) {
   return BUCKETED_TYPES.includes(type);
 }
@@ -57,6 +59,7 @@ export function hasValueRange(type: WidgetType) {
   return RANGED_TYPES.includes(type);
 }
 
+/** Whether the reading is a number or an integer. */
 export function isNumericMetric(metric: Pick<DiscoveredMetric, 'data_type'> | undefined) {
   return metric?.data_type === 'number' || metric?.data_type === 'integer';
 }

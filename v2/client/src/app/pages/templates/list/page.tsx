@@ -59,7 +59,7 @@ export function TemplatesListPage() {
         <ListMessage>
           <ErrorState
             title="Could not load templates"
-            message="We couldn't retrieve your templates. Please check your connection and try again."
+            message="Couldn't load your templates. Check your connection and try again."
             onRetry={() => void refetch()}
             isRetrying={isFetching}
           />

@@ -28,6 +28,7 @@ const emptyValues: DeviceEditFormValues = {
   location_id: '',
 };
 
+/** Edit-device dialog form. Only the fields that changed are sent. */
 export function useDeviceEdit() {
   const { organisation } = useOrganisationContext();
 
@@ -83,7 +84,7 @@ export function useDeviceEdit() {
       toast({ variant: 'success', title: 'Device updated' });
     } catch (cause: unknown) {
       form.setError('root', {
-        message: getErrorMessage(cause, 'Unable to save device.'),
+        message: getErrorMessage(cause, "Couldn't save device."),
       });
     }
   };

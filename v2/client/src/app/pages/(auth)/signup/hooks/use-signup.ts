@@ -9,6 +9,7 @@ import type { SignupInput } from '@/app/pages/(auth)/signup/schemas/signup-schem
 import { useState } from 'react';
 import { useNavigate, useSearchParams } from 'react-router-dom';
 
+/** Sign-up form submission. Keeps the invitation and the return path across the flow. */
 export function useSignup() {
   const navigate = useNavigate();
 
@@ -17,6 +18,8 @@ export function useSignup() {
   const { invitationId, next, authQuery } = getAuthFlowParams(searchParams, '/organisation/setup');
 
   const [submitError, setSubmitError] = useState<string>();
+
+  const callbackURL = `${window.location.origin}${next}`;
 
   const onSubmit = async (data: SignupInput) => {
     setSubmitError(undefined);
@@ -31,7 +34,7 @@ export function useSignup() {
           getAuthErrorMessage(
             result.error,
             'Too many attempts. Wait a minute and try again.',
-            'Unable to create your account.',
+            "Couldn't create your account.",
           ),
         );
 
@@ -43,9 +46,9 @@ export function useSignup() {
       void navigate('/check-email', { state });
     } catch (cause) {
       logAuthFailure(cause);
-      setSubmitError('Unable to create your account.');
+      setSubmitError("Couldn't create your account.");
     }
   };
 
-  return { onSubmit, submitError, invitationId, authQuery };
+  return { onSubmit, submitError, setSubmitError, invitationId, authQuery, callbackURL };
 }

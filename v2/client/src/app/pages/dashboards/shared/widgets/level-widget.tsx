@@ -52,7 +52,6 @@ export function LevelWidget({ presentation, result }: WidgetViewProps) {
             </svg>
           )}
         </div>
-        {/* Glass highlight */}
         <div className="pointer-events-none absolute inset-y-2 left-1.5 w-1.5 rounded-full bg-white/25" />
         {thresholdMarks(presentation, range).map((mark) => (
           <span

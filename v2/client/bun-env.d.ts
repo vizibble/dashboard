@@ -13,6 +13,11 @@ declare module '*.png' {
   export default path;
 }
 
+declare module '*.webp' {
+  const path: `${string}.webp`;
+  export default path;
+}
+
 declare module '*.css' {}
 
 declare module '*.module.css' {

@@ -11,9 +11,9 @@ export const emailQueue = new Queue<EmailJob>(EMAIL_QUEUE_NAME, {
   defaultJobOptions: {
     attempts: 5,
     backoff: { type: 'exponential', delay: 5_000 },
-    // Jobs carry one-time links, so they are not kept after delivery
+    // Remove immediately on complete; keep failed for at most 1 hour (max 10 jobs)
     removeOnComplete: true,
-    removeOnFail: { age: 24 * 60 * 60 },
+    removeOnFail: { age: 3600, count: 10 },
   },
 });
 

@@ -1,6 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { authClient } from '@/app/pages/(auth)/client';
+import { friendlyMessage, UserMessageError } from '@/app/shared/utils/error-message';
 
 /** Public details (e.g. name) of the OAuth client requesting consent. */
 export function useOAuthClient(clientId: string) {
@@ -12,7 +13,9 @@ export function useOAuthClient(clientId: string) {
       });
 
       if (result.error || !result.data) {
-        throw new Error(result.error?.message ?? 'Unable to identify this application.');
+        throw new UserMessageError(
+          friendlyMessage(result.error?.message, result.error?.status, "Couldn't identify this app."),
+        );
       }
 
       return result.data;

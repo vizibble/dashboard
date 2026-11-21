@@ -18,6 +18,7 @@ const MotionTableRow = motion.create(TableRow);
 /** Above this, insert/remove fades are skipped: they stop reading as feedback and start costing frames. */
 const ANIMATED_ROW_LIMIT = 100;
 
+/** A table column: its header and how to render the cell for each row. */
 export type DataTableColumn<T> = {
   id: string;
   header: React.ReactNode;
@@ -61,13 +62,13 @@ export function DataTable<T>({ columns, rows, getRowId, getRowHref, className }:
   };
 
   return (
-    <Table className={cn('min-w-120', className)}>
+    <Table className={cn('sm:min-w-120', className)}>
       <TableHeader className="bg-muted/50">
         <TableRow className="hover:bg-transparent">
           {columns.map((column) => (
             <TableHead
               key={column.id}
-              className={cn('text-muted-foreground h-9 px-4 text-xs', column.className)}
+              className={cn('text-muted-foreground h-10 px-4 text-xs', column.className)}
             >
               {column.header}
             </TableHead>
@@ -87,7 +88,10 @@ export function DataTable<T>({ columns, rows, getRowId, getRowHref, className }:
               className={cn('group', getRowHref && 'hover:bg-muted/50 cursor-pointer transition-colors')}
             >
               {columns.map((column) => (
-                <TableCell key={column.id} className={cn('px-4 py-2.5', column.className)}>
+                <TableCell
+                  key={column.id}
+                  className={cn('px-4 py-3 max-sm:whitespace-normal', column.className)}
+                >
                   {column.cell(row)}
                 </TableCell>
               ))}

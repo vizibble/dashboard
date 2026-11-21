@@ -43,6 +43,7 @@ function DropdownMenuContent({
   className,
   sideOffset = 4,
   side = 'bottom',
+  collisionPadding = 8,
   children,
   ...props
 }: React.ComponentProps<typeof DropdownMenuPrimitive.Content>) {
@@ -59,14 +60,14 @@ function DropdownMenuContent({
             forceMount
             side={side}
             sideOffset={sideOffset}
-            asChild
+            collisionPadding={collisionPadding}
+            className={cn(
+              'bg-popover text-popover-foreground z-50 max-h-[min(28rem,calc(100dvh-2rem))] min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border p-1 shadow-md',
+              className,
+            )}
             {...props}
           >
             <motion.div
-              className={cn(
-                'bg-popover text-popover-foreground z-50 max-h-[min(28rem,calc(100dvh-2rem))] min-w-[8rem] origin-(--radix-dropdown-menu-content-transform-origin) overflow-x-hidden overflow-y-auto rounded-md border p-1 shadow-md',
-                className,
-              )}
               initial={{ opacity: 0, scale: 0.96, ...from }}
               animate={{
                 opacity: 1,

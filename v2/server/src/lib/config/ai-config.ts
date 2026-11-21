@@ -34,6 +34,8 @@ function build() {
     VIZIBBLE_API_URL: apiUrl,
     VERA_ENCRYPTION_KEY: ai.encryptionKey,
     AI_MODEL: optional('AI_MODEL') ?? 'gpt-5.5',
+    /** Optional cheaper model for short messages. When unset, every message uses AI_MODEL. */
+    AI_MODEL_FAST: optional('AI_MODEL_FAST'),
     OPENAI_API_KEY: ai.whatsapp.enabled ? ai.whatsapp.openaiApiKey : undefined,
     WHATSAPP_PHONE_NUMBER_ID: ai.whatsapp.enabled ? ai.whatsapp.phoneNumberId : '',
     WHATSAPP_ACCESS_TOKEN: ai.whatsapp.enabled ? ai.whatsapp.accessToken : '',

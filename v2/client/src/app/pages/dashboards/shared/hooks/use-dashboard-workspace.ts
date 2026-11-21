@@ -78,6 +78,7 @@ export function useDashboardWorkspaceState(target: DashboardTarget) {
   };
 }
 
+/** Dashboard workspace state shared with descendants through context. */
 export type DashboardWorkspaceState = ReturnType<typeof useDashboardWorkspaceState> & {
   /** Full-screen (TV) view; null where the browser can't do it. */
   fullscreen: { target: (element: HTMLElement | null) => void; active: boolean; toggle: () => void } | null;

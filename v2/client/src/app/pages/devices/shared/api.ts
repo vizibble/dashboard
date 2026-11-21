@@ -8,6 +8,7 @@ export function getDevices(organisationId: string, signal?: AbortSignal) {
   return api.get(buildPath(routes.devices.collection, { organisationId }), deviceSchema.array(), { signal });
 }
 
+/** Server-side device filter: by location or by template. */
 export type DeviceFilter = { location_id: string } | { template_id: string };
 
 export function getFilteredDevices(organisationId: string, filter: DeviceFilter, signal?: AbortSignal) {

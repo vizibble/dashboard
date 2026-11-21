@@ -1,6 +1,6 @@
 import { useCallback, useMemo } from 'react';
 
-import type { ChartTheme } from '@/app/pages/dashboards/shared/lib/chart-theme';
+import { CHART_MOTION, chartTooltip, type ChartTheme } from '@/app/pages/dashboards/shared/lib/chart-theme';
 import { formatValue, formatValueParts } from '@/app/pages/dashboards/shared/lib/format';
 import { EChart } from '@/app/pages/dashboards/shared/widgets/echart';
 import type { WidgetViewProps } from '@/app/pages/dashboards/shared/widgets/types';
@@ -36,14 +36,11 @@ export function DonutWidget({ presentation, result }: WidgetViewProps) {
 
   const option = useCallback(
     (theme: ChartTheme) => ({
-      animation: false,
+      ...CHART_MOTION,
       color: theme.series,
       tooltip: {
         trigger: 'item',
-        confine: true,
-        backgroundColor: theme.background,
-        borderColor: theme.border,
-        textStyle: { color: theme.text, fontSize: 12 },
+        ...chartTooltip(theme),
         valueFormatter: (value: unknown) =>
           formatValue(typeof value === 'number' ? value : null, result.metric, presentation),
       },

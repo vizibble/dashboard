@@ -7,7 +7,7 @@ import { getErrorMessage } from '@/app/shared/utils/error-message';
 
 const COPIED_RESET_MS = 2000;
 
-/** Copying the connector address, and disconnecting an app behind a confirm. */
+/** Copies the connector address and disconnects an app after confirmation. */
 export function useAiClients(mcpUrl: string) {
   const [copied, setCopied] = useState(false);
 

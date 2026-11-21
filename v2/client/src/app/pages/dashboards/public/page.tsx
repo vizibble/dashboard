@@ -97,7 +97,7 @@ function PublicDashboardContent({ token }: { token: string }) {
 
       {dashboard.widgets.length === 0 ? (
         <div className="flex min-h-64 flex-col items-center justify-center px-4 text-center">
-          <h2 className="text-base font-medium">No information to display</h2>
+          <h2 className="text-base font-medium">Nothing to show yet</h2>
           <p className="text-muted-foreground mt-1 max-w-sm text-sm">
             There is no data available on this dashboard yet.
           </p>

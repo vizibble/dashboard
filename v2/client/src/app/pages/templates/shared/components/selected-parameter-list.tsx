@@ -11,7 +11,7 @@ export function SelectedParameterList({ parameters }: { parameters: TemplatePara
   if (parameters.length === 0) {
     return (
       <div className="border-border/80 text-muted-foreground flex flex-col items-center justify-center rounded-lg border border-dashed px-4 py-8 text-center">
-        <p className="text-sm font-medium">No parameters selected</p>
+        <p className="text-sm font-medium">No readings selected</p>
         <p className="text-muted-foreground/80 mt-0.5 text-xs">
           Type above to search catalogue metrics or create custom ones.
         </p>

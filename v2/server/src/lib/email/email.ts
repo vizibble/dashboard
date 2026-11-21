@@ -71,7 +71,7 @@ const brand = {
 
 // Host a 112x112 PNG (rounded corners baked in, under ~10 KB) on your own domain.
 // Displayed at 36x36 so it stays sharp on retina screens.
-const LOGO_URL = process.env.EMAIL_LOGO_URL ?? 'https://vizibble.com/email/logo-112.png';
+const LOGO_URL = new URL('/email/logo-112.png', env.FRONTEND_URL).toString();
 
 const FONT_STACK = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 

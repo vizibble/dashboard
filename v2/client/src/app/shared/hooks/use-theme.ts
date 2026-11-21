@@ -1,5 +1,6 @@
 import { useCallback, useEffect, useState } from 'react';
 
+/** Colour theme: light or dark. */
 export type Theme = 'light' | 'dark';
 
 const STORAGE_KEY = 'theme';
@@ -21,6 +22,7 @@ function getInitialTheme(): Theme {
   return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
 }
 
+/** Current colour theme with a toggle. Applies the `dark` class and remembers the choice in localStorage. */
 export function useTheme() {
   const [theme, setTheme] = useState<Theme>(getInitialTheme);
 

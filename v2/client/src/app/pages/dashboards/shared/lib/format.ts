@@ -46,6 +46,7 @@ export function formatValueParts(
   return { text, unit: full === text ? null : full.slice(text.length).trim() };
 }
 
+/** Formats a time in the given IANA timezone, with the date unless `withDate` is false. */
 export function formatTimestamp(value: Date, timezone: string | undefined, withDate = true) {
   const options: Intl.DateTimeFormatOptions = {
     timeZone: timezone,
@@ -61,6 +62,7 @@ export function formatTimestamp(value: Date, timezone: string | undefined, withD
   return new Intl.DateTimeFormat(undefined, options).format(value);
 }
 
+/** Relative time such as "5 minutes ago", or "Never" when there is no value. */
 export function formatRelative(value: Date | null) {
   if (!value) {
     return 'Never';

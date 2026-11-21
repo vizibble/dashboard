@@ -28,7 +28,7 @@ export function useInvitationActions() {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to resend invitation',
+        title: "Couldn't resend invitation",
         description: getErrorMessage(cause),
       });
     }
@@ -45,7 +45,7 @@ export function useInvitationActions() {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to cancel invitation',
+        title: "Couldn't cancel invitation",
         description: getErrorMessage(cause),
       });
     }

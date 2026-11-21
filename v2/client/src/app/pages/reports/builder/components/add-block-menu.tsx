@@ -28,13 +28,7 @@ export function AddBlockMenu({
           <PlusIcon /> Add block
         </Button>
       </DropdownMenuTrigger>
-      <DropdownMenuContent
-        side="bottom"
-        align="start"
-        avoidCollisions={false}
-        collisionPadding={16}
-        className="max-h-[min(28rem,var(--radix-dropdown-menu-content-available-height))] w-72 overflow-y-auto"
-      >
+      <DropdownMenuContent side="bottom" align="start" collisionPadding={16} className="w-72 overflow-y-auto">
         {BLOCK_GROUPS.map((group, index) => (
           <Fragment key={group.label}>
             {index > 0 && <DropdownMenuSeparator />}

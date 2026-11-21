@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { idSchema, metricKeySchema, timestampSchema } from './common';
 import type { DashboardDetail, TimeRange, WidgetInput } from './dashboards';
 import { aggregations, bucketSizes, metricDataTypes, timeRanges } from './dashboards';
+import { computeFormulaValue } from './metric-formula';
 
 // Requests
 
@@ -175,6 +176,9 @@ type WidgetConfig = Pick<
   | 'type'
   | 'metric_key'
   | 'aggregation'
+  | 'metrics'
+  | 'formula'
+  | 'unit_override'
   | 'bucket_size'
   | 'split_by_device'
   | 'compare_previous'
@@ -314,9 +318,8 @@ function positionMetrics(widget: WidgetConfig) {
 }
 
 /**
- * Turns a widget into an analytics query. Widgets inherit the dashboard scope, filters and
- * time range unless they set their own, so changing a dashboard filter updates every
- * widget that hasn't overridden it.
+ * Builds one analytics query for the widget's primary metric.  Multi-metric
+ * widgets call `buildWidgetQueries` instead to fan out one query per alias.
  */
 export function buildWidgetQuery(
   id: string,
@@ -324,21 +327,141 @@ export function buildWidgetQuery(
   dashboard: DashboardOwner,
   filters: DashboardFilters,
 ): AnalyticsQuery {
+  const metricKey = widget.metric_key ?? widget.metrics?.[0]?.metric_key ?? '';
+
+  const aggregation = widget.aggregation ?? widget.metrics?.[0]?.aggregation ?? 'latest';
+
   return {
     id,
     scope: widgetScope(widget.sources ?? [], dashboard),
-    metric_key: widget.metric_key,
-    aggregation: widget.aggregation,
+    metric_key: metricKey,
+    aggregation,
     mode: queryMode(widget),
     bucket_size: widget.bucket_size ?? 'auto',
     split_by_device: SINGLE_VALUE_TYPES.includes(widget.type) ? false : (widget.split_by_device ?? true),
     // Only a headline value with a calculation has a previous period to compare with.
     compare_previous:
       widget.type === 'kpi' &&
-      widget.aggregation !== 'latest' &&
-      widget.aggregation !== 'raw' &&
+      aggregation !== 'latest' &&
+      aggregation !== 'raw' &&
       (widget.compare_previous ?? true),
     ...positionMetrics(widget),
     ...widgetTime(widget, filters),
   };
+}
+
+/**
+ * Builds one query per metric alias for multi-metric widgets.  Each query ID
+ * uses the pattern `${widgetId}:${alias}` so results can be matched back to
+ * their variable after the batch resolves.
+ *
+ * Falls back to a single query for legacy single-metric widgets so callers can
+ * always use this function without branching on the widget type.
+ */
+export function buildWidgetQueries(
+  id: string,
+  widget: WidgetConfig,
+  dashboard: DashboardOwner,
+  filters: DashboardFilters,
+): AnalyticsQuery[] {
+  const metrics = widget.metrics;
+
+  if (!metrics || metrics.length === 0) {
+    return [buildWidgetQuery(id, widget, dashboard, filters)];
+  }
+
+  const scope = widgetScope(widget.sources ?? [], dashboard);
+
+  const mode = queryMode(widget);
+
+  const time = widgetTime(widget, filters);
+
+  const splitByDevice = SINGLE_VALUE_TYPES.includes(widget.type) ? false : (widget.split_by_device ?? true);
+
+  return metrics.map((m) => ({
+    id: `${id}:${m.alias}`,
+    scope,
+    metric_key: m.metric_key,
+    aggregation: m.aggregation,
+    mode,
+    bucket_size: widget.bucket_size ?? 'auto',
+    split_by_device: splitByDevice,
+    compare_previous: false,
+    latitude_metric: null,
+    longitude_metric: null,
+    ...time,
+  }));
+}
+
+// ---------------------------------------------------------------------------
+// Client-side formula evaluation helpers
+// ---------------------------------------------------------------------------
+
+/**
+ * Given the raw batch results for a multi-metric widget, evaluates the formula
+ * over every time bucket and returns a synthesised `AnalyticsResult` whose
+ * `series` and `values` contain the computed numbers.
+ *
+ * Returns `null` when any sub-result is missing or the formula is empty.
+ */
+export function applyWidgetFormula(
+  widgetId: string,
+  formula: string,
+  metrics: Array<{ alias: string; multiplier?: number | null; offset?: number | null }>,
+  results: AnalyticsResult[],
+): AnalyticsResult | null {
+  if (!formula.trim() || metrics.length === 0) {return null;}
+
+  // Index sub-results by alias for quick lookup.
+  const byAlias = new Map<string, AnalyticsResult>();
+
+  for (const metric of metrics) {
+    const result = results.find((r) => r.id === `${widgetId}:${metric.alias}`);
+
+    if (result) {byAlias.set(metric.alias, result);}
+  }
+
+  if (byAlias.size === 0) {return null;}
+
+  // Use the first sub-result's range/metric metadata as the template for the
+  // synthesised result — the formula widget inherits the time window.
+  const template = byAlias.values().next().value as AnalyticsResult;
+
+  // Summary mode: one value per device (or one overall).
+  if (template.values.length > 0) {
+    const values = template.values.map((point) => {
+      const derived = computeFormulaValue(formula, metrics, (alias) => {
+        const sub = byAlias.get(alias);
+
+        const raw = sub?.values.find((v) => v.device_id === point.device_id)?.value ?? null;
+
+        return typeof raw === 'number' ? raw : null;
+      });
+
+      return { ...point, value: derived };
+    });
+
+    return { ...template, id: widgetId, values, series: [] };
+  }
+
+  // Series mode: evaluate formula per time bucket across all series.
+  const derivedSeries = template.series.map((s) => {
+    const points = s.points.map((point) => {
+      const derived = computeFormulaValue(formula, metrics, (alias) => {
+        const sub = byAlias.get(alias);
+
+        const matchedSeries = sub?.series.find((ss) => ss.device_id === s.device_id);
+
+        const raw = matchedSeries?.points.find((p) => p.t.getTime() === point.t.getTime())?.value ?? null;
+
+        return typeof raw === 'number' ? raw : null;
+      });
+
+      return { ...point, value: derived };
+    });
+
+    return { ...s, points };
+  });
+
+  return { ...template, id: widgetId, series: derivedSeries, values: [] };
 }

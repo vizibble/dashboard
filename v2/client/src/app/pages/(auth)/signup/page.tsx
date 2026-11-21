@@ -4,6 +4,7 @@ import type * as React from 'react';
 import { useForm } from 'react-hook-form';
 import { Link } from 'react-router-dom';
 
+import { GoogleSignInButton } from '@/app/pages/(auth)/shared/components/google-sign-in-button';
 import { PasswordInput } from '@/app/pages/(auth)/shared/components/password-input';
 import { useSignup } from '@/app/pages/(auth)/signup/hooks/use-signup';
 import { signupSchema, type SignupInput } from '@/app/pages/(auth)/signup/schemas/signup-schema';
@@ -28,7 +29,7 @@ export function SignupForm({ className, ...props }: React.ComponentProps<'form'>
     mode: 'onBlur',
   });
 
-  const { onSubmit, submitError, authQuery } = useSignup();
+  const { onSubmit, submitError, setSubmitError, authQuery, callbackURL } = useSignup();
 
   return (
     <form
@@ -37,17 +38,23 @@ export function SignupForm({ className, ...props }: React.ComponentProps<'form'>
       noValidate
       {...props}
     >
-      {/* Heading */}
       <div className="space-y-1.5">
         <h1 className="text-2xl font-semibold tracking-tight">Create your account</h1>
         <p className="text-muted-foreground text-sm">It takes less than a minute.</p>
       </div>
 
-      {/* Global error banner */}
       {submitError && <StatusBanner variant="destructive">{submitError}</StatusBanner>}
 
+      <GoogleSignInButton callbackURL={callbackURL} onError={setSubmitError} disabled={isSubmitting} />
+
+      <div className="relative flex items-center justify-center">
+        <div className="border-border w-full border-t" />
+        <span className="bg-background text-muted-foreground absolute px-3 text-xs tracking-wider uppercase">
+          Or continue with email
+        </span>
+      </div>
+
       <FieldGroup>
-        {/* Full name */}
         <Field>
           <FieldLabel htmlFor="name">Full name</FieldLabel>
           <Input
@@ -66,7 +73,6 @@ export function SignupForm({ className, ...props }: React.ComponentProps<'form'>
           )}
         </Field>
 
-        {/* Email */}
         <Field>
           <FieldLabel htmlFor="email">Email</FieldLabel>
           <Input
@@ -85,7 +91,6 @@ export function SignupForm({ className, ...props }: React.ComponentProps<'form'>
           )}
         </Field>
 
-        {/* Password */}
         <Field>
           <FieldLabel htmlFor="password">Password</FieldLabel>
           <PasswordInput
@@ -104,7 +109,6 @@ export function SignupForm({ className, ...props }: React.ComponentProps<'form'>
           )}
         </Field>
 
-        {/* Submit */}
         <Field>
           <Button type="submit" size="lg" className="w-full" disabled={isSubmitting}>
             {isSubmitting ? (
@@ -116,6 +120,25 @@ export function SignupForm({ className, ...props }: React.ComponentProps<'form'>
               'Create account'
             )}
           </Button>
+
+          <p className="text-muted-foreground px-2 text-center text-[11px] leading-normal">
+            By creating an account, you agree to our{' '}
+            <Link
+              to="/terms"
+              className="text-foreground hover:text-foreground/80 underline underline-offset-2"
+            >
+              Terms of Service
+            </Link>{' '}
+            and acknowledge our{' '}
+            <Link
+              to="/privacy"
+              className="text-foreground hover:text-foreground/80 underline underline-offset-2"
+            >
+              Privacy Policy
+            </Link>
+            .
+          </p>
+
           <FieldDescription className="text-center">
             Already have an account?{' '}
             <Link

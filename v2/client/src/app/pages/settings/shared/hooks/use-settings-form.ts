@@ -30,7 +30,7 @@ export function useSettingsForm(settings: OrganisationSettings) {
       form.reset(toFormValues(saved));
       toast({ variant: 'success', title: 'Settings saved' });
     } catch (cause: unknown) {
-      form.setError('root', { message: getErrorMessage(cause, 'Unable to save settings.') });
+      form.setError('root', { message: getErrorMessage(cause, "Couldn't save settings.") });
     }
   };
 

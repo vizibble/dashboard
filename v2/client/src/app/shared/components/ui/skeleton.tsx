@@ -3,6 +3,10 @@ import type * as React from 'react';
 
 export function Skeleton({ className, ...props }: React.ComponentProps<'div'>) {
   return (
-    <div data-slot="skeleton" className={cn('bg-muted/70 animate-pulse rounded-md', className)} {...props} />
+    <div
+      data-slot="skeleton"
+      className={cn('bg-muted/70 animate-shimmer rounded-md', className)}
+      {...props}
+    />
   );
 }

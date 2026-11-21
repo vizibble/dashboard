@@ -2,6 +2,7 @@ import axios, { type AxiosError, type AxiosRequestConfig, type AxiosResponse } f
 import type { z } from 'zod';
 
 import { API_BASE_URL } from '@/app/shared/utils/config';
+import { friendlyMessage, UserMessageError } from '@/app/shared/utils/error-message';
 
 type ApiRequestConfig = AxiosRequestConfig;
 
@@ -10,7 +11,7 @@ type ApiClientErrorOptions = {
   code?: string;
 };
 
-export class ApiClientError extends Error {
+export class ApiClientError extends UserMessageError {
   readonly status?: number;
   readonly code?: string;
   constructor(message: string, options: ApiClientErrorOptions = {}) {
@@ -25,29 +26,26 @@ function isRecord(value: unknown): value is Record<string, unknown> {
   return typeof value === 'object' && value !== null && !Array.isArray(value);
 }
 
-function getPayloadMessage(payload: unknown, fallback: string): string {
+function getPayloadMessage(payload: unknown): string | undefined {
   if (!isRecord(payload)) {
-    return fallback;
+    return undefined;
   }
-  if (typeof payload.error === 'string' && payload.error.trim()) {
+  if (typeof payload.error === 'string') {
     return payload.error;
   }
-  if (typeof payload.message === 'string' && payload.message.trim()) {
-    return payload.message;
-  }
 
-  return fallback;
+  return typeof payload.message === 'string' ? payload.message : undefined;
 }
 
 function getAxiosErrorMessage(error: AxiosError): string {
   if (error.response) {
-    return getPayloadMessage(error.response.data, `Request failed with status ${error.response.status}.`);
+    return friendlyMessage(getPayloadMessage(error.response.data), error.response.status);
   }
   if (error.code === 'ECONNABORTED' || error.code === 'ETIMEDOUT') {
-    return 'The request timed out.';
+    return 'This is taking too long. Try again.';
   }
 
-  return 'Unable to reach the server. Check your connection and try again.';
+  return "Can't reach Vizibble. Check your connection and try again.";
 }
 
 const apiClient = axios.create({
@@ -81,7 +79,7 @@ async function apiRequest<T>(config: ApiRequestConfig, schema?: z.ZodType<T>): P
     return undefined as T;
   }
   if (!isRecord(response.data) || !('data' in response.data)) {
-    throw new ApiClientError('The server returned an invalid response.', {
+    throw new ApiClientError('Something went wrong. Please try again.', {
       status: response.status,
     });
   }
@@ -97,7 +95,7 @@ async function apiRequest<T>(config: ApiRequestConfig, schema?: z.ZodType<T>): P
       `Response from ${config.method} ${config.url} violates the API contract`,
       result.error.issues,
     );
-    throw new ApiClientError('The server returned an unexpected response.', {
+    throw new ApiClientError('Something went wrong. Please try again.', {
       status: response.status,
       code: 'CONTRACT_VIOLATION',
     });

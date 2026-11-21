@@ -48,8 +48,8 @@ export const BLOCK_LABELS: Record<ReportBlockType, { label: string; description:
   table: { label: 'Table', description: 'One row per device' },
   device_status: { label: 'Device status', description: 'Counts of online and offline devices' },
   button: { label: 'Button', description: 'Link to a dashboard or page' },
-  divider: { label: 'Divider', description: 'Horizontal rule' },
-  spacer: { label: 'Spacer', description: 'Vertical space' },
+  divider: { label: 'Divider', description: 'A line between sections' },
+  spacer: { label: 'Spacer', description: 'Empty space' },
 };
 
 export const RUN_STATUS: Record<
@@ -72,6 +72,7 @@ export const RUN_TRIGGER_LABELS: Record<ReportRunTrigger, string> = {
 
 const ACTIVE_RUN_STATUSES: readonly ReportRunStatus[] = ['queued', 'rendering', 'sending'];
 
+/** Whether a report run is still in progress. */
 export function isRunActive(run: Pick<ReportRun, 'status'>) {
   return ACTIVE_RUN_STATUSES.includes(run.status);
 }

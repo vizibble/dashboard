@@ -42,7 +42,6 @@ export function ThermometerWidget({ presentation, result }: WidgetViewProps) {
       aria-label={`${presentation.title}: ${formatValue(value, result.metric, presentation)}`}
     >
       <div className="flex h-full max-h-60 items-stretch gap-1.5 py-1">
-        {/* Scale */}
         <div className="relative w-8 pb-8">
           <div className="relative h-full">
             {ticks.map((tick) => (
@@ -58,7 +57,6 @@ export function ThermometerWidget({ presentation, result }: WidgetViewProps) {
           </div>
         </div>
         <div className="flex flex-col items-center">
-          {/* Tube */}
           <div className="bg-muted ring-border relative w-4 flex-1 overflow-hidden rounded-t-full ring-1 ring-inset">
             <div
               className="absolute inset-x-0 bottom-0 transition-[height] duration-700 ease-out motion-reduce:transition-none"
@@ -74,7 +72,6 @@ export function ThermometerWidget({ presentation, result }: WidgetViewProps) {
             ))}
             <span className="pointer-events-none absolute inset-y-1.5 left-1 w-0.5 rounded-full bg-white/35" />
           </div>
-          {/* Bulb */}
           <div
             className="ring-muted relative -mt-1.5 size-8 shrink-0 rounded-full ring-4"
             style={{ background: value === null ? 'var(--muted)' : color }}

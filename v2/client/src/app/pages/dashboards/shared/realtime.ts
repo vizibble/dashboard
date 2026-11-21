@@ -101,10 +101,12 @@ export function watchOrganisationTelemetry(organisationId: string, listener: Not
   };
 }
 
+/** Whether the live connection is up. */
 export function isRealtimeConnected() {
   return socket?.connected ?? false;
 }
 
+/** Subscribes to live connection changes. Returns the function that unsubscribes. */
 export function onRealtimeStatus(listener: () => void) {
   statusListeners.add(listener);
 

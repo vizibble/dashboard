@@ -61,7 +61,7 @@ export function DevicesListPage() {
         <ListMessage>
           <ErrorState
             title="Could not load devices"
-            message="We couldn't retrieve your devices. Please check your connection and try again."
+            message="Couldn't load your devices. Check your connection and try again."
             onRetry={() => void refetch()}
             isRetrying={isFetching}
           />

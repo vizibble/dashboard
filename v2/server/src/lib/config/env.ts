@@ -117,7 +117,11 @@ function getAiIntegrations() {
     // The public MCP address AI clients use (audience of the access tokens we issue).
     mcpUrl: getOptional('VERA_MCP_URL') ?? `${getEnv('BETTER_AUTH_URL').replace(/\/+$/, '')}/mcp`,
     // Where the WhatsApp worker reaches Vera over the internal network.
-    veraUrl: (getOptional('VERA_INTERNAL_URL') ?? 'http://127.0.0.1:4101').replace(/\/+$/, ''),
+    // Defaults to internal path on the same server instance.
+    veraUrl: (getOptional('VERA_INTERNAL_URL') ?? `http://127.0.0.1:${getEnv('PORT')}/internal`).replace(
+      /\/+$/,
+      '',
+    ),
     serviceToken,
     encryptionKey: keyIsValid ? explicitKey : derive('ai:encryption-key:v1'),
     // Shown to users while linking WhatsApp; only when WhatsApp is actually usable.
@@ -143,6 +147,8 @@ export const env = {
   // Authentication
   BETTER_AUTH_URL: getEnv('BETTER_AUTH_URL'),
   BETTER_AUTH_SECRET: getEnv('BETTER_AUTH_SECRET'),
+  GOOGLE_CLIENT_ID: getOptional('GOOGLE_CLIENT_ID'),
+  GOOGLE_CLIENT_SECRET: getOptional('GOOGLE_CLIENT_SECRET'),
 
   // Redis
   REDIS_URL: getEnv('REDIS_URL'),

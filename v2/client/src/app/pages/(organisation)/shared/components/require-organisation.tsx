@@ -6,7 +6,7 @@ import type { OrganisationContextValue, OrganisationSummary } from '@/app/pages/
 import { organisationContext } from '@/app/pages/(organisation)/context';
 import { ErrorState } from '@/app/shared/components/states/error-state';
 import { LoadingState } from '@/app/shared/components/states/loading-state';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { friendlyMessage, getErrorMessage, UserMessageError } from '@/app/shared/utils/error-message';
 
 type GateState =
   | { status: 'loading' }
@@ -17,7 +17,7 @@ type GateState =
 async function fetchRole(organizationId: string): Promise<string> {
   const member = await unwrap(
     authClient.organization.getActiveMemberRole({ query: { organizationId } }),
-    'Unable to load your organisation role.',
+    "Couldn't load your role.",
   );
 
   return member.role;
@@ -34,10 +34,7 @@ export function RequireOrganisation() {
     async function checkOrganisation() {
       setState({ status: 'loading' });
       try {
-        const organisations = await unwrap(
-          authClient.organization.list(),
-          'Unable to load your organisation membership.',
-        );
+        const organisations = await unwrap(authClient.organization.list(), "Couldn't load your membership.");
 
         if (!active) {
           return;
@@ -69,7 +66,7 @@ export function RequireOrganisation() {
         }
         setState({
           status: 'error',
-          message: getErrorMessage(cause, 'Unable to check organisation access.'),
+          message: getErrorMessage(cause, "Couldn't check your access."),
         });
       }
     }
@@ -128,7 +125,9 @@ export function RequireOrganisation() {
         });
 
         if (result.error) {
-          throw new Error(result.error.message || 'Unable to leave the organisation.');
+          throw new UserMessageError(
+            friendlyMessage(result.error.message, result.error.status, "Couldn't leave the organisation."),
+          );
         }
         setAttempt((value) => value + 1);
       },

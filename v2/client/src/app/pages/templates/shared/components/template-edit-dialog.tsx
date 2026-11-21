@@ -41,7 +41,7 @@ export function TemplateEditDialog() {
             </FieldLabel>
             <Input
               id="template-name"
-              // eslint-disable-next-line jsx-a11y/no-autofocus
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- the dialog opens for this one field.
               autoFocus
               placeholder="e.g. Knitting machine, Cold room sensor"
               maxLength={160}

@@ -12,6 +12,7 @@ export function filtersFromDashboard(dashboard: DashboardDetail): DashboardFilte
   };
 }
 
+/** True when a custom time range is chosen but its start or end is missing. */
 export function isCustomRangeIncomplete(filters: DashboardFilters) {
   return filters.timeRange === 'custom' && (!filters.timeFrom || !filters.timeTo);
 }

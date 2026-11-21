@@ -148,7 +148,7 @@ export function useAlertBuilder(initialDraft: AlertDraft, alertId: string | unde
 
       return alert.id;
     } catch (cause) {
-      toast({ variant: 'destructive', title: 'Unable to save alert', description: getErrorMessage(cause) });
+      toast({ variant: 'destructive', title: "Couldn't save alert", description: getErrorMessage(cause) });
 
       return null;
     }
@@ -169,7 +169,7 @@ export function useAlertBuilder(initialDraft: AlertDraft, alertId: string | unde
         description: 'Check your inbox for the [Test] alert.',
       });
     } catch (cause) {
-      toast({ variant: 'destructive', title: 'Unable to send test', description: getErrorMessage(cause) });
+      toast({ variant: 'destructive', title: "Couldn't send test", description: getErrorMessage(cause) });
     }
   };
 
@@ -200,4 +200,5 @@ export function useAlertBuilder(initialDraft: AlertDraft, alertId: string | unde
   };
 }
 
+/** The alert builder screen state: the draft plus the save and test actions. */
 export type AlertBuilder = ReturnType<typeof useAlertBuilder>;

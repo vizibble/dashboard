@@ -26,6 +26,7 @@ interface CreatedDeviceState {
   key: string;
 }
 
+/** Add-device dialog form and submission. */
 export function useDeviceCreate() {
   const navigate = useNavigate();
 
@@ -80,7 +81,7 @@ export function useDeviceCreate() {
       toast({ variant: 'success', title: 'Device added' });
     } catch (cause: unknown) {
       form.setError('root', {
-        message: getErrorMessage(cause, 'Unable to add the device.'),
+        message: getErrorMessage(cause, "Couldn't add the device."),
       });
     }
   };

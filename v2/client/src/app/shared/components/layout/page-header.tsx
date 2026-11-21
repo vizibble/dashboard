@@ -13,6 +13,7 @@ import {
 import { Popover, PopoverContent, PopoverTrigger } from '@/app/shared/components/ui/popover';
 import { cn } from '@/app/shared/utils/cn';
 
+/** An entry in the page header overflow menu. */
 export type PageMenuItem = {
   label: string;
   icon?: Icon;
@@ -56,7 +57,7 @@ export function PageHeader({
   return (
     <header
       className={cn(
-        'bg-background/95 sticky top-0 z-20 -mx-4 border-b px-4 py-2.5 backdrop-blur sm:-mx-6 sm:px-6 sm:py-3 lg:-mx-8 lg:px-8',
+        'bg-background/95 sticky top-0 z-20 -mx-4 border-b px-4 py-3 backdrop-blur sm:-mx-6 sm:px-6 sm:py-4 lg:-mx-8 lg:px-8 [@media(max-height:32rem)]:static',
         className,
       )}
     >
@@ -77,13 +78,13 @@ export function PageHeader({
       <div className="flex items-start justify-between gap-3 sm:items-center sm:gap-4">
         <div className="min-w-0 flex-1">
           <div className="flex min-w-0 flex-wrap items-center gap-x-2.5 gap-y-1">
-            <h1 className="text-foreground max-w-full min-w-0 truncate text-lg leading-tight font-semibold tracking-tight sm:text-xl">
+            <h1 className="text-foreground max-w-full min-w-0 truncate text-xl leading-tight font-semibold tracking-tight sm:text-2xl">
               {titleContent ?? title}
             </h1>
             {status}
           </div>
           {description && (
-            <p className="text-muted-foreground mt-0.5 line-clamp-2 text-sm text-pretty lg:line-clamp-1">
+            <p className="text-muted-foreground mt-1 line-clamp-2 text-sm text-pretty lg:line-clamp-1">
               {description}
             </p>
           )}

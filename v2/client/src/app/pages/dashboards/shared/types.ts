@@ -30,7 +30,10 @@ export type {
   WidgetType,
 } from '@vizibble/shared/dashboards';
 
-/** Where a dashboard lives. Organisation dashboards have no target; template dashboards span the template's devices. */
+/**
+ * Where a dashboard lives. Organisation dashboards have no target; template dashboards span the
+ * template's devices.
+ */
 export type DashboardTarget =
   | { scope: 'organisation' }
   | { scope: 'location'; locationId: string }

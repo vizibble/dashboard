@@ -30,7 +30,7 @@ function RightNow({ devices }: { devices: NonNullable<AlertBuilder['check']['res
         )}
       </div>
       {devices.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No devices report this parameter yet.</p>
+        <p className="text-muted-foreground text-sm">No devices send this reading yet.</p>
       ) : (
         <ul className="divide-y text-sm">
           {listed.map((device) => (
@@ -66,7 +66,7 @@ export function AlertPreview({ check }: Pick<AlertBuilder, 'check'>) {
         <EmptyState
           icon={BellIcon}
           title="Your alert email will appear here"
-          description="Choose a parameter and a limit to see which devices would alert right now."
+          description="Pick a reading and a limit to preview which devices would alert."
         />
       </div>
     );
@@ -105,7 +105,7 @@ export function AlertPreview({ check }: Pick<AlertBuilder, 'check'>) {
               srcDoc={result.html}
               // The email only displays here; it can't run scripts or reach the app.
               sandbox=""
-              className="h-full w-full max-w-[640px] rounded-md bg-white shadow-sm"
+              className="h-full w-full max-w-160 rounded-md bg-white shadow-sm"
             />
           </div>
         </>

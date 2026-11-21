@@ -148,7 +148,7 @@ export function useWidgetEditor({ dashboard, filters, editing, onClose }: UseWid
       });
       onClose();
     } catch (cause: unknown) {
-      setError(getErrorMessage(cause, 'Unable to save widget.'));
+      setError(getErrorMessage(cause, "Couldn't save widget."));
     }
   };
 
@@ -173,4 +173,5 @@ export function useWidgetEditor({ dashboard, filters, editing, onClose }: UseWid
   };
 }
 
+/** State and actions of the widget editor dialog. */
 export type WidgetEditor = ReturnType<typeof useWidgetEditor>;

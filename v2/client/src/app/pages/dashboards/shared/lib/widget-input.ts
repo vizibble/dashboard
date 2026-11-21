@@ -79,10 +79,12 @@ const BUCKET_BY_RANGE: Record<TimeRange, BucketSize> = {
   custom: '1h',
 };
 
+/** The bucket size that suits a time range. */
 export function defaultBucketSize(range: TimeRange): BucketSize {
   return BUCKET_BY_RANGE[range];
 }
 
+/** A blank widget of the given type with that type's default calculation. */
 export function emptyWidgetInput(type: WidgetType): WidgetInput {
   return {
     title: '',
@@ -120,8 +122,8 @@ export function widgetToInput(widget: Widget): Required<WidgetInput> {
   return {
     title: widget.title,
     type: widget.type,
-    metric_key: widget.metric_key,
-    aggregation: widget.aggregation,
+    metric_key: widget.metric_key ?? '',
+    aggregation: widget.aggregation ?? 'latest',
     bucket_size: widget.bucket_size,
     split_by_device: widget.split_by_device,
     compare_previous: widget.compare_previous,
@@ -131,6 +133,18 @@ export function widgetToInput(widget: Widget): Required<WidgetInput> {
     latitude_metric: widget.latitude_metric,
     longitude_metric: widget.longitude_metric,
     sources: widget.sources,
+    metrics: widget.metrics.map((m) => ({
+      id: m.id,
+      alias: m.alias,
+      metric_key: m.metric_key,
+      aggregation: m.aggregation,
+      label: m.label,
+      multiplier: m.multiplier,
+      offset: m.offset,
+      sort_order: m.sort_order,
+    })),
+    formula: widget.formula,
+    unit_override: widget.unit_override,
     decimals: widget.decimals,
     show_unit: widget.show_unit,
     show_legend: widget.show_legend,
@@ -159,6 +173,7 @@ export function withDashboardPeriod(input: WidgetInput, filters: DashboardFilter
   };
 }
 
+/** How an existing widget chooses its devices. */
 export function initialSourceMode(input: WidgetInput): SourceMode {
   if (input.sources?.some((source) => source.location_id)) {
     return 'location';
@@ -196,7 +211,7 @@ export function withWidgetType(
     ...current,
     type,
     metric_key: stillCompatible ? current.metric_key : '',
-    aggregation: aggregationsByWidget[type].includes(current.aggregation)
+    aggregation: aggregationsByWidget[type].includes(current.aggregation ?? 'latest')
       ? current.aggregation
       : defaultAggregation(type),
     latitude_metric: null,
@@ -226,11 +241,13 @@ export function withWidgetType(
 function aggregationFor(current: WidgetInput, metric: DiscoveredMetric | undefined): Aggregation {
   const allowed = metric ? aggregationsByDataType[metric.data_type] : [];
 
-  if (allowed.includes(current.aggregation)) {
-    return current.aggregation;
+  const current_agg = current.aggregation ?? 'latest';
+
+  if (allowed.includes(current_agg)) {
+    return current_agg;
   }
 
-  return aggregationsByWidget[current.type].find((item) => allowed.includes(item)) ?? current.aggregation;
+  return aggregationsByWidget[current.type].find((item) => allowed.includes(item)) ?? current_agg;
 }
 
 /**
@@ -285,14 +302,18 @@ export function validateWidgetData(
   values: WidgetInput,
   options: { aggregations: readonly Aggregation[]; sourceMode: SourceMode },
 ): string | null {
-  if (!values.metric_key) {
-    return 'Choose a parameter.';
+  const hasFormulaMetrics = (values.metrics ?? []).length > 0;
+
+  if (!values.metric_key && !hasFormulaMetrics) {
+    return 'Choose a reading.';
   }
-  if (!options.aggregations.includes(values.aggregation)) {
-    return 'Choose a calculation.';
+  if (!hasFormulaMetrics) {
+    if (!values.aggregation || !options.aggregations.includes(values.aggregation)) {
+      return 'Choose a calculation.';
+    }
   }
   if (values.type === 'map' && (!values.latitude_metric || !values.longitude_metric)) {
-    return 'Choose the latitude and longitude parameters.';
+    return 'Choose the latitude and longitude readings.';
   }
   if (options.sourceMode !== 'dashboard' && !values.sources?.length) {
     return 'Choose at least one device, a location or a template.';

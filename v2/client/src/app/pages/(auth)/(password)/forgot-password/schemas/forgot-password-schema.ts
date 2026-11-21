@@ -8,4 +8,5 @@ export const forgotPasswordSchema = z.object({
     .transform((value) => value.toLowerCase()),
 });
 
+/** Forgot-password form values. */
 export type ForgotPasswordInput = z.infer<typeof forgotPasswordSchema>;

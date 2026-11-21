@@ -14,6 +14,7 @@ function isOAuthRequest(params: URLSearchParams) {
   return params.has('sig') && params.has('client_id');
 }
 
+/** Sign-in form submission. Keeps the invitation and the return path across the flow. */
 export function useLogin() {
   const navigate = useNavigate();
 
@@ -22,6 +23,8 @@ export function useLogin() {
   const { invitationId, next, authQuery } = getAuthFlowParams(searchParams, '/dashboard');
 
   const [submitError, setSubmitError] = useState<string>();
+
+  const callbackURL = `${window.location.origin}${next}`;
 
   const onSubmit = async (data: LoginInput) => {
     setSubmitError(undefined);
@@ -57,9 +60,9 @@ export function useLogin() {
       void navigate(next);
     } catch (cause) {
       logAuthFailure(cause);
-      setSubmitError('Unable to log in.');
+      setSubmitError("Couldn't log in.");
     }
   };
 
-  return { onSubmit, submitError, invitationId, authQuery };
+  return { onSubmit, submitError, setSubmitError, invitationId, authQuery, callbackURL };
 }

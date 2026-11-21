@@ -2,6 +2,7 @@ import '@/styles/globals.css';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
 import { MotionConfig } from 'motion/react';
+import { lazy, Suspense } from 'react';
 import { BrowserRouter, Navigate, Route, Routes } from 'react-router-dom';
 
 import { CheckEmailPage } from '@/app/pages/(auth)/(email)/check-email/page';
@@ -15,31 +16,88 @@ import { RequireAuth } from '@/app/pages/(auth)/shared/components/require-auth';
 import { SignupForm } from '@/app/pages/(auth)/signup/page';
 
 import { AcceptInvitation } from '@/app/pages/(organisation)/accept-invitation/page';
-import { MembersPage } from '@/app/pages/(organisation)/members/page';
 import { OrganisationSetupPage } from '@/app/pages/(organisation)/setup/page';
 import { RequireOrganisation } from '@/app/pages/(organisation)/shared/components/require-organisation';
 import { RequirePermission } from '@/app/pages/(organisation)/shared/components/require-permission';
-import { OrganisationSettingsPage } from '@/app/pages/settings/page';
 
 import { Layout } from '@/app/layout';
-import { AlertBuilderPage } from '@/app/pages/alerts/builder/page';
-import { AlertsListPage } from '@/app/pages/alerts/list/page';
-import { DashboardsListPage } from '@/app/pages/dashboards/list/page';
-import { SharedDashboardPage } from '@/app/pages/dashboards/public/page';
-import { DeviceDetailPage } from '@/app/pages/devices/detail/page';
-import { DevicesListPage } from '@/app/pages/devices/list/page';
-import { IntegrationsPage } from '@/app/pages/integrations/page';
-import { LocationDetailPage } from '@/app/pages/locations/detail/page';
-import { LocationsTreePage } from '@/app/pages/locations/list/page';
 import { NotFound } from '@/app/pages/not-found/page';
-import { ReportBuilderPage } from '@/app/pages/reports/builder/page';
-import { ReportsListPage } from '@/app/pages/reports/list/page';
-import { TemplateDetailPage } from '@/app/pages/templates/detail/page';
-import { TemplatesListPage } from '@/app/pages/templates/list/page';
 
+import { CookiePolicyPage } from '@/app/pages/legal/cookies-page';
+import { LegalLayout } from '@/app/pages/legal/legal-layout';
+import { PrivacyPolicyPage } from '@/app/pages/legal/privacy-page';
+import { TermsPage } from '@/app/pages/legal/terms-page';
+import { CookieBanner } from '@/app/shared/components/cookie-banner';
+import { RouteFallback } from '@/app/shared/components/states/route-fallback';
 import { Toaster } from '@/app/shared/components/ui/toaster';
 
-const queryClient = new QueryClient();
+/** Signed-in pages load on demand, so the first screen only downloads what it shows. */
+const AlertBuilderPage = lazy(() =>
+  import('@/app/pages/alerts/builder/page').then((m) => ({ default: m.AlertBuilderPage })),
+);
+
+const AlertsListPage = lazy(() =>
+  import('@/app/pages/alerts/list/page').then((m) => ({ default: m.AlertsListPage })),
+);
+
+const DashboardsListPage = lazy(() =>
+  import('@/app/pages/dashboards/list/page').then((m) => ({ default: m.DashboardsListPage })),
+);
+
+const SharedDashboardPage = lazy(() =>
+  import('@/app/pages/dashboards/public/page').then((m) => ({ default: m.SharedDashboardPage })),
+);
+
+const DeviceDetailPage = lazy(() =>
+  import('@/app/pages/devices/detail/page').then((m) => ({ default: m.DeviceDetailPage })),
+);
+
+const DevicesListPage = lazy(() =>
+  import('@/app/pages/devices/list/page').then((m) => ({ default: m.DevicesListPage })),
+);
+
+const IntegrationsPage = lazy(() =>
+  import('@/app/pages/integrations/page').then((m) => ({ default: m.IntegrationsPage })),
+);
+
+const LocationDetailPage = lazy(() =>
+  import('@/app/pages/locations/detail/page').then((m) => ({ default: m.LocationDetailPage })),
+);
+
+const LocationsTreePage = lazy(() =>
+  import('@/app/pages/locations/list/page').then((m) => ({ default: m.LocationsTreePage })),
+);
+
+const ReportBuilderPage = lazy(() =>
+  import('@/app/pages/reports/builder/page').then((m) => ({ default: m.ReportBuilderPage })),
+);
+
+const ReportsListPage = lazy(() =>
+  import('@/app/pages/reports/list/page').then((m) => ({ default: m.ReportsListPage })),
+);
+
+const TemplateDetailPage = lazy(() =>
+  import('@/app/pages/templates/detail/page').then((m) => ({ default: m.TemplateDetailPage })),
+);
+
+const TemplatesListPage = lazy(() =>
+  import('@/app/pages/templates/list/page').then((m) => ({ default: m.TemplatesListPage })),
+);
+
+const MembersPage = lazy(() =>
+  import('@/app/pages/(organisation)/members/page').then((m) => ({ default: m.MembersPage })),
+);
+
+const OrganisationSettingsPage = lazy(() =>
+  import('@/app/pages/settings/page').then((m) => ({ default: m.OrganisationSettingsPage })),
+);
+
+const queryClient = new QueryClient({
+  defaultOptions: {
+    // Data counts as fresh for 30s, so moving between pages doesn't refetch everything each time.
+    queries: { staleTime: 30_000 },
+  },
+});
 
 export function App() {
   return (
@@ -47,7 +105,6 @@ export function App() {
       <MotionConfig reducedMotion="user">
         <BrowserRouter>
           <Routes>
-            {/* Public routes */}
             <Route element={<AuthLayout />}>
               <Route path="login" element={<LoginForm />} />
               <Route path="signup" element={<SignupForm />} />
@@ -58,21 +115,29 @@ export function App() {
               <Route path="reset-password" element={<ResetPasswordPage />} />
             </Route>
 
-            {/* Shared dashboard links */}
-            <Route path="share/:token" element={<SharedDashboardPage />} />
+            <Route element={<LegalLayout />}>
+              <Route path="privacy" element={<PrivacyPolicyPage />} />
+              <Route path="terms" element={<TermsPage />} />
+              <Route path="cookies" element={<CookiePolicyPage />} />
+            </Route>
 
-            {/* Authenticated routes */}
+            <Route
+              path="share/:token"
+              element={
+                <Suspense fallback={<RouteFallback />}>
+                  <SharedDashboardPage />
+                </Suspense>
+              }
+            />
+
             <Route element={<RequireAuth />}>
-              {/* OAuth and organisation onboarding */}
               <Route path="oauth/consent" element={<OAuthConsentPage />} />
               <Route path="organisation/setup" element={<OrganisationSetupPage />} />
 
-              {/* Organisation-scoped application */}
               <Route element={<RequireOrganisation />}>
                 <Route element={<Layout />}>
                   <Route index element={<Navigate to="/dashboard" replace />} />
 
-                  {/* Dashboard */}
                   <Route
                     path="dashboard"
                     element={<RequirePermission permissions={{ dashboard: ['read'] }} />}
@@ -80,13 +145,11 @@ export function App() {
                     <Route index element={<DashboardsListPage />} />
                   </Route>
 
-                  {/* Devices */}
                   <Route path="devices" element={<RequirePermission permissions={{ device: ['read'] }} />}>
                     <Route index element={<DevicesListPage />} />
                     <Route path=":deviceId" element={<DeviceDetailPage />} />
                   </Route>
 
-                  {/* Locations */}
                   <Route
                     path="locations"
                     element={<RequirePermission permissions={{ location: ['read'] }} />}
@@ -95,7 +158,6 @@ export function App() {
                     <Route path=":locationId" element={<LocationDetailPage />} />
                   </Route>
 
-                  {/* Templates */}
                   <Route
                     path="templates"
                     element={<RequirePermission permissions={{ template: ['read'] }} />}
@@ -104,21 +166,18 @@ export function App() {
                     <Route path=":templateId" element={<TemplateDetailPage />} />
                   </Route>
 
-                  {/* Reports */}
                   <Route path="reports" element={<RequirePermission permissions={{ report: ['read'] }} />}>
                     <Route index element={<ReportsListPage />} />
                     <Route path="new" element={<ReportBuilderPage />} />
                     <Route path=":reportId" element={<ReportBuilderPage />} />
                   </Route>
 
-                  {/* Alerts */}
                   <Route path="alerts" element={<RequirePermission permissions={{ alert: ['read'] }} />}>
                     <Route index element={<AlertsListPage />} />
                     <Route path="new" element={<AlertBuilderPage />} />
                     <Route path=":alertId" element={<AlertBuilderPage />} />
                   </Route>
 
-                  {/* Organisation */}
                   <Route path="members" element={<MembersPage />} />
                   <Route path="settings" element={<RequirePermission permissions={{ settings: ['read'] }} />}>
                     <Route index element={<OrganisationSettingsPage />} />
@@ -128,9 +187,10 @@ export function App() {
               </Route>
             </Route>
 
-            {/* Fallback */}
             <Route path="*" element={<NotFound />} />
           </Routes>
+
+          <CookieBanner />
         </BrowserRouter>
 
         <Toaster />

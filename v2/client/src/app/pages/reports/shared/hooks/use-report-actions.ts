@@ -19,6 +19,7 @@ const ACTION_PERMISSION = {
   history: 'read',
 } as const;
 
+/** What the current member may do with reports. */
 export function useReportPermissions() {
   const { can: hasPermission } = usePermissions();
 
@@ -67,7 +68,7 @@ export function useReportQuickActions() {
     } catch (cause) {
       toast({
         variant: 'destructive',
-        title: 'Unable to update report',
+        title: "Couldn't update report",
         description: getErrorMessage(cause),
       });
     }
@@ -86,7 +87,7 @@ export function useReportQuickActions() {
     } catch (cause) {
       toast({
         variant: 'destructive',
-        title: 'Unable to duplicate report',
+        title: "Couldn't duplicate report",
         description: getErrorMessage(cause),
       });
     }

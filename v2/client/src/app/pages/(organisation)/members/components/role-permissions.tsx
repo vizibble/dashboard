@@ -31,7 +31,7 @@ export function RolePermissions({ role, name }: { role: string; name: string }) 
           <thead className="bg-muted/50">
             <tr>
               <th scope="col" className="text-muted-foreground h-8 px-4 text-left text-xs font-medium">
-                Area
+                What
               </th>
               {ACCESS_COLUMNS.map((column) => (
                 <th

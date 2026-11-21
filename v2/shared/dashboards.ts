@@ -1,6 +1,8 @@
 import { z } from 'zod';
 
-import { descriptionSchema, idSchema, metricKeySchema, nameSchema, timestampSchema } from './common';
+import { aggregations, descriptionSchema, idSchema, metricKeySchema, nameSchema, timestampSchema } from './common';
+
+export { aggregations } from './common';
 
 // Vocabulary
 
@@ -26,8 +28,6 @@ export const timeRanges = [
 export const shiftTimeRanges = ['current_shift', 'previous_shift'] as const;
 
 export const bucketSizes = ['auto', '1m', '5m', '15m', '1h', '6h', '1d', '1w'] as const;
-
-export const aggregations = ['latest', 'raw', 'avg', 'min', 'max', 'sum', 'count'] as const;
 
 export const widgetTypes = [
   'kpi',
@@ -207,6 +207,8 @@ export type DashboardListQuery = z.infer<typeof dashboardListQuerySchema>;
 
 // Widgets
 
+import { configurableMetricInputSchema, type ConfigurableMetricInput } from './metric-formula';
+
 const widgetSourceInputSchema = z
   .object({
     device_id: idSchema.nullable().optional(),
@@ -227,14 +229,18 @@ const thresholdInputSchema = z
   })
   .strict();
 
+/** One named input (variable) in a multi-metric widget. Alias is a capital letter, e.g. "A". */
+export const widgetMetricInputSchema = configurableMetricInputSchema;
+export type WidgetMetricInput = ConfigurableMetricInput;
+
 export const widgetInputSchema = z
   .object({
     title: nameSchema,
     type: z.enum(widgetTypes),
 
-    // Query
-    metric_key: metricKeySchema,
-    aggregation: z.enum(aggregations),
+    // Query — primary/legacy single metric (optional when metrics[] is used)
+    metric_key: metricKeySchema.optional(),
+    aggregation: z.enum(aggregations).optional(),
     bucket_size: z.enum(bucketSizes).optional(),
     split_by_device: z.boolean().optional(),
     compare_previous: z.boolean().optional(),
@@ -244,6 +250,11 @@ export const widgetInputSchema = z
     latitude_metric: metricKeySchema.nullable().optional(),
     longitude_metric: metricKeySchema.nullable().optional(),
     sources: z.array(widgetSourceInputSchema).max(50).optional(),
+
+    // Multi-metric / formula
+    metrics: z.array(widgetMetricInputSchema).max(10).optional(),
+    formula: z.string().max(200).nullable().optional(),
+    unit_override: z.string().trim().max(20).nullable().optional(),
 
     // Presentation
     decimals: z.number().int().min(0).max(6).nullable().optional(),
@@ -261,6 +272,9 @@ export const widgetInputSchema = z
     height: z.number().int().min(1).max(8).optional(),
   })
   .strict()
+  .refine((value) => !!(value.metric_key || (value.metrics && value.metrics.length > 0)), {
+    message: 'At least one metric is required',
+  })
   .refine(customRangeRefinement, customRangeMessage)
   .refine((value) => (value.type === 'map') === (!!value.latitude_metric && !!value.longitude_metric), {
     message: 'Map widgets need latitude and longitude parameters',
@@ -269,9 +283,11 @@ export const widgetInputSchema = z
     (value) => value.min_value == null || value.max_value == null || value.min_value < value.max_value,
     { message: 'Minimum must be lower than maximum' },
   )
-  .refine((value) => aggregationsByWidget[value.type].includes(value.aggregation), {
-    message: "This calculation isn't available for the chosen visualisation",
-  });
+  .refine(
+    (value) =>
+      !value.aggregation || !value.type || aggregationsByWidget[value.type].includes(value.aggregation),
+    { message: "This calculation isn't available for the chosen visualisation" },
+  );
 
 export const widgetLayoutSchema = z
   .object({
@@ -312,13 +328,27 @@ export const widgetThresholdSchema = z.object({
   label: z.string().nullable(),
 });
 
+export const widgetMetricSchema = z.object({
+  id: z.string(),
+  alias: z.string(),
+  metric_key: z.string(),
+  aggregation: z.enum(aggregations),
+  label: z.string().nullable(),
+  multiplier: z.number().nullable(),
+  offset: z.number().nullable(),
+  sort_order: z.number(),
+});
+
+export type WidgetMetric = z.infer<typeof widgetMetricSchema>;
+
 export const widgetSchema = z.object({
   id: z.string(),
   dashboard_id: z.string(),
   title: z.string(),
   type: z.enum(widgetTypes),
-  metric_key: z.string(),
-  aggregation: z.enum(aggregations),
+  // Primary / legacy single-metric fields (nullable for formula-only widgets)
+  metric_key: z.string().nullable(),
+  aggregation: z.enum(aggregations).nullable(),
   bucket_size: z.enum(bucketSizes),
   split_by_device: z.boolean(),
   compare_previous: z.boolean(),
@@ -328,6 +358,11 @@ export const widgetSchema = z.object({
   latitude_metric: z.string().nullable(),
   longitude_metric: z.string().nullable(),
   sources: z.array(widgetSourceSchema),
+  // Multi-metric / formula
+  metrics: z.array(widgetMetricSchema),
+  formula: z.string().nullable(),
+  unit_override: z.string().nullable(),
+  // Presentation
   decimals: z.number().nullable(),
   show_unit: z.boolean(),
   show_legend: z.boolean(),

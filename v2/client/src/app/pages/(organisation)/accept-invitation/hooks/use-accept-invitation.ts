@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { authClient } from '@/app/pages/(auth)/client';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { friendlyMessage, getErrorMessage } from '@/app/shared/utils/error-message';
 
 type InvitationState =
   | { status: 'checking' }
@@ -10,6 +10,7 @@ type InvitationState =
   | { status: 'accepting' }
   | { status: 'error'; message: string };
 
+/** Checks the sign-in state, accepts the invitation and reports progress as a status. */
 export function useAcceptInvitation(invitationId: string | null) {
   const navigate = useNavigate();
 
@@ -18,7 +19,7 @@ export function useAcceptInvitation(invitationId: string | null) {
       ? { status: 'checking' }
       : {
           status: 'error',
-          message: 'This invitation link is missing its invitation ID.',
+          message: 'This invitation link is incomplete.',
         },
   );
 
@@ -40,7 +41,11 @@ export function useAcceptInvitation(invitationId: string | null) {
         if (sessionResult.error) {
           setState({
             status: 'error',
-            message: sessionResult.error.message || 'Unable to check your sign-in status.',
+            message: friendlyMessage(
+              sessionResult.error.message,
+              sessionResult.error.status,
+              "Couldn't check your sign-in status.",
+            ),
           });
 
           return;
@@ -61,7 +66,11 @@ export function useAcceptInvitation(invitationId: string | null) {
         if (result.error) {
           setState({
             status: 'error',
-            message: result.error.message || 'Unable to accept the invitation.',
+            message: friendlyMessage(
+              result.error.message,
+              result.error.status,
+              "Couldn't accept the invitation.",
+            ),
           });
 
           return;
@@ -73,7 +82,7 @@ export function useAcceptInvitation(invitationId: string | null) {
         }
         setState({
           status: 'error',
-          message: getErrorMessage(cause, 'Unable to process the invitation.'),
+          message: getErrorMessage(cause, "Couldn't process the invitation."),
         });
       }
     }

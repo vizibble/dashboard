@@ -57,7 +57,7 @@ export function TemplatesTable({ templates }: { templates: TemplateSummary[] }) 
             },
             can.update && {
               key: 'parameters',
-              label: 'Edit parameters',
+              label: 'Edit readings',
               icon: <SlidersHorizontalIcon size={14} />,
               onClick: () => openParameters(template.id),
             },

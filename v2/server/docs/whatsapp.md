@@ -31,7 +31,7 @@ worker ◄───────────────────────�
 - WhatsApp is a second gate. It turns on only when `WHATSAPP_ENABLED=true` and `OPENAI_API_KEY`, `WHATSAPP_VERIFY_TOKEN`, `WHATSAPP_APP_SECRET`, `WHATSAPP_ACCESS_TOKEN` and `WHATSAPP_PHONE_NUMBER_ID` are all set. Otherwise it stays off and the log names the missing key.
 - The key that encrypts stored grants, numbers and chat memory is derived from `BETTER_AUTH_SECRET` unless `AI_ENCRYPTION_KEY` is set.
 
-Other settings: `VERA_INTERNAL_URL` (where the worker reaches Vera's internal port, default `http://127.0.0.1:4101`), `AI_API_URL` (where it reaches the integration API, default this server), `VERA_MCP_URL` (the public MCP address, default `<BETTER_AUTH_URL>/mcp`), `VERA_WHATSAPP_NUMBER`, `AI_MODEL`, `SESSION_IDLE_MINUTES`, `AGENT_TIMEOUT_MS`, `AI_WORKER_CONCURRENCY`.
+Other settings: `VERA_INTERNAL_URL` (where the worker reaches Vera's internal port, default `http://127.0.0.1:4101`), `AI_API_URL` (where it reaches the integration API, default this server), `VERA_MCP_URL` (the public MCP address, default `<BETTER_AUTH_URL>/mcp`), `VERA_WHATSAPP_NUMBER`, `AI_MODEL`, `AI_MODEL_FAST` (optional cheaper model for short messages), `SESSION_IDLE_MINUTES`, `AGENT_TIMEOUT_MS`, `AI_WORKER_CONCURRENCY`.
 
 ## Set up WhatsApp (Meta Cloud API)
 

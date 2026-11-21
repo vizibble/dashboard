@@ -109,7 +109,10 @@ export function WidgetCard({
     <WidgetFrame
       title={widget.title}
       unit={result?.metric && showsUnitInTitle(widget.type) && widget.show_unit ? result.metric.symbol : null}
-      className={cn(editing && 'border-primary/40 border-dashed')}
+      className={cn(
+        'transition-interactive',
+        editing ? 'border-primary/40 border-dashed' : 'hover:border-foreground/15 hover:shadow-md',
+      )}
       // While editing, the whole title row is the drag handle; its buttons still work.
       headerClassName={cn(editing && `${DRAG_HANDLE_CLASS} cursor-grab select-none active:cursor-grabbing`)}
       leading={

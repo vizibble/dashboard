@@ -8,22 +8,27 @@ type SearchableMember = { role: string; user: { name: string; email: string } };
 type InvitationLike = { status: string; expiresAt: Date | string };
 
 const RESOURCE_LABELS: [Resource, string][] = [
-  ['organization', 'Organisation'],
-  ['member', 'Members'],
-  ['invitation', 'Invitations'],
+  ['organization', 'Company details'],
+  ['member', 'Team members'],
+  ['invitation', 'Invites'],
   ['settings', 'Settings'],
   ['location', 'Locations'],
   ['device', 'Devices'],
   ['template', 'Templates'],
-  ['telemetry', 'Telemetry'],
+  ['telemetry', 'Live readings'],
   ['dashboard', 'Dashboards'],
+  ['report', 'Reports'],
+  ['alert', 'Alerts'],
 ];
 
+/** Better Auth has no read action for these; every member of the organisation can see them. */
+const MEMBERSHIP_READ: Resource[] = ['organization', 'member'];
+
 export const ACCESS_COLUMNS = [
-  { id: 'read', label: 'View', actions: ['read'] },
-  { id: 'create', label: 'Create', actions: ['create'] },
-  { id: 'update', label: 'Edit', actions: ['update'] },
-  { id: 'delete', label: 'Delete', actions: ['delete', 'cancel'] },
+  { id: 'read', label: 'See', actions: ['read'] },
+  { id: 'create', label: 'Add', actions: ['create'] },
+  { id: 'update', label: 'Change', actions: ['update'] },
+  { id: 'delete', label: 'Remove', actions: ['delete', 'cancel'] },
 ] as const;
 
 /** `undefined` when the resource has no such action, otherwise whether it is allowed. */
@@ -35,11 +40,16 @@ type AccessRow = {
   cells: AccessCell[];
 };
 
+/** Rows of what the current role can do per resource, for the permissions table. */
 export function getAccessMatrix(can: (permissions: Permissions) => boolean): AccessRow[] {
   return RESOURCE_LABELS.map(([resource, label]) => {
     const available: readonly string[] = statements[resource];
 
     const cells = ACCESS_COLUMNS.map((column) => {
+      if (column.id === 'read' && MEMBERSHIP_READ.includes(resource)) {
+        return true;
+      }
+
       const action = column.actions.find((item) => available.includes(item));
 
       return action === undefined ? undefined : can({ [resource]: [action] });
@@ -49,6 +59,7 @@ export function getAccessMatrix(can: (permissions: Permissions) => boolean): Acc
   });
 }
 
+/** Whether the invitation is still pending and has not expired. */
 export function isPendingInvitation(invitation: InvitationLike, now = new Date()): boolean {
   if (invitation.status !== 'pending') {
     return false;
@@ -57,6 +68,7 @@ export function isPendingInvitation(invitation: InvitationLike, now = new Date()
   return new Date(invitation.expiresAt) > now;
 }
 
+/** Members matching the search text, or everyone when it is empty. */
 export function filterMembers<T extends SearchableMember>(members: T[], search: string): T[] {
   const query = search.trim().toLowerCase();
 
@@ -72,6 +84,7 @@ export function filterMembers<T extends SearchableMember>(members: T[], search: 
   );
 }
 
+/** Number of members who are owners. */
 export function countOwners(members: { role: string }[]): number {
   return members.filter((member) => hasRole(member.role, OWNER)).length;
 }
@@ -123,6 +136,7 @@ export function removeBlockedReason({
   return viewerIsOwner ? null : 'Only owners can remove other owners';
 }
 
+/** Whether the viewer may resend this invitation. */
 export function canResendInvitation({
   canInvite,
   invitationRole,

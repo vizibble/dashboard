@@ -8,6 +8,7 @@ const COOLDOWN_SECONDS = 60;
 type ResendStatus =
   { kind: 'idle' } | { kind: 'sending' } | { kind: 'sent' } | { kind: 'error'; message: string };
 
+/** Resends the verification email, with a cooldown between attempts. */
 export function useResendVerification(next: string) {
   const [status, setStatus] = useState<ResendStatus>({ kind: 'idle' });
 
@@ -36,7 +37,7 @@ export function useResendVerification(next: string) {
           message: getAuthErrorMessage(
             result.error,
             'Too many requests. Wait a few minutes and try again.',
-            'Unable to resend the email. Try again.',
+            "Couldn't resend the email. Try again.",
           ),
         });
 
@@ -46,7 +47,7 @@ export function useResendVerification(next: string) {
       setCooldown(COOLDOWN_SECONDS);
     } catch (cause) {
       logAuthFailure(cause);
-      setStatus({ kind: 'error', message: 'Unable to resend the email. Try again.' });
+      setStatus({ kind: 'error', message: "Couldn't resend the email. Try again." });
     }
   };
 

@@ -9,7 +9,7 @@ import { ConfirmDialog } from '@/app/shared/components/confirm-dialog';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/error-message';
 
-/** ?action=delete&id=… — confirm template deletion. */
+/** Confirms template deletion. Opened by ?action=delete&id=... in the URL. */
 export function TemplateDeleteDialog() {
   const navigate = useNavigate();
 
@@ -51,7 +51,7 @@ export function TemplateDeleteDialog() {
     } catch (error) {
       toast({
         variant: 'destructive',
-        title: 'Unable to delete template',
+        title: "Couldn't delete template",
         description: getErrorMessage(error),
       });
     }

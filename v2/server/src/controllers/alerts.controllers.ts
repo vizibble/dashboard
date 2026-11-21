@@ -197,7 +197,7 @@ async function sampleEmail(
     metric: metric
       ? { label: metric.label, unit: metric.symbol ?? metric.unit }
       : await metricLabelOf(
-          rule.metricKey,
+          rule.metricKey ?? '',
           shown.map((check) => check.deviceId),
         ),
     devices: shown.map((check) => ({ name: check.deviceName, value: check.value })),

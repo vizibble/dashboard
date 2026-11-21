@@ -38,7 +38,7 @@ export function LocationTree({ nodes, forceExpanded = false }: LocationTreeProps
 
   const { openCreate, openRename, openDelete, can } = useLocationActions();
 
-  // All expanded by default
+  // Expanded by default so every location is visible on first load.
   const [collapsedNodes, setCollapsedNodes] = useState<Record<string, boolean>>({});
 
   const [activeId, setActiveId] = useState<string | null>(null);

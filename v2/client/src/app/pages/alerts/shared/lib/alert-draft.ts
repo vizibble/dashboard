@@ -24,6 +24,7 @@ export type AlertDraft = {
   recipients: string[];
 };
 
+/** A new alert: enabled, a warning, with nothing chosen yet. */
 export function emptyAlertDraft(): AlertDraft {
   return {
     name: '',
@@ -39,6 +40,7 @@ export function emptyAlertDraft(): AlertDraft {
   };
 }
 
+/** Editable draft of a saved alert. */
 export function draftFromAlert(alert: AlertDetail): AlertDraft {
   return {
     name: alert.name,
@@ -69,6 +71,7 @@ function numberOf(value: string) {
   return value.trim() !== '' && Number.isFinite(parsed) ? parsed : null;
 }
 
+/** Request body for saving an alert draft. */
 export function toAlertInput(draft: AlertDraft): AlertInput {
   return {
     name: draft.name,
@@ -108,6 +111,7 @@ export function previewInput(draft: AlertDraft, suggestedName: string): AlertInp
 /** The builder's sections, in order. Every field belongs to exactly one. */
 export const ALERT_SECTIONS = ['details', 'condition', 'recipients'] as const;
 
+/** A section of the alert builder. */
 export type AlertSection = (typeof ALERT_SECTIONS)[number];
 
 const SECTION_OF_FIELD: Record<string, AlertSection> = {
@@ -117,6 +121,7 @@ const SECTION_OF_FIELD: Record<string, AlertSection> = {
   recipients: 'recipients',
 };
 
+/** A problem that blocks saving, tied to the section where it is fixed. */
 export type AlertIssue = { section: AlertSection; message: string };
 
 /** Everything that blocks saving, in section order. */
@@ -124,7 +129,7 @@ export function alertIssues(draft: AlertDraft): AlertIssue[] {
   const issues: AlertIssue[] = [];
 
   if (!draft.metric_key) {
-    issues.push({ section: 'condition', message: 'Choose a parameter' });
+    issues.push({ section: 'condition', message: 'Choose a reading' });
   }
   if (numberOf(draft.threshold) === null) {
     issues.push({ section: 'condition', message: 'Enter a limit' });

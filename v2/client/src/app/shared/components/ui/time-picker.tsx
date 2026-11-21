@@ -1,27 +1,9 @@
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/app/shared/components/ui/select';
+import { ClockIcon } from '@phosphor-icons/react';
+import { useEffect, useEffectEvent, useRef } from 'react';
+import { TimepickerUI } from 'timepicker-ui';
+
+import { Input } from '@/app/shared/components/ui/input';
 import { cn } from '@/app/shared/utils/cn';
-
-const HOURS = Array.from({ length: 24 }, (_, hour) => pad(hour));
-
-const MINUTE_STEP = 5;
-
-const MINUTES = Array.from({ length: 60 / MINUTE_STEP }, (_, index) => pad(index * MINUTE_STEP));
-
-function pad(value: number): string {
-  return String(value).padStart(2, '0');
-}
-
-function splitTime(value: string): { hour: string; minute: string } {
-  const match = /^(\d{2}):(\d{2})$/.exec(value);
-
-  return { hour: match?.[1] ?? '', minute: match?.[2] ?? '' };
-}
 
 type TimePickerProps = {
   id?: string;
@@ -36,7 +18,7 @@ type TimePickerProps = {
   className?: string;
 };
 
-/** Hour and minute selects. Stores a 24-hour "HH:mm" string. */
+/** Field that opens a clock-face picker (timepicker-ui). Stores a 24-hour "HH:mm" string. */
 export function TimePicker({
   id,
   value,
@@ -48,62 +30,63 @@ export function TimePicker({
   'aria-describedby': describedBy,
   className,
 }: TimePickerProps) {
-  const { hour, minute } = splitTime(value);
+  const wrapperRef = useRef<HTMLDivElement>(null);
 
-  // A saved time may not sit on the step (e.g. 06:07); keep it selectable.
-  const minutes = minute && !MINUTES.includes(minute) ? [...MINUTES, minute].sort() : MINUTES;
+  const pickerRef = useRef<TimepickerUI | null>(null);
+
+  // The picker is created once; this always calls the latest onChange without rebuilding it.
+  const handleConfirm = useEffectEvent(onChange);
+
+  useEffect(() => {
+    if (!wrapperRef.current) {
+      return;
+    }
+    const picker = new TimepickerUI(wrapperRef.current, {
+      clock: { type: '24h' },
+      ui: { animation: true, backdrop: true },
+      callbacks: {
+        onConfirm: ({ hour, minutes }) => {
+          if (hour !== undefined && minutes !== undefined) {
+            handleConfirm(`${hour.padStart(2, '0')}:${minutes.padStart(2, '0')}`);
+          }
+        },
+      },
+    });
+
+    picker.create();
+    pickerRef.current = picker;
+
+    return () => {
+      picker.destroy();
+      pickerRef.current = null;
+    };
+  }, []);
+
+  // Keep the picker in step when the form changes the value (reset, presets).
+  useEffect(() => {
+    if (value && pickerRef.current) {
+      pickerRef.current.setValue(value, false);
+    }
+  }, [value]);
 
   return (
-    <div role="group" aria-label={ariaLabel} className={cn('flex items-center gap-1.5', className)}>
-      <Select
-        value={hour}
-        onValueChange={(next) => onChange(`${next}:${minute || '00'}`)}
+    <div ref={wrapperRef} className={cn('relative', className)}>
+      <Input
+        id={id}
+        value={value}
+        placeholder="--:--"
+        readOnly
         disabled={disabled}
-      >
-        <SelectTrigger
-          id={id}
-          aria-label={`${ariaLabel} hour`}
-          aria-describedby={describedBy}
-          aria-invalid={invalid}
-          onBlur={onBlur}
-          className="flex-1 tabular-nums"
-        >
-          <SelectValue placeholder="HH" />
-        </SelectTrigger>
-        <SelectContent>
-          {HOURS.map((option) => (
-            <SelectItem key={option} value={option} className="tabular-nums">
-              {option}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
-
-      <span aria-hidden="true" className="text-muted-foreground">
-        :
-      </span>
-
-      <Select
-        value={minute}
-        onValueChange={(next) => onChange(`${hour || '00'}:${next}`)}
-        disabled={disabled}
-      >
-        <SelectTrigger
-          aria-label={`${ariaLabel} minute`}
-          aria-invalid={invalid}
-          onBlur={onBlur}
-          className="flex-1 tabular-nums"
-        >
-          <SelectValue placeholder="MM" />
-        </SelectTrigger>
-        <SelectContent>
-          {minutes.map((option) => (
-            <SelectItem key={option} value={option} className="tabular-nums">
-              {option}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+        aria-label={ariaLabel}
+        aria-describedby={describedBy}
+        aria-invalid={invalid}
+        onBlur={onBlur}
+        className="[&[readonly]]:hover:border-foreground/20 cursor-pointer bg-transparent pr-9 tabular-nums [&[readonly]]:bg-transparent"
+      />
+      <ClockIcon
+        aria-hidden="true"
+        className="text-muted-foreground pointer-events-none absolute top-1/2 right-3 size-4 -translate-y-1/2"
+      />
     </div>
   );
 }

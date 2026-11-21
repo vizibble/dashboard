@@ -67,7 +67,7 @@ export function useLayoutEditor(dashboard: DashboardDetail | undefined) {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to save layout',
+        title: "Couldn't save layout",
         description: getErrorMessage(cause),
       });
     }

@@ -15,6 +15,7 @@ export function roleCan(role: string, permissions: Permissions): boolean {
     .some((name) => authClient.organization.checkRolePermission({ role: name, permissions }));
 }
 
+/** Whether the member's role allows the given permissions. */
 export function usePermission(permissions: Permissions): boolean {
   const { role } = useOrganisationContext();
 

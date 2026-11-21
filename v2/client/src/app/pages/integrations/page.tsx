@@ -9,10 +9,14 @@ import { EmptyState } from '@/app/shared/components/states/empty-state';
 import { ErrorPanel } from '@/app/shared/components/states/error-panel';
 import { Skeleton } from '@/app/shared/components/ui/skeleton';
 
+/** Displays the integrations overview and its available connection options. */
 export function IntegrationsPage() {
   return (
     <PageContainer size="narrow">
-      <PageHeader title="Integrations" description="Connect AI assistants and WhatsApp to your data." />
+      <PageHeader
+        title="Integrations"
+        description="Connect your favorite tools and chat with your data anywhere."
+      />
       <IntegrationsContent />
     </PageContainer>
   );
@@ -25,17 +29,9 @@ function IntegrationsContent() {
 
   if (isPending) {
     return (
-      <div className="space-y-6">
-        <div className="bg-card space-y-4 rounded-lg border p-6">
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-4 w-72" />
-          <Skeleton className="h-10 w-full" />
-        </div>
-        <div className="bg-card space-y-4 rounded-lg border p-6">
-          <Skeleton className="h-5 w-40" />
-          <Skeleton className="h-4 w-72" />
-          <Skeleton className="h-24 w-full" />
-        </div>
+      <div className="space-y-8">
+        <IntegrationSkeleton lines={3} />
+        <IntegrationSkeleton lines={2} />
       </div>
     );
   }
@@ -43,8 +39,8 @@ function IntegrationsContent() {
   if (isError) {
     return (
       <ErrorPanel
-        title="Couldn't load integrations"
-        message="Check your connection and try again."
+        title="Could not load integrations"
+        message="Please check your internet connection and try again."
         onRetry={() => void refetch()}
       />
     );
@@ -54,14 +50,14 @@ function IntegrationsContent() {
     return (
       <EmptyState
         icon={PlugsConnectedIcon}
-        title="Integrations aren't enabled yet"
-        description="Your administrator hasn't turned on AI integrations for this Vizibble deployment."
+        title="Integrations are turned off"
+        description="Integrations are currently disabled for your team. Ask an admin to enable them."
       />
     );
   }
 
   return (
-    <div className="space-y-6">
+    <div className="space-y-8">
       <AiClientsCard mcpUrl={data.mcp_url} clients={data.ai_clients} />
       <WhatsappCard
         whatsappNumber={data.whatsapp_number}
@@ -69,6 +65,25 @@ function IntegrationsContent() {
         linkCode={linkCode}
         onLinkCode={setLinkCode}
       />
+    </div>
+  );
+}
+
+function IntegrationSkeleton({ lines }: { lines: number }) {
+  return (
+    <div className="bg-card space-y-5 rounded-xl border p-6 shadow-xs">
+      <div className="flex items-center gap-3">
+        <Skeleton className="size-11 rounded-xl" />
+        <div className="space-y-2">
+          <Skeleton className="h-4 w-32" />
+          <Skeleton className="h-3 w-48" />
+        </div>
+      </div>
+      <Skeleton className="h-3 w-full max-w-md" />
+      {Array.from({ length: lines }).map((_, i) => (
+        // eslint-disable-next-line react/no-array-index-key
+        <Skeleton key={i} className="h-10 w-full" />
+      ))}
     </div>
   );
 }

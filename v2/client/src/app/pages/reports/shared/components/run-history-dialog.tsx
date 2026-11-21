@@ -89,7 +89,7 @@ function HistoryContent({ reportId }: { reportId: string }) {
     return (
       <EmptyState
         title="Nothing sent yet"
-        description="Sends appear here after a report goes out on schedule, is sent manually or is tested."
+        description="Deliveries appear here after a report is sent or tested."
       />
     );
   }

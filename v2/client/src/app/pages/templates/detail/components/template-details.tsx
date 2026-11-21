@@ -76,7 +76,7 @@ export function TemplateDetails({ template }: { template: Template }) {
         actions={
           can.update && (
             <Button size="sm" onClick={() => openParameters(template.id)}>
-              <SlidersHorizontalIcon /> Edit parameters
+              <SlidersHorizontalIcon /> Edit readings
             </Button>
           )
         }
@@ -86,8 +86,8 @@ export function TemplateDetails({ template }: { template: Template }) {
         <FormSection title={`Parameters (${template.parameters.length})`} columns={1}>
           {template.parameters.length === 0 ? (
             <EmptyState
-              title="No parameters yet"
-              description="Add the readings and metrics that devices associated with this template report."
+              title="No readings yet"
+              description="Add the readings devices of this type send."
               action={
                 can.update ? (
                   <Button size="sm" onClick={() => openParameters(template.id)}>

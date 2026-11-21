@@ -156,7 +156,7 @@ export function useReportBuilder(initialDraft: ReportDraft, reportId: string | u
 
       return report.id;
     } catch (cause) {
-      toast({ variant: 'destructive', title: 'Unable to save report', description: getErrorMessage(cause) });
+      toast({ variant: 'destructive', title: "Couldn't save report", description: getErrorMessage(cause) });
 
       return null;
     }
@@ -177,7 +177,7 @@ export function useReportBuilder(initialDraft: ReportDraft, reportId: string | u
         description: 'It goes to your account email with [Test] in the subject.',
       });
     } catch (cause) {
-      toast({ variant: 'destructive', title: 'Unable to send test', description: getErrorMessage(cause) });
+      toast({ variant: 'destructive', title: "Couldn't send test", description: getErrorMessage(cause) });
     }
   };
 
@@ -226,4 +226,5 @@ export function useReportBuilder(initialDraft: ReportDraft, reportId: string | u
   };
 }
 
+/** The report builder screen state: the draft plus the save and test actions. */
 export type ReportBuilder = ReturnType<typeof useReportBuilder>;

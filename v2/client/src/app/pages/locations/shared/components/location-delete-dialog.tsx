@@ -87,7 +87,7 @@ export function LocationDeleteDialog() {
     } catch (cause: unknown) {
       toast({
         variant: 'destructive',
-        title: 'Unable to delete location',
+        title: "Couldn't delete location",
         description: getErrorMessage(cause),
       });
     }
@@ -136,7 +136,7 @@ export function LocationDeleteDialog() {
             >
               <WarningCircleIcon size={18} weight="fill" className="mt-0.5 shrink-0" aria-hidden="true" />
               <div>
-                <p className="text-destructive font-semibold">Cannot delete a spot that has devices</p>
+                <p className="text-destructive font-semibold">This spot still has devices</p>
                 <p className="text-muted-foreground mt-1">
                   This spot currently has{' '}
                   <span className="text-foreground font-semibold">{pluralise(deviceCount, 'device')}</span>.

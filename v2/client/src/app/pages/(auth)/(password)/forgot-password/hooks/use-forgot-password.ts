@@ -4,6 +4,7 @@ import { getAuthErrorMessage, logAuthFailure } from '@/app/pages/(auth)/shared/u
 import { getResetPasswordRedirectUrl } from '@/app/pages/(auth)/shared/utils/auth-redirects';
 import { useState } from 'react';
 
+/** Forgot-password form submission. Remembers the address the reset link was sent to. */
 export function useForgotPassword() {
   const [sentTo, setSentTo] = useState<string>();
 
@@ -22,7 +23,7 @@ export function useForgotPassword() {
           getAuthErrorMessage(
             result.error,
             'Too many requests. Wait a few minutes and try again.',
-            'Unable to send a reset link. Try again.',
+            "Couldn't send a reset link. Try again.",
           ),
         );
 
@@ -32,7 +33,7 @@ export function useForgotPassword() {
       setSentTo(data.email);
     } catch (cause) {
       logAuthFailure(cause);
-      setSubmitError('Unable to send a reset link. Try again.');
+      setSubmitError("Couldn't send a reset link. Try again.");
     }
   };
 

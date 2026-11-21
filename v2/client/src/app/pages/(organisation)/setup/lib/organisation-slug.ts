@@ -2,6 +2,7 @@ const SLUG_MAX_LENGTH = 48;
 
 const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
 
+/** A URL slug from a name: accents removed, lowercase, words joined by hyphens. */
 export function generateOrganisationSlug(name: string): string {
   return name
     .normalize('NFKD')
@@ -13,6 +14,7 @@ export function generateOrganisationSlug(name: string): string {
     .replace(/-+$/g, '');
 }
 
+/** Trims and lowercases a slug. */
 export function normaliseSlug(slug: string): string {
   return slug.trim().toLowerCase();
 }

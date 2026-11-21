@@ -1,10 +1,12 @@
 import type { Location } from '@/app/pages/locations/shared/types';
 
+/** A location with its sub-locations. */
 export type LocationTreeNode = {
   location: Location;
   children: LocationTreeNode[];
 };
 
+/** Nests a flat list of locations under their parents. */
 export function buildLocationTree(locations: Location[]): LocationTreeNode[] {
   const locationsById = new Map(locations.map((location) => [location.id, location]));
 
@@ -73,6 +75,7 @@ export function filterLocationTree(nodes: LocationTreeNode[], query: string): Lo
   });
 }
 
+/** Number of locations in a tree, including nested ones. */
 export function countLocationTree(nodes: LocationTreeNode[]): number {
   return nodes.reduce((total, node) => total + 1 + countLocationTree(node.children), 0);
 }

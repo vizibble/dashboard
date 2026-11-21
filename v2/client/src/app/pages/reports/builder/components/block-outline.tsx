@@ -65,7 +65,7 @@ function blockSummary(block: ReportBlock): string {
     case 'button':
       return `${block.text} → ${block.link_url || 'no link yet'}`;
     case 'divider':
-      return 'Horizontal rule';
+      return 'A line between sections';
     case 'spacer':
       return `${block.height}px of space`;
   }

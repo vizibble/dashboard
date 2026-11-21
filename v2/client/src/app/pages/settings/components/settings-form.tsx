@@ -27,7 +27,7 @@ export function SettingsForm({ settings }: { settings: OrganisationSettings }) {
         </FormSection>
         <ProductionDaySection form={form} disabled={disabled} />
         {canEdit ? (
-          <div className="bg-background/95 sticky bottom-0 flex items-center justify-end gap-2 border-t px-4 py-3 backdrop-blur sm:px-6">
+          <div className="bg-background/95 sticky bottom-0 flex items-center justify-end gap-2 border-t px-4 py-3 backdrop-blur max-md:bottom-(--mobile-nav-height) sm:px-6">
             {errors.root ? (
               <p className="text-destructive mr-auto text-sm">{errors.root.message}</p>
             ) : (

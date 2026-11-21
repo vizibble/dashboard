@@ -11,7 +11,7 @@ import { BrandLogo } from '@/app/shared/components/brand-logo';
 import { StatusBanner } from '@/app/shared/components/status-banner';
 import { TimezonePicker } from '@/app/shared/components/timezone-picker';
 import type { ChangeEvent } from 'react';
-import orgSetupBanner from '../../../../assets/images/org-setup-banner.png';
+import orgSetupBanner from '../../../../assets/images/org-setup-banner.webp';
 
 export function OrganisationSetupPage() {
   const {
@@ -44,7 +44,15 @@ export function OrganisationSetupPage() {
 
       <div className="mx-auto w-full max-w-md px-4 sm:px-6">
         <section>
-          <img src={orgSetupBanner} alt="" aria-hidden="true" className="h-28 w-full object-cover sm:h-32" />
+          <img
+            src={orgSetupBanner}
+            alt=""
+            aria-hidden="true"
+            width={1600}
+            height={533}
+            decoding="async"
+            className="h-28 w-full object-cover sm:h-32"
+          />
           <div className="mb-6">
             <h1 className="text-center text-3xl leading-tight font-semibold tracking-tight sm:text-4xl">
               Create your <span className="text-primary">organisation</span>
