@@ -45,7 +45,7 @@ export function CookieBanner() {
           transition={{ duration: 0.25, ease: 'easeOut' }}
           role="region"
           aria-label="Cookie consent"
-          className="border-border/80 bg-card/95 fixed right-4 bottom-4 left-4 z-50 rounded-2xl border p-5 shadow-2xl backdrop-blur-md sm:right-6 sm:bottom-6 sm:left-auto sm:max-w-md"
+          className="border-border/80 bg-card/95 fixed bottom-4 z-50 rounded-2xl border p-5 shadow-2xl backdrop-blur-md sm:right-6 sm:bottom-6 sm:left-auto sm:max-w-md inset-x-4"
         >
           <div className="flex items-start gap-4">
             <div className="bg-primary/10 text-primary flex size-10 shrink-0 items-center justify-center rounded-xl">

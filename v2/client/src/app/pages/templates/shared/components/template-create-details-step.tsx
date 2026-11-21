@@ -29,7 +29,7 @@ export function DetailsStep({ form, onSubmit, onCancel }: DetailsStepProps) {
         <DialogTitle>New template</DialogTitle>
       </DialogHeader>
 
-      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto px-1 py-1">
+      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto p-1">
         <form
           id={DETAILS_FORM_ID}
           onSubmit={(event) => void handleSubmit(onSubmit)(event)}

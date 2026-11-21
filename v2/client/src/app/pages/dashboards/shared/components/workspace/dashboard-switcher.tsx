@@ -61,7 +61,7 @@ export function DashboardSwitcher({ name }: { name: string }) {
                     aria-hidden="true"
                     className={cn('shrink-0', item.id !== selectedId && 'opacity-0')}
                   />
-                  <span className="min-w-0 flex-1 break-words">{item.name}</span>
+                  <span className="min-w-0 flex-1 wrap-break-word">{item.name}</span>
                   {item.visibility === 'private' && (
                     <LockSimpleIcon aria-label="Private" className="text-muted-foreground shrink-0" />
                   )}

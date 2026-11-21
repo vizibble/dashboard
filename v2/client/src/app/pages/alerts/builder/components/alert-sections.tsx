@@ -111,7 +111,7 @@ function SectionCard({ id, title, optional, complete, open, onToggle, onNext, ch
               role="region"
               aria-labelledby={headerId}
               tabIndex={-1}
-              className="flex flex-col gap-4 border-t px-4 pt-4 pb-4 outline-none"
+              className="flex flex-col gap-4 border-t outline-none p-4"
             >
               {children}
               {/* Moves on without saving; saving stays in the page header. */}

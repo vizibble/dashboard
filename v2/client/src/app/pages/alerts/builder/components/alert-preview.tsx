@@ -105,12 +105,12 @@ export function AlertPreview({ check }: Pick<AlertBuilder, 'check'>) {
               srcDoc={result.html}
               // The email only displays here; it can't run scripts or reach the app.
               sandbox=""
-              className="h-full w-full max-w-160 rounded-md bg-white shadow-sm"
+              className="max-w-160 rounded-md bg-white shadow-sm size-full"
             />
           </div>
         </>
       ) : (
-        <Skeleton className="h-full w-full rounded-lg" />
+        <Skeleton className="rounded-lg size-full" />
       )}
     </section>
   );

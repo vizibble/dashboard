@@ -21,7 +21,7 @@ export function KpiWidget({ presentation, result }: WidgetViewProps) {
           return (
             <li
               key={item.device_id ?? 'all'}
-              className="hover:bg-muted/50 flex items-center justify-between gap-3 rounded-sm px-1.5 py-1.5 text-sm transition-colors"
+              className="hover:bg-muted/50 flex items-center justify-between gap-3 rounded-sm text-sm transition-colors p-1.5"
             >
               <span className="text-muted-foreground flex min-w-0 items-center gap-2">
                 <span

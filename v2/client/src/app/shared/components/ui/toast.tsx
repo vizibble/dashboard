@@ -14,7 +14,7 @@ const ToastViewport = React.forwardRef<
   <ToastPrimitives.Viewport
     ref={ref}
     className={cn(
-      'fixed top-0 z-[100] flex max-h-dvh w-full flex-col-reverse gap-2 p-4 pt-[max(1rem,env(safe-area-inset-top))] sm:top-auto sm:right-0 sm:bottom-0 sm:flex-col md:max-w-[420px] [body:has([data-suppress-toasts])_&]:hidden',
+      'fixed top-0 z-100 flex max-h-dvh w-full flex-col-reverse gap-2 p-4 pt-[max(1rem,env(safe-area-inset-top))] sm:top-auto sm:right-0 sm:bottom-0 sm:flex-col md:max-w-105 [body:has([data-suppress-toasts])_&]:hidden',
       className,
     )}
     {...props}
@@ -25,7 +25,7 @@ ToastViewport.displayName = ToastPrimitives.Viewport.displayName;
 
 const toastVariants = cva(
   // Enter/exit/stacking are driven by Motion in <Toaster>; only swipe tracking is CSS (it follows the finger).
-  'group data-[swipe=cancel]:ease-enter pointer-events-auto relative flex w-full touch-pan-y items-center justify-between space-x-2 overflow-hidden rounded-md border p-4 pr-6 shadow-lg data-[swipe=cancel]:translate-x-0 data-[swipe=cancel]:transition-[translate] data-[swipe=cancel]:duration-(--motion-normal) data-[swipe=end]:translate-x-[var(--radix-toast-swipe-end-x)] data-[swipe=move]:translate-x-[var(--radix-toast-swipe-move-x)]',
+  'group data-[swipe=cancel]:ease-enter pointer-events-auto relative flex w-full touch-pan-y items-center justify-between space-x-2 overflow-hidden rounded-md border p-4 pr-6 shadow-lg data-[swipe=cancel]:translate-x-0 data-[swipe=cancel]:transition-[translate] data-[swipe=cancel]:duration-(--motion-normal) data-[swipe=end]:translate-x-(--radix-toast-swipe-end-x) data-[swipe=move]:translate-x-(--radix-toast-swipe-move-x)',
   {
     variants: {
       variant: {

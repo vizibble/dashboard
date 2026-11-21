@@ -4,6 +4,7 @@ import boundaries from 'eslint-plugin-boundaries';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
+import tailwind from 'eslint-plugin-tailwindcss';
 import { defineConfig } from 'eslint/config';
 import globals from 'globals';
 import { restrictedSyntax, sharedExtends, sharedPlugins, sharedRules } from '../eslint.config.base.mjs';
@@ -32,6 +33,7 @@ export default defineConfig([
     files: ['src/**/*.{ts,tsx}'],
     extends: [
       ...sharedExtends,
+      tailwind.configs.recommended,
       react.configs.flat.recommended,
       react.configs.flat['jsx-runtime'],
       reactHooks.configs.flat.recommended,
@@ -48,6 +50,9 @@ export default defineConfig([
     settings: {
       react: {
         version: 'detect',
+      },
+      tailwindcss: {
+        cssConfigPath: './src/styles/globals.css',
       },
       'boundaries/elements': [
         { type: 'shared', pattern: 'src/app/shared/**' },
@@ -91,6 +96,12 @@ export default defineConfig([
       // React
       'react/no-array-index-key': 'warn',
       'react/jsx-no-useless-fragment': 'warn',
+
+      // Tailwind
+      'tailwindcss/enforces-canonical-classname': 'warn',
+      'tailwindcss/enforces-shorthand': 'warn',
+      'tailwindcss/no-custom-classname': 'off',
+      'tailwindcss/classnames-order': 'off',
     },
   },
 

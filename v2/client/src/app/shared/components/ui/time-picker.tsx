@@ -81,7 +81,7 @@ export function TimePicker({
         aria-describedby={describedBy}
         aria-invalid={invalid}
         onBlur={onBlur}
-        className="[&[readonly]]:hover:border-foreground/20 cursor-pointer bg-transparent pr-9 tabular-nums [&[readonly]]:bg-transparent"
+        className="[[readonly]]:hover:border-foreground/20 cursor-pointer bg-transparent pr-9 tabular-nums [[readonly]]:bg-transparent"
       />
       <ClockIcon
         aria-hidden="true"

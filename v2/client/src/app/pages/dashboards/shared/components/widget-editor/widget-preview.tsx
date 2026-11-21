@@ -30,7 +30,7 @@ export function WidgetPreview({ values, preview }: WidgetPreviewProps) {
         <WidgetFrame
           title={values.title || 'Untitled widget'}
           unit={showUnit ? result.metric?.symbol : null}
-          className="max-h-[28rem] max-w-full shadow-sm"
+          className="max-h-112 max-w-full shadow-sm"
           style={{ width: size.width, height: size.height }}
         >
           <WidgetBody presentation={presentation} result={result} isLoading={false} isError={false} />

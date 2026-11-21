@@ -12,7 +12,7 @@ export function DashboardSkeleton() {
         <Skeleton className="h-9 w-40" />
         <Skeleton className="h-9 w-32" />
       </div>
-      <div className="grid grid-flow-row-dense auto-rows-[9.5rem] grid-cols-12 gap-3">
+      <div className="grid grid-flow-row-dense auto-rows-38 grid-cols-12 gap-3">
         <Skeleton className="col-span-12 row-span-2 rounded-lg sm:col-span-6 lg:col-span-4" />
         <Skeleton className="col-span-12 row-span-2 rounded-lg sm:col-span-6 lg:col-span-4" />
         <Skeleton className="col-span-12 row-span-2 rounded-lg sm:col-span-6 lg:col-span-4" />

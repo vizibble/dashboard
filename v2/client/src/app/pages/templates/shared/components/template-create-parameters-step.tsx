@@ -39,7 +39,7 @@ export function ParametersStep({
         </DialogTitle>
       </DialogHeader>
 
-      <div className="-mx-1 min-h-0 flex-1 px-1 py-1">
+      <div className="-mx-1 min-h-0 flex-1 p-1">
         <ParameterPicker value={parameters} onChange={onParametersChange} disabled={isCreating} />
         <div role="alert" className="mt-2">
           <FieldError>{form.formState.errors.root?.message}</FieldError>
