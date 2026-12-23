@@ -1,6 +1,5 @@
 import pluginQuery from '@tanstack/eslint-plugin-query';
 import eslintConfigPrettier from 'eslint-config-prettier/flat';
-import boundaries from 'eslint-plugin-boundaries';
 import jsxA11y from 'eslint-plugin-jsx-a11y';
 import react from 'eslint-plugin-react';
 import reactHooks from 'eslint-plugin-react-hooks';
@@ -11,7 +10,7 @@ import { restrictedSyntax, sharedExtends, sharedPlugins, sharedRules } from '../
 
 const AXIOS = {
   name: 'axios',
-  message: 'Use `api` from @/app/shared/utils/api-request inside a feature api.ts.',
+  message: 'Use `api` from @/app/shared/utils/api/api-request inside a feature api.ts.',
 };
 const REACT = { name: 'react', message: 'This layer must not depend on React.' };
 const TANSTACK = { name: '@tanstack/react-query', message: 'This layer must not depend on TanStack Query.' };
@@ -54,34 +53,13 @@ export default defineConfig([
       tailwindcss: {
         cssConfigPath: './src/styles/globals.css',
       },
-      'boundaries/elements': [
-        { type: 'shared', pattern: 'src/app/shared/**' },
-        { type: 'feature', pattern: 'src/app/pages/*/**' },
-      ],
     },
     plugins: {
-      boundaries,
       '@tanstack/query': pluginQuery,
       ...sharedPlugins,
     },
     rules: {
-      ...boundaries.configs.recommended.rules,
       ...pluginQuery.configs['flat/recommended'][0].rules,
-
-      // Architecture
-      'boundaries/dependencies': [
-        'error',
-        {
-          default: 'allow',
-          policies: [
-            // Shared code never depends on a feature. Layer rules inside features are below (no-restricted-imports).
-            {
-              from: { element: { type: 'shared' } },
-              disallow: { to: { element: { type: 'feature' } } },
-            },
-          ],
-        },
-      ],
 
       ...sharedRules,
       'no-restricted-syntax': [
@@ -89,7 +67,7 @@ export default defineConfig([
         ...restrictedSyntax,
         {
           selector: "ConditionalExpression[test.operator='instanceof'][test.right.name='Error']",
-          message: 'Use getErrorMessage(cause, fallback) from @/app/shared/utils/error-message.',
+          message: 'Use getErrorMessage(cause, fallback) from @/app/shared/utils/api/error-message.',
         },
       ],
 
@@ -107,7 +85,12 @@ export default defineConfig([
 
   // Layers inside a feature. Dependency direction: components → hooks → queries → api; lib/ is pure.
   // Each block restates the axios ban because a later `no-restricted-imports` replaces an earlier one.
-  layer(['src/**/*.{ts,tsx}'], {}, ['src/app/shared/utils/api-request.ts']),
+  layer(['src/**/*.{ts,tsx}'], {}, ['src/app/shared/utils/api/api-request.ts']),
+  layer(
+    ['src/app/shared/**/*.{ts,tsx}'],
+    { patterns: [{ regex: '/pages/', message: 'Shared code never depends on a feature.' }] },
+    ['src/app/shared/utils/api/api-request.ts'],
+  ),
   layer(['src/app/pages/**/api.ts'], {
     paths: [REACT, TANSTACK],
     patterns: [{ regex: '/(hooks|components|lib)/|/queries$', message: 'api.ts only sends requests.' }],

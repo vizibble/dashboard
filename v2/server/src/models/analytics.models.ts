@@ -2,6 +2,7 @@ import type { Aggregation, BucketSize } from '@vizibble/shared/dashboards';
 import { sql, type SQL } from 'drizzle-orm';
 
 import { analyticsDb as db } from '@/db/client';
+import { idList, numericAggregate, readingsSource } from '@/lib/analytics/readings-source';
 import { BUCKET_INTERVAL, type Calendar } from '@/lib/analytics/time-range';
 
 /**
@@ -25,8 +26,7 @@ export type ResolvedMetric = {
   unit: string | null;
   symbol: string | null;
   dataType: string;
-  inCurrentVersion: boolean;
-  version: number;
+  isCounter: boolean;
 };
 
 export type RawValueRow = {
@@ -37,14 +37,10 @@ export type RawValueRow = {
   value_boolean: boolean | null;
 };
 
-function idList(ids: string[]): SQL {
-  return sql`array[${sql.join(
-    ids.map((id) => sql`${id}`),
-    sql`, `,
-  )}]::text[]`;
-}
-
-/** Ids from the request that really are live devices of this organisation. */
+/**
+ * Ids from the request that are this organisation's devices. Deleted ones pass, so a widget that
+ * once picked them keeps working; the scope query leaves them out.
+ */
 export async function findOrganisationDeviceIdsQuery(organisationId: string, ids: string[]) {
   if (ids.length === 0) {
     return [];
@@ -52,7 +48,6 @@ export async function findOrganisationDeviceIdsQuery(organisationId: string, ids
   const rows = await db.execute<{ id: string }>(sql`
     select id from devices
     where organization_id = ${organisationId}
-      and deleted_at is null
       and id = any(${idList(ids)})`);
 
   return rows.map((row) => row.id);
@@ -119,7 +114,7 @@ export async function resolveScopeDevicesQuery(
     scope.deviceIds.length === 0 ? sql`false` : sql`d.id = any(${idList(scope.deviceIds)})`;
 
   const templateFilter =
-    scope.templateIds.length === 0 ? sql`false` : sql`tv.template_id = any(${idList(scope.templateIds)})`;
+    scope.templateIds.length === 0 ? sql`false` : sql`d.template_id = any(${idList(scope.templateIds)})`;
 
   const rows = await db.execute<{
     id: string;
@@ -130,8 +125,7 @@ export async function resolveScopeDevicesQuery(
   }>(sql`
     select d.id, d.name, d.location_id, dt.name as template_name, d.last_seen_at
     from devices d
-    join template_versions tv on tv.id = d.template_version_id
-    join device_templates dt on dt.id = tv.template_id
+    join device_templates dt on dt.id = d.template_id
     where d.organization_id = ${organisationId}
       and d.deleted_at is null
       and (${everything ? sql`true` : sql`${deviceFilter} or ${locationFilter} or ${templateFilter}`})
@@ -149,11 +143,7 @@ export async function resolveScopeDevicesQuery(
   return { devices, truncated: rows.length > limit };
 }
 
-/**
- * The parameter definition each device uses for `metricKey`: the device's current template
- * configuration, or else the newest earlier configuration of the same template that had it,
- * so readings recorded before a template change keep their label and unit.
- */
+/** The reading parameter each device's template has for `metricKey`. */
 export async function resolveMetricQuery(deviceIds: string[], metricKey: string): Promise<ResolvedMetric[]> {
   if (deviceIds.length === 0) {
     return [];
@@ -165,21 +155,13 @@ export async function resolveMetricQuery(deviceIds: string[], metricKey: string)
     unit: string | null;
     symbol: string | null;
     data_type: string;
-    in_current_version: boolean;
-    version: number;
+    is_counter: boolean;
   }>(sql`
-    select distinct on (d.id)
-      d.id as device_id, md.key, md.label, md.unit, md.symbol, md.data_type,
-      (m.template_version_id = d.template_version_id) as in_current_version,
-      tv.version
+    select d.id as device_id, p.key, p.label, p.unit, p.symbol, p.data_type, p.is_counter
     from devices d
-    join template_versions current_version on current_version.id = d.template_version_id
-    join template_versions tv on tv.template_id = current_version.template_id
-      and tv.version <= current_version.version
-    join template_metrics m on m.template_version_id = tv.id
-    join metric_definitions md on md.id = m.metric_definition_id and md.key = ${metricKey}
-    where d.id = any(${idList(deviceIds)})
-    order by d.id, tv.version desc`);
+    join template_parameters tp on tp.template_id = d.template_id
+    join parameters p on p.id = tp.parameter_id and p.key = ${metricKey} and p.kind in ('reading', 'calculated')
+    where d.id = any(${idList(deviceIds)})`);
 
   return rows.map((row) => ({
     deviceId: row.device_id,
@@ -188,8 +170,7 @@ export async function resolveMetricQuery(deviceIds: string[], metricKey: string)
     unit: row.unit,
     symbol: row.symbol,
     dataType: row.data_type,
-    inCurrentVersion: row.in_current_version,
-    version: row.version,
+    isCounter: row.is_counter,
   }));
 }
 
@@ -205,38 +186,22 @@ export async function discoverMetricsQuery(deviceIds: string[]) {
     unit: string | null;
     symbol: string | null;
     data_type: string;
+    is_counter: boolean;
     device_count: number;
   }>(sql`
     select md.key,
+      bool_or(md.is_counter) as is_counter,
       mode() within group (order by md.label) as label,
       mode() within group (order by md.unit) as unit,
       mode() within group (order by md.symbol) as symbol,
       mode() within group (order by md.data_type) as data_type,
       count(distinct d.id)::int as device_count
     from devices d
-    join template_metrics m on m.template_version_id = d.template_version_id
-    join metric_definitions md on md.id = m.metric_definition_id
+    join template_parameters tp on tp.template_id = d.template_id
+    join parameters md on md.id = tp.parameter_id and md.kind in ('reading', 'calculated')
     where d.id = any(${idList(deviceIds)})
     group by md.key
     order by label, md.key`);
-}
-
-function numericAggregate(aggregation: Aggregation): SQL {
-  switch (aggregation) {
-    case 'avg':
-      return sql`avg(t.value_numeric)::float8`;
-    case 'min':
-      return sql`min(t.value_numeric)::float8`;
-    case 'max':
-      return sql`max(t.value_numeric)::float8`;
-    case 'sum':
-      return sql`sum(t.value_numeric)::float8`;
-    case 'count':
-      return sql`count(*)::float8`;
-    case 'latest':
-    case 'raw':
-      throw new Error(`${aggregation} is not an aggregate`);
-  }
 }
 
 function bucketStart(size: Exclude<BucketSize, 'auto'>, from: Date, calendar: Calendar): SQL {
@@ -292,14 +257,13 @@ export async function bucketedAggregateQuery(params: {
   calendar: Calendar;
   splitByDevice: boolean;
 }) {
-  const deviceColumn = params.splitByDevice ? sql`t.device_id` : sql`null`;
+  // A combined average is the mean of each device's average, so a device that reports more
+  // often doesn't outweigh the rest.
+  const perDeviceFirst = !params.splitByDevice && params.aggregation === 'avg';
 
-  return db.execute<{
-    device_id: string | null;
-    bucket: number;
-    value: number | null;
-    count: number;
-  }>(sql`
+  const deviceColumn = params.splitByDevice || perDeviceFirst ? sql`t.device_id` : sql`null`;
+
+  const inner = sql`
     with buckets as (
       select array_agg(s order by s) as starts
       from ${bucketSeries(params.size, params.range, params.calendar)} as s
@@ -307,14 +271,25 @@ export async function bucketedAggregateQuery(params: {
     select ${deviceColumn} as device_id,
       width_bucket(t.timestamp, buckets.starts) as bucket,
       ${numericAggregate(params.aggregation)} as value,
-      count(*)::int as count
-    from telemetry t cross join buckets
+      sum(t.c)::int as count
+    from ${readingsSource(params)} cross join buckets
     where t.device_id = any(${idList(params.deviceIds)})
       and t.metric_key = ${params.metricKey}
       and t.timestamp >= ${params.range.from.toISOString()}::timestamptz
       and t.timestamp < ${params.range.to.toISOString()}::timestamptz
-    group by 1, 2
-    order by 1, 2`);
+    group by 1, 2`;
+
+  return db.execute<{
+    device_id: string | null;
+    bucket: number;
+    value: number | null;
+    count: number;
+  }>(
+    perDeviceFirst
+      ? sql`select null as device_id, bucket, avg(value)::float8 as value, sum(count)::int as count
+          from (${inner}) d group by bucket order by bucket`
+      : sql`${inner} order by 1, 2`,
+  );
 }
 
 /** One aggregate per device (or overall) across the whole range. */
@@ -325,26 +300,35 @@ export async function summaryAggregateQuery(params: {
   range: { from: Date; to: Date };
   splitByDevice: boolean;
 }) {
-  const deviceColumn = params.splitByDevice ? sql`t.device_id` : sql`null`;
+  // Same rule as the bucketed query: a combined average weighs each device equally.
+  const perDeviceFirst = !params.splitByDevice && params.aggregation === 'avg';
+
+  const deviceColumn = params.splitByDevice || perDeviceFirst ? sql`t.device_id` : sql`null`;
+
+  const inner = sql`
+    select ${deviceColumn} as device_id,
+      ${numericAggregate(params.aggregation)} as value,
+      sum(t.c)::int as count
+    from ${readingsSource(params)}
+    where t.device_id = any(${idList(params.deviceIds)})
+      and t.metric_key = ${params.metricKey}
+      and t.timestamp >= ${params.range.from.toISOString()}::timestamptz
+      and t.timestamp < ${params.range.to.toISOString()}::timestamptz
+    group by 1`;
 
   return db.execute<{
     device_id: string | null;
     value: number | null;
     count: number;
-  }>(sql`
-    select ${deviceColumn} as device_id,
-      ${numericAggregate(params.aggregation)} as value,
-      count(*)::int as count
-    from telemetry t
-    where t.device_id = any(${idList(params.deviceIds)})
-      and t.metric_key = ${params.metricKey}
-      and t.timestamp >= ${params.range.from.toISOString()}::timestamptz
-      and t.timestamp < ${params.range.to.toISOString()}::timestamptz
-    group by 1`);
+  }>(
+    perDeviceFirst
+      ? sql`select null as device_id, avg(value)::float8 as value, sum(count)::int as count from (${inner}) d having count(*) > 0`
+      : inner,
+  );
 }
 
-/** Newest reading per device at or before `to`. One index probe per device. */
-export async function latestReadingsQuery(deviceIds: string[], metricKey: string, to: Date) {
+/** Newest reading per device at or before `to` (and not before `from`). One index probe per device. */
+export async function latestReadingsQuery(deviceIds: string[], metricKey: string, to: Date, from?: Date) {
   if (deviceIds.length === 0) {
     return [];
   }
@@ -358,6 +342,7 @@ export async function latestReadingsQuery(deviceIds: string[], metricKey: string
       where t.device_id = ids.id
         and t.metric_key = ${metricKey}
         and t.timestamp <= ${to.toISOString()}::timestamptz
+        ${from ? sql`and t.timestamp >= ${from.toISOString()}::timestamptz` : sql``}
       order by t.timestamp desc
       limit 1
     ) r`);

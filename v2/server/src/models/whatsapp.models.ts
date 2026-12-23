@@ -5,8 +5,6 @@ import { aiPendingApproval, aiToolCall, aiWebhookEvent, aiWhatsappIdentity } fro
 
 // --- Linked WhatsApp numbers ---------------------------------------------------------------
 
-export type IdentityRow = typeof aiWhatsappIdentity.$inferSelect;
-
 export async function findIdentityByHashQuery(externalIdHash: string) {
   const [row] = await db
     .select()

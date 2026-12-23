@@ -12,10 +12,13 @@ import {
   HashIcon,
   LightbulbIcon,
   MapPinIcon,
+  PulseIcon,
+  SpeedometerIcon,
   TableIcon,
   ThermometerSimpleIcon,
   ToggleLeftIcon,
   TrendUpIcon,
+  UsersIcon,
   type Icon,
 } from '@phosphor-icons/react';
 
@@ -44,6 +47,9 @@ const TYPE_ICONS: Record<WidgetType, Icon> = {
   state: ToggleLeftIcon,
   table: TableIcon,
   map: MapPinIcon,
+  oee: SpeedometerIcon,
+  activity: PulseIcon,
+  breakdown: UsersIcon,
 };
 
 /** The order chart types are offered in: current values first, then readings over time. */
@@ -63,6 +69,9 @@ const TYPE_ORDER: readonly WidgetType[] = [
   'area',
   'bar',
   'state',
+  'activity',
+  'oee',
+  'breakdown',
   'table',
   'map',
 ];

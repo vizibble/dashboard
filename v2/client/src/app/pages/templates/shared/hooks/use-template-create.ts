@@ -1,42 +1,22 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import type { Dispatch, SetStateAction } from 'react';
-import { useCallback, useState } from 'react';
+import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
-import { z } from 'zod';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useTemplateActions } from '@/app/pages/templates/shared/hooks/use-template-actions';
 import { useCreateTemplate } from '@/app/pages/templates/shared/hooks/use-template-mutations';
+import { useFetchParameters } from '@/app/pages/templates/shared/hooks/use-template-queries';
+import { parameterFromDefinition } from '@/app/pages/templates/shared/lib/parameters';
+import {
+  emptyTemplateDetails,
+  templateDetailsSchema,
+  toTemplateDetails,
+  type TemplateDetailsValues,
+} from '@/app/pages/templates/shared/lib/template-form';
 import type { TemplateParameterInput } from '@/app/pages/templates/shared/types';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
-
-const detailsSchema = z.object({
-  name: z.string().min(1, 'Give the template a name.').max(160),
-  description: z.string().max(2000).optional(),
-});
-
-const emptyDetails: CreateFormValues = { name: '', description: '' };
-
-/** Fields of the template details step. */
-export type CreateFormValues = z.infer<typeof detailsSchema>;
-
-type TemplateCreateStep = 'details' | 'parameters';
-
-type CreateSession = {
-  key: string;
-  step: TemplateCreateStep;
-  parameters: TemplateParameterInput[];
-  pendingDetails: CreateFormValues;
-};
-
-function toTemplateDetails(values: CreateFormValues) {
-  return {
-    name: values.name.trim(),
-    description: values.description?.trim() || null,
-  };
-}
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 /** Create-template workflow: the details step, the parameters step and submission. */
 export function useTemplateCreate() {
@@ -50,59 +30,60 @@ export function useTemplateCreate() {
 
   const isOpen = action === 'create';
 
-  const sessionKey = isOpen ? 'create:new' : 'closed';
+  const { data: definitions = [] } = useFetchParameters(organisation.id);
 
-  const [session, setSession] = useState<CreateSession>(() => ({
-    key: sessionKey,
-    step: 'details',
-    parameters: [],
-    pendingDetails: emptyDetails,
-  }));
+  const [step, setStep] = useState<'details' | 'parameters'>('details');
 
-  if (session.key !== sessionKey) {
-    setSession({ key: sessionKey, step: 'details', parameters: [], pendingDetails: emptyDetails });
+  const [parameters, setParameters] = useState<TemplateParameterInput[]>([]);
+
+  const [pendingDetails, setPendingDetails] = useState(emptyTemplateDetails);
+
+  const [wasOpen, setWasOpen] = useState(isOpen);
+
+  // Start from scratch each time the dialog closes.
+  if (wasOpen !== isOpen) {
+    setWasOpen(isOpen);
+    if (!isOpen) {
+      setStep('details');
+      setParameters([]);
+      setPendingDetails(emptyTemplateDetails);
+    }
   }
 
-  const setStep = useCallback<Dispatch<SetStateAction<TemplateCreateStep>>>((value) => {
-    setSession((current) => ({
-      ...current,
-      step: typeof value === 'function' ? value(current.step) : value,
-    }));
-  }, []);
-
-  const setParameters = useCallback<Dispatch<SetStateAction<TemplateParameterInput[]>>>((value) => {
-    setSession((current) => ({
-      ...current,
-      parameters: typeof value === 'function' ? value(current.parameters) : value,
-    }));
-  }, []);
-
-  const form = useForm<CreateFormValues>({
-    resolver: zodResolver(detailsSchema),
-    values: emptyDetails,
+  const form = useForm<TemplateDetailsValues>({
+    resolver: zodResolver(templateDetailsSchema),
+    defaultValues: emptyTemplateDetails,
   });
 
-  const { setError } = form;
+  const { setError, reset } = form;
 
-  const submitDetails = (values: CreateFormValues) => {
-    setSession((current) => ({
-      ...current,
-      pendingDetails: values,
-      step: 'parameters',
-    }));
+  useEffect(() => {
+    if (!isOpen) {
+      reset(emptyTemplateDetails);
+    }
+  }, [isOpen, reset]);
+
+  const submitDetails = (values: TemplateDetailsValues) => {
+    setPendingDetails(values);
+    // Job details start selected; remove the ones this machine doesn't need.
+    if (parameters.length === 0) {
+      setParameters(
+        definitions
+          .filter((definition) => definition.is_built_in && definition.kind === 'context')
+          .map(parameterFromDefinition),
+      );
+    }
+    setStep('parameters');
   };
 
   const createTemplate = async () => {
     try {
-      const created = await create({
-        ...toTemplateDetails(session.pendingDetails),
-        parameters: session.parameters,
-      });
+      const created = await create({ ...toTemplateDetails(pendingDetails), parameters });
 
       toast({
         variant: 'success',
         title: 'Template created',
-        description: `"${created.name}" is ready for devices.`,
+        description: `"${created.name}" is ready for machines.`,
       });
 
       void navigate(`/templates/${created.id}`);
@@ -118,11 +99,11 @@ export function useTemplateCreate() {
     form,
     isOpen,
     isCreating,
-    step: session.step,
+    step,
     setStep,
-    parameters: session.parameters,
+    parameters,
     setParameters,
-    pendingName: session.pendingDetails.name.trim(),
+    pendingName: pendingDetails.name.trim(),
     submitDetails,
     createTemplate,
     closeDialog,

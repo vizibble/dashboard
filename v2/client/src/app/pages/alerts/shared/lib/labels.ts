@@ -1,9 +1,4 @@
-import type {
-  AlertCalculation,
-  AlertFrequency,
-  AlertOperator,
-  AlertSeverity,
-} from '@/app/pages/alerts/shared/types';
+import type { AlertCalculation, AlertFrequency, AlertOperator } from '@/app/pages/alerts/shared/types';
 
 export const FREQUENCY_LABELS: Record<AlertFrequency, string> = {
   instant: 'Instant',
@@ -25,9 +20,4 @@ export const OPERATOR_LABELS: Record<AlertOperator, string> = {
   at_or_above: 'At or above',
   below: 'Below',
   at_or_below: 'At or below',
-};
-
-export const SEVERITY_LABELS: Record<AlertSeverity, string> = {
-  warning: 'Warning',
-  critical: 'Critical',
 };

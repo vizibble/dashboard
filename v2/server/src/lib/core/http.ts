@@ -44,23 +44,20 @@ export function serialize(value: unknown): unknown {
 }
 
 /**
- * Sends `{ data }` in the API's snake_case shape. When a shared response schema is given,
- * the payload is checked against it first, so the server fails loudly (500) instead of
- * sending the client something the contract doesn't allow.
+ * Sends `{ data }` in the API's snake_case shape. The shared response schema is required so
+ * invalid payloads fail loudly instead of being sent as successful responses.
  */
-export function sendData(res: Response, value: unknown, status = 200, schema?: z.ZodType) {
+export function sendData(res: Response, value: unknown, status: number, schema: z.ZodType) {
   const data = serialize(value);
 
-  if (schema) {
-    const result = schema.safeParse(data);
+  const result = schema.safeParse(data);
 
-    if (!result.success) {
-      console.error('Response violates API contract', result.error.issues);
-      throw new ApiError(500, 'The server produced an invalid response');
-    }
+  if (!result.success) {
+    console.error('Response violates API contract', result.error.issues);
+    throw new ApiError(500, 'The server produced an invalid response');
   }
 
-  return res.status(status).json({ data });
+  return res.status(status).json({ data: result.data });
 }
 
 export function parse<T extends z.ZodType>(schema: T, value: unknown): z.infer<T> {

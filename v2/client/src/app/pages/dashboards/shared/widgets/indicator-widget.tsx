@@ -1,6 +1,8 @@
-import { formatRelative, formatValue } from '@/app/pages/dashboards/shared/lib/format';
+import { formatValue } from '@/app/pages/dashboards/shared/lib/format';
+import { stateColor } from '@/app/pages/dashboards/shared/lib/status-colors';
 import type { WidgetViewProps } from '@/app/pages/dashboards/shared/widgets/types';
 import { cn } from '@/app/shared/utils/cn';
+import { formatRelative } from '@/app/shared/utils/time/format-date';
 
 const STATUS_PALETTE = [
   'var(--chart-2)',
@@ -31,7 +33,9 @@ export function IndicatorWidget({ presentation, result }: WidgetViewProps) {
         const off = item.value === false || item.value === null;
 
         const color =
-          typeof item.value === 'string' ? statusColor(item.value) : presentation.color || 'var(--chart-2)';
+          typeof item.value === 'string'
+            ? (stateColor(item.value) ?? statusColor(item.value))
+            : presentation.color || 'var(--chart-2)';
 
         return (
           <li

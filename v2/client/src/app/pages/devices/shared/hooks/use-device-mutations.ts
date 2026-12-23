@@ -18,7 +18,7 @@ function invalidateDeviceDependents(queryClient: QueryClient, organisationId: st
   ]);
 }
 
-/** Registers a device. The response carries the one-time device key. */
+/** Registers a device. */
 export function useCreateDevice(organisationId: string) {
   const queryClient = useQueryClient();
 
@@ -35,7 +35,9 @@ export function useUpdateDevice(organisationId: string) {
     mutationFn: ({ deviceId, values }: { deviceId: string; values: UpdateDeviceInput }) =>
       updateDevice(organisationId, deviceId, values),
     onSuccess: async (device) => {
-      queryClient.setQueryData(deviceQueries.detail(organisationId, device.id).queryKey, device);
+      await queryClient.invalidateQueries({
+        queryKey: deviceQueries.detail(organisationId, device.id).queryKey,
+      });
       await invalidateDeviceDependents(queryClient, organisationId);
     },
   });
@@ -56,7 +58,12 @@ export function useDeleteDevice(organisationId: string) {
   });
 }
 
-/** Issues a new device key; the old one stops working. */
 export function useRotateDeviceKey(organisationId: string) {
-  return useMutation({ mutationFn: (deviceId: string) => rotateDeviceKey(organisationId, deviceId) });
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (deviceId: string) => rotateDeviceKey(organisationId, deviceId),
+    onSuccess: (_, deviceId) =>
+      queryClient.invalidateQueries({ queryKey: deviceQueries.detail(organisationId, deviceId).queryKey }),
+  });
 }

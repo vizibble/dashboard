@@ -4,7 +4,7 @@ import { roleLabels } from '@vizibble/shared/permissions';
 import {
   RemoveMemberDialog,
   RoleChangeDialog,
-} from '@/app/pages/(organisation)/members/components/member-confirm-dialogs';
+} from '@/app/pages/(organisation)/members/components/member-dialogs';
 import { RolePermissions } from '@/app/pages/(organisation)/members/components/role-permissions';
 import { RoleSelect } from '@/app/pages/(organisation)/members/components/role-select';
 import { useMemberAccess } from '@/app/pages/(organisation)/members/hooks/use-member-access';
@@ -12,11 +12,11 @@ import { useMemberRowActions } from '@/app/pages/(organisation)/members/hooks/us
 import { canEditMemberRole, removeBlockedReason } from '@/app/pages/(organisation)/members/lib/members';
 import type { Member } from '@/app/pages/(organisation)/members/types';
 import { primaryRole } from '@/app/pages/(organisation)/shared/lib/roles';
-import { DataTable, type DataTableColumn } from '@/app/shared/components/data-table';
 import { ListMessage, ListNoMatch } from '@/app/shared/components/layout/list-view';
 import { ErrorState } from '@/app/shared/components/states/error-state';
 import { TableSkeleton } from '@/app/shared/components/states/table-skeleton';
-import { Avatar, AvatarFallback } from '@/app/shared/components/ui/avatar';
+import { DataTable, type DataTableColumn } from '@/app/shared/components/table/data-table';
+import { Avatar, AvatarFallback, AvatarImage } from '@/app/shared/components/ui/avatar';
 import { Badge } from '@/app/shared/components/ui/badge';
 import { Button } from '@/app/shared/components/ui/button';
 import {
@@ -26,7 +26,7 @@ import {
   DropdownMenuTrigger,
 } from '@/app/shared/components/ui/dropdown-menu';
 import { Tooltip, TooltipContent, TooltipTrigger } from '@/app/shared/components/ui/tooltip';
-import { formatDate } from '@/app/shared/utils/format-date';
+import { formatDate } from '@/app/shared/utils/time/format-date';
 
 const memberSkeletonColumns = [
   { id: 'member', header: 'Member', className: 'sm:w-80', skeletonClassName: 'w-40' },
@@ -111,6 +111,7 @@ export function MembersTable({
       cell: (member) => (
         <div className="flex min-w-0 items-center gap-3">
           <Avatar>
+            <AvatarImage src={member.user.image ?? undefined} alt="profile-picture" />
             <AvatarFallback className="text-xs font-medium">{initials(member.user.name)}</AvatarFallback>
           </Avatar>
           <div className="min-w-0">
@@ -146,7 +147,7 @@ export function MembersTable({
                 aria-label={`Role for ${member.user.name}`}
                 value={current}
                 roles={grantableRoles}
-                className="h-8 w-36"
+                className="w-28 sm:w-36"
                 onChange={(role) => role !== current && requestRoleChange({ member, role })}
               />
             ) : (

@@ -11,6 +11,17 @@ import { createRoot, type Root } from 'react-dom/client';
 import { App } from '@/app/app';
 import '@/styles/globals.css';
 
+// After a deploy, an open tab still asks for chunk files that no longer exist: reload once to pick up the new build.
+window.addEventListener('unhandledrejection', (event) => {
+  const message = String((event.reason as Error | undefined)?.message ?? '');
+
+  if (!message.includes('dynamically imported module') || sessionStorage.getItem('chunk-reload')) {
+    return;
+  }
+  sessionStorage.setItem('chunk-reload', '1');
+  window.location.reload();
+});
+
 const elem = document.getElementById('root');
 
 if (!elem) {

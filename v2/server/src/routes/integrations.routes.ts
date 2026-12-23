@@ -3,6 +3,11 @@ import { Router } from 'express';
 import { rateLimit } from 'express-rate-limit';
 
 import {
+  createStopController,
+  getActivityController,
+  listStopReasonsController,
+} from '@/controllers/activity.controllers';
+import {
   createAlertController,
   deleteAlertController,
   getAlertController,
@@ -12,6 +17,7 @@ import {
   setAlertEnabledController,
 } from '@/controllers/alerts.controllers';
 import { discoverMetricsController, runAnalyticsController } from '@/controllers/analytics.controllers';
+import { getDeviceContextController, setDeviceContextController } from '@/controllers/context.controllers';
 import {
   createDashboardController,
   createWidgetController,
@@ -42,12 +48,21 @@ import {
   revokeWhatsappGrantController,
 } from '@/controllers/integrations.controllers';
 import {
+  createJobCardController,
+  createRejectController,
+  deleteJobCardController,
+  listJobCardsController,
+  updateJobCardController,
+} from '@/controllers/job-cards.controllers';
+import { getListsController } from '@/controllers/lists.controllers';
+import {
   createLocationController,
   deleteLocationController,
   getLocationController,
   listLocationsController,
   updateLocationController,
 } from '@/controllers/locations.controllers';
+import { getSettingsController, updateSettingsController } from '@/controllers/organisation.controllers';
 import {
   createReportController,
   deleteReportController,
@@ -58,13 +73,12 @@ import {
   sendReportController,
   setReportEnabledController,
 } from '@/controllers/reports.controllers';
-import { getSettingsController, updateSettingsController } from '@/controllers/settings.controllers';
 import {
-  createMetricDefinitionController,
+  createParameterController,
   createTemplateController,
   deleteTemplateController,
   getTemplateController,
-  listMetricDefinitionsController,
+  listParametersController,
   listTemplatesController,
   replaceTemplateParametersController,
   updateTemplateController,
@@ -147,7 +161,7 @@ async function restrictAiReport(req: Request, _res: Response, next: NextFunction
   if (blocks.some((block) => !REPORT_BLOCKS_FOR_AI.has(String(block?.type)))) {
     throw new ApiError(
       400,
-      'Only heading, KPI, chart, table, device status, divider and spacer blocks can be added here.',
+      'Only heading, KPI, chart, table, machine status, divider and spacer blocks can be added here.',
     );
   }
   next();
@@ -265,6 +279,83 @@ integrationApi.get(
   getDeviceController,
 );
 
+integrationApi.get(
+  routes.integrationApi.activity,
+  ...member,
+  requirePermission({ device: ['read'], telemetry: ['read'] }),
+  getActivityController,
+);
+
+integrationApi.get(
+  routes.integrationApi.deviceContext,
+  ...member,
+  requirePermission({ context: ['read'] }),
+  getDeviceContextController,
+);
+
+integrationApi.post(
+  routes.integrationApi.deviceContext,
+  ...writer,
+  requirePermission({ context: ['update'] }),
+  setDeviceContextController,
+);
+
+integrationApi.get(
+  routes.integrationApi.jobCards,
+  ...member,
+  requirePermission({ context: ['read'] }),
+  listJobCardsController,
+);
+
+integrationApi.post(
+  routes.integrationApi.jobCards,
+  ...writer,
+  requirePermission({ context: ['update'] }),
+  createJobCardController,
+);
+
+integrationApi.patch(
+  routes.integrationApi.jobCard,
+  ...writer,
+  requirePermission({ context: ['update'] }),
+  updateJobCardController,
+);
+
+integrationApi.post(
+  routes.integrationApi.jobCardRejects,
+  ...writer,
+  requirePermission({ context: ['update'] }),
+  createRejectController,
+);
+
+integrationApi.delete(
+  routes.integrationApi.jobCard,
+  ...writer,
+  requirePermission({ context: ['delete'] }),
+  deleteJobCardController,
+);
+
+integrationApi.get(
+  routes.integrationApi.stopReasons,
+  ...member,
+  requirePermission({ context: ['read'] }),
+  listStopReasonsController,
+);
+
+integrationApi.get(
+  routes.integrationApi.lists,
+  ...member,
+  requirePermission({ context: ['read'] }),
+  getListsController,
+);
+
+integrationApi.post(
+  routes.integrationApi.deviceStops,
+  ...writer,
+  requirePermission({ context: ['update'] }),
+  createStopController,
+);
+
 integrationApi.post(
   routes.integrationApi.metrics,
   ...member,
@@ -315,17 +406,17 @@ integrationApi.get(
 );
 
 integrationApi.get(
-  routes.integrationApi.metricDefinitions,
+  routes.integrationApi.parameters,
   ...member,
   requirePermission({ template: ['read'] }),
-  listMetricDefinitionsController,
+  listParametersController,
 );
 
 integrationApi.post(
-  routes.integrationApi.metricDefinitions,
+  routes.integrationApi.parameters,
   ...writer,
   requirePermission({ template: ['create'] }),
-  createMetricDefinitionController,
+  createParameterController,
 );
 
 integrationApi.get(
@@ -450,7 +541,7 @@ integrationApi.delete(
 integrationApi.patch(
   routes.integrationApi.settings,
   ...writer,
-  requirePermission({ settings: ['update'] }),
+  requirePermission({ production: ['update'] }),
   updateSettingsController,
 );
 

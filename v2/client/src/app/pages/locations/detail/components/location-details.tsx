@@ -8,12 +8,11 @@ import type { Location } from '@/app/pages/locations/shared/types';
 import { PageHeader, type PageMenuItem } from '@/app/shared/components/layout/page-header';
 import { Button } from '@/app/shared/components/ui/button';
 import { PencilSimpleIcon, PlusIcon, TrashIcon } from '@phosphor-icons/react';
-import { Link } from 'react-router-dom';
 
 export function LocationDetails({ location }: { location: Location }) {
   const { openCreate, openRename, openDelete, can } = useLocationActions();
 
-  const { can: canDevice } = useDeviceActions();
+  const { can: canDevice, openCreate: openCreateDevice } = useDeviceActions();
 
   const { organisation } = useOrganisationContext();
 
@@ -52,10 +51,8 @@ export function LocationDetails({ location }: { location: Location }) {
 
     return (
       canDevice.create && (
-        <Button size="sm" asChild>
-          <Link to={`/devices?action=create&id=${encodeURIComponent(location.id)}`}>
-            <PlusIcon /> Add device
-          </Link>
+        <Button size="sm" onClick={() => openCreateDevice(location.id)}>
+          <PlusIcon /> Add machine
         </Button>
       )
     );

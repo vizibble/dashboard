@@ -45,17 +45,23 @@ export function env(): Env {
   return cached;
 }
 
-/** Web addresses worked out from the settings above with fallback to main server variables. */
+/** Web addresses worked out only from explicitly configured settings. */
 export function urls() {
   const config = env();
 
-  const betterAuthUrl = (process.env.BETTER_AUTH_URL ?? 'http://localhost:3000').replace(/\/+$/, '');
+  const betterAuthUrl = process.env.BETTER_AUTH_URL?.replace(/\/+$/, '');
 
-  const publicUrl = (
-    config.VERA_PUBLIC_URL ??
-    process.env.VERA_MCP_URL?.replace(/\/mcp\/?$/, '') ??
-    betterAuthUrl
-  ).replace(/\/+$/, '');
+  if (!betterAuthUrl) {
+    throw new Error('Missing required environment variable: BETTER_AUTH_URL');
+  }
+
+  const configuredPublicUrl = config.VERA_PUBLIC_URL ?? process.env.VERA_MCP_URL?.replace(/\/mcp\/?$/, '');
+
+  if (!configuredPublicUrl) {
+    throw new Error('Missing required environment variable: VERA_PUBLIC_URL or VERA_MCP_URL');
+  }
+
+  const publicUrl = configuredPublicUrl.replace(/\/+$/, '');
 
   const issuer = (config.VIZIBBLE_OAUTH_ISSUER ?? `${betterAuthUrl}/api/v2/auth`).replace(/\/+$/, '');
 

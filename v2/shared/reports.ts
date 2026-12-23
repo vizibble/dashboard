@@ -2,8 +2,7 @@ import { z } from 'zod';
 
 import { idSchema, metricKeySchema, nameSchema } from './common';
 import { bucketSizes } from './dashboards';
-import { configurableMetricInputSchema } from './metric-formula';
-import { clockTimeSchema } from './settings';
+import { clockTimeSchema } from './organisation';
 
 // Vocabulary
 
@@ -24,6 +23,7 @@ const recipientKinds = ['to', 'cc', 'bcc'] as const;
 export const reportBlockTypes = [
   'heading',
   'text',
+  'image',
   'kpi',
   'chart',
   'table',
@@ -41,9 +41,9 @@ const reportRunTriggers = ['scheduled', 'manual', 'test'] as const;
 const reportRunStatuses = ['queued', 'rendering', 'sending', 'sent', 'failed', 'skipped'] as const;
 
 /** Aggregations that give one number per period (KPI cards and table columns). */
-export const summaryAggregations = ['latest', 'avg', 'min', 'max', 'sum', 'count'] as const;
+export const summaryAggregations = ['latest', 'avg', 'min', 'max', 'sum', 'count', 'increase'] as const;
 /** Aggregations a chart can bucket over time. */
-export const chartAggregations = ['avg', 'min', 'max', 'sum', 'count'] as const;
+export const chartAggregations = ['avg', 'min', 'max', 'sum', 'count', 'increase'] as const;
 
 export type ReportFrequency = (typeof reportFrequencies)[number];
 export type ReportPeriod = (typeof reportPeriods)[number];
@@ -59,8 +59,6 @@ export const DEFAULT_PERIOD_BY_FREQUENCY: Record<ReportFrequency, ReportPeriod> 
   weekly: 'previous_week',
   monthly: 'previous_month',
 };
-
-const MAX_REPORT_BLOCKS = 40;
 
 export const MAX_REPORT_RECIPIENTS = 50;
 /** Highest day of the month a monthly report can run on, so it runs every month. */
@@ -82,7 +80,7 @@ const sourceInputSchema = z
   })
   .strict()
   .refine((value) => [value.device_id, value.location_id, value.template_id].filter(Boolean).length === 1, {
-    message: 'Each source is exactly one device, location or template',
+    message: 'Each source is exactly one machine, location or template',
   });
 
 /** Empty sources = every device in the organisation. */
@@ -95,11 +93,6 @@ const metricItemSchema = z
     aggregation: z.enum(summaryAggregations),
     decimals: z.number().int().min(0).max(6).nullable().optional(),
     compare_previous: z.boolean().default(true),
-
-    // Multi-metric / formula derivation
-    metrics: z.array(configurableMetricInputSchema).max(10).optional(),
-    formula: z.string().max(200).nullable().optional(),
-    unit_override: z.string().trim().max(20).nullable().optional(),
   })
   .strict();
 
@@ -117,6 +110,17 @@ const textBlockSchema = z
     type: z.literal('text'),
     /** Rich text from the editor. The server keeps only email-safe tags. */
     html: z.string().max(20_000),
+  })
+  .strict();
+
+const imageBlockSchema = z
+  .object({
+    type: z.literal('image'),
+    image_url: httpsUrlSchema,
+    email_url: httpsUrlSchema,
+    alt: z.string().trim().min(1, 'Describe the image').max(200),
+    width: z.number().int().min(10).max(100).default(100),
+    align: z.enum(blockAlignments).default('center'),
   })
   .strict();
 
@@ -143,11 +147,6 @@ const chartBlockSchema = z
     show_data_table: z.boolean().default(false),
     decimals: z.number().int().min(0).max(6).nullable().optional(),
     sources: sourcesSchema,
-
-    // Multi-metric / formula derivation
-    metrics: z.array(configurableMetricInputSchema).max(10).optional(),
-    formula: z.string().max(200).nullable().optional(),
-    unit_override: z.string().trim().max(20).nullable().optional(),
   })
   .strict();
 
@@ -189,6 +188,7 @@ const spacerBlockSchema = z
 export const reportBlockInputSchema = z.discriminatedUnion('type', [
   headingBlockSchema,
   textBlockSchema,
+  imageBlockSchema,
   kpiBlockSchema,
   chartBlockSchema,
   tableBlockSchema,
@@ -215,12 +215,6 @@ const reportFields = {
   /** Internal name, shown in the reports list. */
   name: nameSchema,
   subject: z.string().trim().min(1, 'Write a subject line').max(200),
-  /** Heading inside the email. Separate from the internal name. */
-  email_title: z.string().trim().min(1, 'Write an email title').max(160),
-  /** Inbox preview line shown after the subject. Empty uses the title and period. */
-  preview_text: z.string().trim().max(150).nullable().default(null),
-  /** Display name on the From line; the address is always the platform's sending address. */
-  sender_name: z.string().trim().max(80).nullable().default(null),
   enabled: z.boolean().default(true),
 
   // Schedule
@@ -232,15 +226,15 @@ const reportFields = {
   day_of_month: z.number().int().min(1).max(MAX_DAY_OF_MONTH).nullable().default(null),
   period: z.enum(reportPeriods),
 
-  // Branding
-  brand_color: colorSchema.default('#3fafd5'),
-  footer_text: z.string().trim().max(500).nullable().default(null),
+  /** The dashboard the email shows. */
+  dashboard_id: idSchema,
+  /** Optional note above the dashboard. */
+  message: z.string().trim().max(2000).nullable().default(null),
 
   recipients: z.array(recipientSchema).max(MAX_REPORT_RECIPIENTS).default([]),
-  blocks: z.array(reportBlockInputSchema).max(MAX_REPORT_BLOCKS).default([]),
 };
 
-/** The whole report: saving replaces its schedule, recipients and blocks together. */
+/** The whole report: saving replaces its schedule and recipients together. */
 export const reportInputSchema = z
   .object(reportFields)
   .strict()
@@ -257,10 +251,7 @@ export const reportInputSchema = z
     { message: 'Each recipient can only be added once', path: ['recipients'] },
   );
 
-/**
- * A partial edit for callers that must not touch recipients or branding (AI channels).
- * Anything omitted keeps its saved value; blocks, when sent, replace the saved blocks.
- */
+/** A partial edit for callers that must not touch recipients (AI channels). Omitted fields keep their value. */
 export const reportPatchSchema = z
   .object({
     name: reportFields.name,
@@ -270,21 +261,20 @@ export const reportPatchSchema = z
     weekdays: reportFields.weekdays,
     day_of_month: reportFields.day_of_month,
     period: reportFields.period,
-    blocks: reportFields.blocks,
+    dashboard_id: reportFields.dashboard_id,
+    message: reportFields.message,
   })
   .partial()
   .strict();
 
 /** Saved reports need someone to send to; a preview doesn't. */
-export const saveReportSchema = reportInputSchema
-  .refine((value) => value.recipients.some((recipient) => recipient.kind === 'to'), {
+export const saveReportSchema = reportInputSchema.refine(
+  (value) => value.recipients.some((recipient) => recipient.kind === 'to'),
+  {
     message: 'Add at least one recipient',
     path: ['recipients'],
-  })
-  .refine((value) => value.blocks.length > 0, {
-    message: 'Add at least one block',
-    path: ['blocks'],
-  });
+  },
+);
 
 export const reportEnabledSchema = z.object({ enabled: z.boolean() }).strict();
 
@@ -296,54 +286,6 @@ export type ReportInput = z.input<typeof reportInputSchema>;
 export type ParsedReportInput = z.infer<typeof reportInputSchema>;
 
 // Responses
-
-const sourceSchema = z.object({
-  device_id: z.string().nullable(),
-  location_id: z.string().nullable(),
-  template_id: z.string().nullable(),
-  include_child_locations: z.boolean(),
-});
-
-const metricItemResponseSchema = z.object({
-  label: z.string().nullable(),
-  metric_key: z.string(),
-  aggregation: z.enum(summaryAggregations),
-  decimals: z.number().nullable(),
-  compare_previous: z.boolean(),
-});
-
-/** Saved blocks come back in the same shape they were sent, ready to edit again. */
-const reportBlockSchema = z.discriminatedUnion('type', [
-  headingBlockSchema.extend({ id: z.string() }),
-  textBlockSchema.extend({ id: z.string() }),
-  kpiBlockSchema.extend({
-    id: z.string(),
-    title: z.string().nullable(),
-    sources: z.array(sourceSchema),
-    items: z.array(metricItemResponseSchema),
-  }),
-  chartBlockSchema.extend({
-    id: z.string(),
-    title: z.string().nullable(),
-    color: z.string().nullable(),
-    decimals: z.number().nullable(),
-    sources: z.array(sourceSchema),
-  }),
-  tableBlockSchema.extend({
-    id: z.string(),
-    title: z.string().nullable(),
-    sources: z.array(sourceSchema),
-    items: z.array(metricItemResponseSchema),
-  }),
-  deviceStatusBlockSchema.extend({
-    id: z.string(),
-    title: z.string().nullable(),
-    sources: z.array(sourceSchema),
-  }),
-  buttonBlockSchema.extend({ id: z.string() }),
-  dividerBlockSchema.extend({ id: z.string() }),
-  spacerBlockSchema.extend({ id: z.string() }),
-]);
 
 export const reportRunSchema = z.object({
   id: z.string(),
@@ -375,12 +317,8 @@ export const reportSummarySchema = z.object({
 });
 
 export const reportDetailSchema = reportSummarySchema.extend({
-  email_title: z.string(),
-  preview_text: z.string().nullable(),
-  sender_name: z.string().nullable(),
-  brand_color: z.string(),
-  footer_text: z.string().nullable(),
-  blocks: z.array(reportBlockSchema),
+  dashboard_id: z.string(),
+  message: z.string().nullable(),
 });
 
 export const reportPreviewSchema = z.object({
@@ -393,7 +331,7 @@ export const reportPreviewSchema = z.object({
   warnings: z.array(z.string()),
 });
 
-// Variables usable in the subject, title and preview text.
+// Variables usable in the subject.
 
 export const reportVariables = [
   { key: 'period', label: 'Reporting period', example: '10 Nov – 16 Nov 2026' },

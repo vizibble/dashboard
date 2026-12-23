@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { idSchema, metricKeySchema, numericMetricValueSchema, timestampSchema } from './common';
+import { ingestContextSchema } from './context';
 
 const numericReadingSchema = z
   .object({
@@ -43,10 +44,15 @@ export const ingestTelemetrySchema = z
       .array(
         z.union([numericReadingSchema, typedNumericReadingSchema, stringReadingSchema, booleanReadingSchema]),
       )
-      .min(1)
-      .max(500),
+      .max(500)
+      .default([]),
+    /** Context changes (operator, grade…), sent only when they change. */
+    context: ingestContextSchema.default([]),
   })
-  .strict();
+  .strict()
+  .refine((value) => value.readings.length > 0 || value.context.length > 0, {
+    message: 'Send readings or context',
+  });
 
 export const telemetryQuerySchema = z
   .object({
@@ -77,6 +83,10 @@ export const telemetryReadingSchema = z.object({
 
 export const ingestTelemetryResultSchema = z.object({
   accepted: z.number().int(),
+  /** Readings not stored: the device has no device, the device has no such reading, or a value of the wrong type. */
+  skipped: z.number().int(),
+  /** Context keys not stored: not on the device's template, or a value of the wrong type. */
+  skipped_context: z.array(z.string()),
 });
 
 export type TelemetryReading = z.infer<typeof telemetryReadingSchema>;

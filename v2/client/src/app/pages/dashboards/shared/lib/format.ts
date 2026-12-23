@@ -46,44 +46,6 @@ export function formatValueParts(
   return { text, unit: full === text ? null : full.slice(text.length).trim() };
 }
 
-/** Formats a time in the given IANA timezone, with the date unless `withDate` is false. */
-export function formatTimestamp(value: Date, timezone: string | undefined, withDate = true) {
-  const options: Intl.DateTimeFormatOptions = {
-    timeZone: timezone,
-    hour: '2-digit',
-    minute: '2-digit',
-  };
-
-  if (withDate) {
-    options.day = 'numeric';
-    options.month = 'short';
-  }
-
-  return new Intl.DateTimeFormat(undefined, options).format(value);
-}
-
-/** Relative time such as "5 minutes ago", or "Never" when there is no value. */
-export function formatRelative(value: Date | null) {
-  if (!value) {
-    return 'Never';
-  }
-  const seconds = Math.round((Date.now() - value.getTime()) / 1000);
-
-  const format = new Intl.RelativeTimeFormat(undefined, { numeric: 'auto' });
-
-  if (Math.abs(seconds) < 60) {
-    return format.format(-seconds, 'second');
-  }
-  if (Math.abs(seconds) < 3600) {
-    return format.format(-Math.round(seconds / 60), 'minute');
-  }
-  if (Math.abs(seconds) < 86_400) {
-    return format.format(-Math.round(seconds / 3600), 'hour');
-  }
-
-  return format.format(-Math.round(seconds / 86_400), 'day');
-}
-
 /** Threshold colour for a value: the highest band the value has reached. */
 export function thresholdColor(value: number | null, thresholds: WidgetThreshold[]) {
   if (value === null) {
@@ -91,7 +53,7 @@ export function thresholdColor(value: number | null, thresholds: WidgetThreshold
   }
   let color: string | null = null;
 
-  for (const threshold of [...thresholds].sort((a, b) => a.value - b.value)) {
+  for (const threshold of thresholds.toSorted((a, b) => a.value - b.value)) {
     if (value >= threshold.value) {
       color = threshold.color;
     }

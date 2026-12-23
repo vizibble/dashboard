@@ -1,3 +1,4 @@
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 import * as React from 'react';
 
 import type { ToastActionElement, ToastProps } from '@/app/shared/components/ui/toast';
@@ -66,7 +67,7 @@ function addToRemoveQueue(toastId: string) {
 }
 
 /** Applies a toast action to the store. Only the newest toasts are kept. */
-export function reducer(state: State, action: Action): State {
+function reducer(state: State, action: Action): State {
   switch (action.type) {
     case actionTypes.ADD_TOAST:
       return {
@@ -179,3 +180,8 @@ function useToast() {
 }
 
 export { toast, useToast };
+
+/** Shows a failed action as an error toast with the reason. */
+export function toastError(title: string, cause: unknown) {
+  toast({ variant: 'destructive', title, description: getErrorMessage(cause) });
+}

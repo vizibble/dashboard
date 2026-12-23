@@ -16,6 +16,8 @@ import { adminAc, defaultStatements, memberAc, ownerAc } from 'better-auth/plugi
 export const statements = {
   ...defaultStatements,
   settings: ['read', 'update'],
+  // Time zone, day start, shifts and stop reasons.
+  production: ['read', 'update'],
   location: ['read', 'create', 'update', 'delete'],
   device: ['read', 'create', 'update', 'delete'],
   template: ['read', 'create', 'update', 'delete'],
@@ -23,6 +25,10 @@ export const statements = {
   dashboard: ['read', 'create', 'update', 'delete'],
   report: ['read', 'create', 'update', 'delete'],
   alert: ['read', 'create', 'update', 'delete'],
+  // Device context (operator, grade…) and recorded stops.
+  context: ['read', 'update', 'delete'],
+  // The operator, item and other pick lists.
+  list: ['update'],
 } as const;
 
 export const ac = createAccessControl(statements);
@@ -31,15 +37,17 @@ export const ac = createAccessControl(statements);
  * Roles are sized for a small manufacturing unit (MSME), where one or two people run
  * the plant and a few more watch it:
  *   owner    – proprietor / director. Everything, including deleting the organisation.
- *   admin    – plant manager. Runs the team and settings alongside the owner.
- *   engineer – technician or maintenance engineer. Sets up machines, sensors and dashboards.
- *   member   – shown as "Viewer": supervisor or floor staff. Watches dashboards and readings,
- *              changes nothing. It is Better Auth's default role (the schema default for
- *              member.role), so anyone added without an explicit role is safely read-only.
+ *   admin    – shown as "Manager": plant manager. Runs the team and settings alongside the owner.
+ *   engineer   – technician or maintenance engineer. Sets up machines, sensors and dashboards.
+ *   supervisor – shift or line supervisor. Records jobs and stops and keeps the pick lists.
+ *   member     – shown as "Viewer": quality, accounts and others. Only looks.
+ *                It is Better Auth's default role (the schema default for member.role), so
+ *                anyone added without an explicit role can't change anything.
  */
 
 const readOnly = {
   settings: ['read'],
+  production: ['read'],
   location: ['read'],
   device: ['read'],
   template: ['read'],
@@ -47,6 +55,7 @@ const readOnly = {
   dashboard: ['read'],
   report: ['read'],
   alert: ['read'],
+  context: ['read'],
 } as const;
 
 const fullResources = {
@@ -57,24 +66,36 @@ const fullResources = {
   dashboard: ['read', 'create', 'update', 'delete'],
   report: ['read', 'create', 'update', 'delete'],
   alert: ['read', 'create', 'update', 'delete'],
+  context: ['read', 'update', 'delete'],
+  list: ['update'],
 } as const;
 
 export const owner = ac.newRole({
   ...ownerAc.statements,
   ...fullResources,
   settings: ['read', 'update'],
+  production: ['read', 'update'],
 });
 
 export const admin = ac.newRole({
   ...adminAc.statements,
   ...fullResources,
   settings: ['read', 'update'],
+  production: ['read', 'update'],
 });
 
 export const engineer = ac.newRole({
   ...memberAc.statements,
   ...fullResources,
   settings: ['read'],
+  production: ['read', 'update'],
+});
+
+export const supervisor = ac.newRole({
+  ...memberAc.statements,
+  ...readOnly,
+  context: ['read', 'update'],
+  list: ['update'],
 });
 
 export const member = ac.newRole({
@@ -82,7 +103,7 @@ export const member = ac.newRole({
   ...readOnly,
 });
 
-export const roles = { owner, admin, engineer, member };
+export const roles = { owner, admin, engineer, supervisor, member };
 
 export type RoleName = keyof typeof roles;
 export type Statements = typeof statements;
@@ -95,6 +116,7 @@ export const assignableRoles = [
   'owner',
   'admin',
   'engineer',
+  'supervisor',
   'member',
 ] as const satisfies readonly RoleName[];
 
@@ -102,8 +124,9 @@ export type AssignableRole = (typeof assignableRoles)[number];
 
 export const roleLabels: Record<RoleName, string> = {
   owner: 'Owner',
-  admin: 'Admin',
+  admin: 'Manager',
   engineer: 'Engineer',
+  supervisor: 'Supervisor',
   member: 'Viewer',
 };
 
@@ -111,6 +134,7 @@ export const roleDescriptions: Record<AssignableRole, string> = {
   owner: 'Full control, including deleting the organisation.',
   admin: 'Manages the team, settings and everything in the plant.',
   engineer: 'Sets up machines, sensors, templates and dashboards.',
+  supervisor: 'Records jobs and stops, and manages operator and item lists.',
   member: "Watches dashboards and live readings. Can't change anything.",
 };
 

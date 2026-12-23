@@ -1,26 +1,47 @@
-# Local development: only Postgres and Redis, run the apps with `bun run dev`
-# docker compose -f infra/docker-compose.dev.yml up -d
+# Local development dependencies. Run the server and client with `bun run dev`.
+# From the v2 directory: docker compose -f infra/docker-compose.dev.yml up -d
 name: vizibble-dev
 
 services:
   postgres:
     image: timescale/timescaledb:latest-pg17
+    restart: unless-stopped
     environment:
-      POSTGRES_USER: vizibble
-      POSTGRES_PASSWORD: vizibble
-      POSTGRES_DB: vizibble
+      POSTGRES_USER: ${POSTGRES_USER:-vizibble}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-vizibble}
+      POSTGRES_DB: ${POSTGRES_DB:-vizibble}
     ports:
-      - '5432:5432'
+      - '${POSTGRES_PORT:-5432}:5432'
     volumes:
       - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ['CMD-SHELL', 'pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 10s
 
   redis:
     image: redis:7.4-alpine
-    command: ['redis-server', '--appendonly', 'yes', '--maxmemory-policy', 'noeviction']
+    restart: unless-stopped
+    command:
+      - redis-server
+      - --appendonly
+      - yes
+      - --maxmemory
+      - ${REDIS_MAX_MEMORY:-128mb}
+      - --maxmemory-policy
+      - noeviction
     ports:
-      - '6379:6379'
+      - '${REDIS_PORT:-6379}:6379'
     volumes:
       - redis-data:/data
+    healthcheck:
+      test: ['CMD', 'redis-cli', 'ping']
+      interval: 5s
+      timeout: 3s
+      retries: 10
+      start_period: 5s
 
 volumes:
   postgres-data:

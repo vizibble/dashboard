@@ -18,7 +18,18 @@ type TimePickerProps = {
   className?: string;
 };
 
-/** Field that opens a clock-face picker (timepicker-ui). Stores a 24-hour "HH:mm" string. */
+/** "14:05" as "2:05 PM". */
+function to12Hour(value: string) {
+  const [hour, minutes] = value.split(':').map(Number);
+
+  if (hour === undefined || minutes === undefined) {
+    return value;
+  }
+
+  return `${hour % 12 || 12}:${String(minutes).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
+}
+
+/** Field that opens a 12-hour clock-face picker (timepicker-ui). Stores a 24-hour "HH:mm" string. */
 export function TimePicker({
   id,
   value,
@@ -42,12 +53,14 @@ export function TimePicker({
       return;
     }
     const picker = new TimepickerUI(wrapperRef.current, {
-      clock: { type: '24h' },
+      clock: { type: '12h' },
       ui: { animation: true, backdrop: true },
       callbacks: {
-        onConfirm: ({ hour, minutes }) => {
+        onConfirm: ({ hour, minutes, type }) => {
           if (hour !== undefined && minutes !== undefined) {
-            handleConfirm(`${hour.padStart(2, '0')}:${minutes.padStart(2, '0')}`);
+            const hours = (Number(hour) % 12) + (type === 'PM' ? 12 : 0);
+
+            handleConfirm(`${String(hours).padStart(2, '0')}:${minutes.padStart(2, '0')}`);
           }
         },
       },
@@ -73,7 +86,7 @@ export function TimePicker({
     <div ref={wrapperRef} className={cn('relative', className)}>
       <Input
         id={id}
-        value={value}
+        value={value && to12Hour(value)}
         placeholder="--:--"
         readOnly
         disabled={disabled}

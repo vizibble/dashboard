@@ -2,14 +2,14 @@ import { useCallback } from 'react';
 import type { UseFormReturn } from 'react-hook-form';
 
 import { ParameterPicker } from '@/app/pages/templates/shared/components/parameter-picker';
-import type { CreateFormValues } from '@/app/pages/templates/shared/hooks/use-template-create';
+import type { TemplateDetailsValues } from '@/app/pages/templates/shared/lib/template-form';
 import type { TemplateParameterInput } from '@/app/pages/templates/shared/types';
 import { Button } from '@/app/shared/components/ui/button';
 import { DialogFooter, DialogHeader, DialogTitle } from '@/app/shared/components/ui/dialog';
 import { FieldError } from '@/app/shared/components/ui/field';
 
 type ParametersStepProps = {
-  form: UseFormReturn<CreateFormValues>;
+  form: UseFormReturn<TemplateDetailsValues>;
   templateName: string;
   parameters: TemplateParameterInput[];
   onParametersChange: (parameters: TemplateParameterInput[]) => void;
@@ -35,11 +35,11 @@ export function ParametersStep({
     <>
       <DialogHeader>
         <DialogTitle ref={focusOnMount} tabIndex={-1} className="truncate outline-none">
-          What does a {templateName} send?
+          What do you want to track on {templateName}?
         </DialogTitle>
       </DialogHeader>
 
-      <div className="-mx-1 min-h-0 flex-1 p-1">
+      <div className="-mx-1 min-h-0 flex-1 overflow-y-auto p-1">
         <ParameterPicker value={parameters} onChange={onParametersChange} disabled={isCreating} />
         <div role="alert" className="mt-2">
           <FieldError>{form.formState.errors.root?.message}</FieldError>
@@ -48,7 +48,7 @@ export function ParametersStep({
 
       <DialogFooter>
         <Button type="button" variant="ghost" disabled={isCreating} onClick={onBack}>
-          Cancel
+          Back
         </Button>
         <Button type="button" loading={isCreating} loadingText="Creating…" onClick={onCreate}>
           Create template

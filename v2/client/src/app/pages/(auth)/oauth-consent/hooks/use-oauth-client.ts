@@ -1,7 +1,7 @@
 import { useQuery } from '@tanstack/react-query';
 
 import { authClient } from '@/app/pages/(auth)/client';
-import { friendlyMessage, UserMessageError } from '@/app/shared/utils/error-message';
+import { friendlyMessage, UserMessageError } from '@/app/shared/utils/api/error-message';
 
 /** Public details (e.g. name) of the OAuth client requesting consent. */
 export function useOAuthClient(clientId: string) {

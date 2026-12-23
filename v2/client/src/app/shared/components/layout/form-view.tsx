@@ -6,9 +6,7 @@ import { cn } from '@/app/shared/utils/cn';
  * ERPNext-style form/detail view: one bordered panel, split into <FormSection>s by dividers.
  */
 export function FormView({ children, className }: { children: React.ReactNode; className?: string }) {
-  return (
-    <div className={cn('bg-card divide-y overflow-hidden rounded-lg border', className)}>{children}</div>
-  );
+  return <div className={cn('surface divide-y overflow-hidden', className)}>{children}</div>;
 }
 
 const columnClasses = {
@@ -48,28 +46,5 @@ export function FormSection({
       )}
       <div className={cn('grid gap-x-8 gap-y-4', columnClasses[columns])}>{children}</div>
     </section>
-  );
-}
-
-type FormFieldProps = {
-  label: string;
-  /** Help text under the value. */
-  description?: string;
-  children?: React.ReactNode;
-  className?: string;
-};
-
-/** Read-only field: small label above a muted value box, like ERPNext's read-only controls. */
-export function FormField({ label, description, children, className }: FormFieldProps) {
-  const isEmpty = children === undefined || children === null || children === '';
-
-  return (
-    <div className={cn('min-w-0', className)}>
-      <p className="text-muted-foreground mb-1.5 text-xs">{label}</p>
-      <div className="bg-muted/60 flex min-h-8 items-center rounded-md px-3 py-1.5 text-sm wrap-break-word">
-        {isEmpty ? <span className="text-muted-foreground">—</span> : children}
-      </div>
-      {description && <p className="text-muted-foreground mt-1 text-xs">{description}</p>}
-    </div>
   );
 }

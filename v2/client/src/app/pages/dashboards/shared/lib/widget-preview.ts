@@ -94,7 +94,7 @@ export function previewResult(values: WidgetInput, metric: DiscoveredMetric | un
 
   const devices = Array.from({ length: deviceCount }, (_, index) => ({
     device_id: `sample-${index + 1}`,
-    device_name: deviceCount > 1 ? `Device ${index + 1}` : (metric?.label ?? 'All devices'),
+    device_name: deviceCount > 1 ? `Machine ${index + 1}` : (metric?.label ?? 'All machines'),
   }));
 
   const to = new Date();
@@ -112,6 +112,7 @@ export function previewResult(values: WidgetInput, metric: DiscoveredMetric | un
       unit: metric?.unit ?? null,
       symbol: metric?.symbol ?? null,
       data_type: dataType,
+      is_counter: metric?.is_counter ?? false,
     },
     range: { from, to, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, bucket_size: null },
     series: devices.map((device, index) => ({

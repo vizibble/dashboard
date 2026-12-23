@@ -1,29 +1,21 @@
-import { KeyIcon, PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
-import { Link } from 'react-router-dom';
+import { PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
 
 import { useDeviceActions } from '@/app/pages/devices/shared/hooks/use-device-actions';
+import { useDeviceStatus } from '@/app/pages/devices/shared/hooks/use-device-queries';
+import { connectivity } from '@/app/pages/devices/shared/lib/connectivity';
 import type { Device } from '@/app/pages/devices/shared/types';
-import { useLocationLookup } from '@/app/pages/locations/shared/hooks/use-location-queries';
-import { FormField, FormSection, FormView } from '@/app/shared/components/layout/form-view';
-import { PageHeader, type PageMenuItem } from '@/app/shared/components/layout/page-header';
+import { Indicator, PageHeader, type PageMenuItem } from '@/app/shared/components/layout/page-header';
 import { Button } from '@/app/shared/components/ui/button';
 
 export function DeviceDetails({ device }: { device: Device }) {
-  const { openEdit, openDelete, openRotateKey, can } = useDeviceActions();
+  const { openEdit, openDelete, can } = useDeviceActions();
 
-  const { getPathLabel } = useLocationLookup();
+  const status = useDeviceStatus(device.id);
 
-  const locationPath = getPathLabel(device.location_id);
+  const { tone, label } = connectivity(status?.status);
 
   const menu: PageMenuItem[] = [];
 
-  if (can.update) {
-    menu.push({
-      label: 'Generate new key',
-      icon: KeyIcon,
-      onSelect: () => openRotateKey(device.id),
-    });
-  }
   if (can.delete) {
     menu.push({
       label: 'Delete',
@@ -34,37 +26,19 @@ export function DeviceDetails({ device }: { device: Device }) {
   }
 
   return (
-    <>
-      <PageHeader
-        back={{ to: '/devices', label: 'Devices' }}
-        title={device.name}
-        description={device.template_name}
-        menu={menu}
-        actions={
-          can.update && (
-            <Button size="sm" onClick={() => openEdit(device.id)}>
-              <PencilSimpleIcon /> Edit
-            </Button>
-          )
-        }
-      />
-
-      <FormView>
-        <FormSection title="Details">
-          <FormField label="Template">
-            <Link to={`/templates/${device.template_id}`} className="hover:text-primary">
-              {device.template_name}
-            </Link>
-          </FormField>
-          <FormField label="Spot">
-            {locationPath && (
-              <Link to={`/locations/${device.location_id}`} className="hover:text-primary">
-                {locationPath}
-              </Link>
-            )}
-          </FormField>
-        </FormSection>
-      </FormView>
-    </>
+    <PageHeader
+      back={{ to: '/devices', label: 'Machines' }}
+      title={device.name}
+      description={device.template_name}
+      status={<Indicator tone={tone}>{label}</Indicator>}
+      menu={menu}
+      actions={
+        can.update && (
+          <Button size="sm" onClick={() => openEdit(device.id)}>
+            <PencilSimpleIcon /> Edit
+          </Button>
+        )
+      }
+    />
   );
 }

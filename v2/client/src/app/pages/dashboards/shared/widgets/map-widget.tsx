@@ -3,9 +3,10 @@ import 'leaflet/dist/leaflet.css';
 import L from 'leaflet';
 import { useEffect, useMemo, useRef } from 'react';
 
-import { formatRelative, formatValue, thresholdColor } from '@/app/pages/dashboards/shared/lib/format';
+import { formatValue, thresholdColor } from '@/app/pages/dashboards/shared/lib/format';
 import type { SummaryValue } from '@/app/pages/dashboards/shared/types';
 import type { WidgetViewProps } from '@/app/pages/dashboards/shared/widgets/types';
+import { formatRelative } from '@/app/shared/utils/time/format-date';
 
 const TILE_URL = 'https://{s}.tile.openstreetmap.org/{z}/{x}/{y}.png';
 
@@ -128,7 +129,7 @@ export function MapWidget({ presentation, result }: WidgetViewProps) {
       <div ref={ref} className="z-0 min-h-0 flex-1 overflow-hidden rounded-md border" />
       {unplaced > 0 && (
         <p className="text-muted-foreground text-xs">
-          {unplaced} device{unplaced === 1 ? ' has' : 's have'} no position reported yet.
+          {unplaced} machine{unplaced === 1 ? ' has' : 's have'} no position reported yet.
         </p>
       )}
     </div>

@@ -7,7 +7,7 @@ import {
   useUnlinkWhatsapp,
 } from '@/app/pages/integrations/shared/hooks/use-integration-mutations';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 function useSecondsLeft(until: Date | undefined) {
   const [now, setNow] = useState(() => Date.now());
@@ -62,14 +62,14 @@ export function useWhatsappLinking(
     unlink.mutate(pendingUnlink.id, {
       onSuccess: () => {
         toast({
-          title: 'WhatsApp unlinked',
+          title: 'Phone disconnected',
           description: `${pendingUnlink.phone} can no longer use Vera.`,
         });
         setPendingUnlink(null);
       },
       onError: (error) =>
         toast({
-          title: 'Could not unlink',
+          title: "Couldn't disconnect",
           description: getErrorMessage(error),
           variant: 'destructive',
         }),

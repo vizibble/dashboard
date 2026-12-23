@@ -1,25 +1,23 @@
-import { resolveReportText, type ReportBlock, type ReportPeriod } from '@vizibble/shared/reports';
+import { resolveReportText, type ReportPeriod } from '@vizibble/shared/reports';
 
 import { env } from '@/lib/config/env';
+import { dashboardBlocks } from '@/lib/reports/dashboard-blocks';
 import { renderChartPng } from '@/lib/reports/report-charts';
 import { fetchReportData } from '@/lib/reports/report-data';
 import { renderReportEmail } from '@/lib/reports/report-email';
 import { resolveReportWindow, type ReportWindow } from '@/lib/reports/report-period';
-import { findOrganisationNameQuery } from '@/models/organisation.models';
-import { findCalendarQuery } from '@/models/settings.models';
+import { findCalendarQuery, findOrganisationBrandingQuery } from '@/models/organisation.models';
 
 type ReportDefinition = {
   id: string | null;
-  /** Internal name; the email title falls back to it. */
   name: string;
   subject: string;
-  emailTitle: string | null;
-  previewText: string | null;
+  message: string | null;
   period: ReportPeriod;
-  brandColor: string;
-  footerText: string | null;
-  blocks: (ReportBlock & { id: string })[];
+  dashboardId: string;
 };
+
+const BRAND_COLOR = '#3fafd5';
 
 type ReportAttachment = { cid: string; filename: string; contentType: string; content: Buffer };
 
@@ -28,6 +26,7 @@ type RenderedReport = {
   html: string;
   text: string;
   attachments: ReportAttachment[];
+  manageUrl: string;
   window: ReportWindow;
   warnings: string[];
 };
@@ -48,14 +47,17 @@ export async function renderReport(
   definition: ReportDefinition,
   { preview = false, now = new Date() }: RenderOptions = {},
 ): Promise<RenderedReport> {
-  const [calendar, organisationName] = await Promise.all([
+  const [calendar, organisation, blocks] = await Promise.all([
     findCalendarQuery(organisationId),
-    findOrganisationNameQuery(organisationId),
+    findOrganisationBrandingQuery(organisationId),
+    dashboardBlocks(organisationId, definition.dashboardId, definition.message),
   ]);
+
+  const organisationName = organisation.name;
 
   const window = await resolveReportWindow(definition.period, calendar.timezone, calendar.dayStart, now);
 
-  const data = await fetchReportData(calendar, definition.blocks, window);
+  const data = await fetchReportData(calendar, blocks, window);
 
   const attachments: ReportAttachment[] = [];
 
@@ -74,7 +76,7 @@ export async function renderReport(
     return `cid:${cid}`;
   };
 
-  definition.blocks.forEach((block, index) => {
+  blocks.forEach((block, index) => {
     if (block.type !== 'chart') {
       return;
     }
@@ -101,9 +103,9 @@ export async function renderReport(
   });
 
   for (const [blockId, results] of data.results) {
-    const index = definition.blocks.findIndex((block) => block.id === blockId);
+    const index = blocks.findIndex((block) => block.id === blockId);
 
-    if (definition.blocks[index]?.type === 'chart') {
+    if (blocks[index]?.type === 'chart') {
       continue;
     }
     const error = results.find((result) => result.error)?.error;
@@ -124,20 +126,23 @@ export async function renderReport(
 
   const { html, text } = await renderReportEmail({
     branding: {
-      title: resolve(definition.emailTitle || definition.name),
-      previewText: definition.previewText ? resolve(definition.previewText) : null,
-      brandColor: definition.brandColor,
-      footerText: definition.footerText,
+      title: definition.name,
+      previewText: null,
+      brandColor: BRAND_COLOR,
+      footerText: null,
     },
     organisationName,
+    organisationLogo: organisation.logo,
+    organisationEmailLogo: organisation.emailLogo,
+    preview,
     periodLabel: window.label,
     timezone: calendar.timezone,
-    blocks: definition.blocks,
+    blocks: blocks,
     data,
     chartSources,
     manageUrl,
     markBlocks: preview,
   });
 
-  return { subject: resolve(definition.subject), html, text, attachments, window, warnings };
+  return { subject: resolve(definition.subject), html, text, attachments, manageUrl, window, warnings };
 }

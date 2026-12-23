@@ -51,10 +51,12 @@ function useChartTheme() {
 type EChartProps = {
   option: (theme: ChartTheme) => EChartsOption;
   label: string;
+  /** Shows the toolbox without rebuilding the chart, so hovering never replays animations. */
+  toolbox?: boolean;
 };
 
 /** Canvas chart that fills its parent and resizes with it. */
-export function EChart({ option, label }: EChartProps) {
+export function EChart({ option, label, toolbox }: EChartProps) {
   const ref = useRef<HTMLDivElement>(null);
 
   const chartRef = useRef<echarts.ECharts | null>(null);
@@ -102,6 +104,12 @@ export function EChart({ option, label }: EChartProps) {
       chart.dispatchAction({ type: 'dataZoom', ...zoom });
     }
   }, [option, theme]);
+
+  useEffect(() => {
+    if (toolbox !== undefined) {
+      chartRef.current?.setOption({ toolbox: { show: toolbox } }, { lazyUpdate: true });
+    }
+  }, [toolbox, option]);
 
   return <div ref={ref} role="img" aria-label={label} className="size-full min-h-0" />;
 }

@@ -1,6 +1,7 @@
 import { WarningCircleIcon } from '@phosphor-icons/react';
 import { Suspense, type ReactNode } from 'react';
 
+import { isRuleType } from '@/app/pages/dashboards/shared/lib/widget-capabilities';
 import type { AnalyticsResult } from '@/app/pages/dashboards/shared/types';
 import { WIDGET_COMPONENTS } from '@/app/pages/dashboards/shared/widgets/registry';
 import { hasValues, type WidgetPresentation } from '@/app/pages/dashboards/shared/widgets/types';
@@ -11,10 +12,15 @@ type WidgetBodyProps = {
   result: AnalyticsResult | undefined;
   isLoading: boolean;
   isError: boolean;
+  /** Set where machine activity can't be loaded (preview, share link); shown instead of those widgets. */
+  noActivity?: string;
 };
 
 /** Picks the right state before handing data to a visualisation. Shared by the grid and the editor preview. */
-export function WidgetBody({ presentation, result, isLoading, isError }: WidgetBodyProps) {
+export function WidgetBody({ presentation, result, isLoading, isError, noActivity }: WidgetBodyProps) {
+  if (noActivity && isRuleType(presentation.type)) {
+    return <WidgetMessage>{noActivity}</WidgetMessage>;
+  }
   if (!result) {
     if (isError) {
       return <WidgetMessage tone="error">Could not load data.</WidgetMessage>;
@@ -29,8 +35,8 @@ export function WidgetBody({ presentation, result, isLoading, isError }: WidgetB
     return (
       <WidgetMessage>
         {result.missing.length > 0
-          ? 'None of the selected devices send this reading.'
-          : 'No devices match this widget.'}
+          ? 'None of the selected machines send this reading.'
+          : 'No machines match this widget.'}
       </WidgetMessage>
     );
   }

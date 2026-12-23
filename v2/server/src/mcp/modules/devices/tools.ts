@@ -1,16 +1,11 @@
 import { z } from 'zod';
 
-import { defineTool, type ToolContext } from '@/mcp/mcp/define-tool';
-import {
-  idInput,
-  locationPaths,
-  matches,
-  metricKeyInput,
-  nameInput,
-  nameOf,
-  organisationIdInput,
-  resolveOrganisation,
-} from '@/mcp/mcp/results';
+import { round } from '@/mcp/core/math';
+import { defineTool } from '@/mcp/server/define-tool';
+import { boundedList, locationPaths, organisationIdInput, resolveOrganisation } from '@/mcp/server/results';
+
+import { type ToolContext } from '@/mcp/server/define-tool';
+import { idInput, listLimitInput, matches, metricKeyInput, nameInput, nameOf } from '@/mcp/server/results';
 import { metricDataTypes } from '@/mcp/upstream/schemas';
 
 const listDevicesWithLocations = async (
@@ -21,6 +16,7 @@ const listDevicesWithLocations = async (
     includeDescendants?: boolean;
     search?: string;
     status?: string;
+    limit?: number;
   },
 ) => {
   const [list, locations] = await Promise.all([
@@ -30,35 +26,43 @@ const listDevicesWithLocations = async (
 
   const paths = locationPaths(locations);
 
+  const selected = list.devices.filter(
+    (d) => matches(d.name, filter.search) && (!filter.status || d.status === filter.status),
+  );
+
+  const bounded = boundedList(selected, filter.limit ?? 50);
+
   return {
     organisation_id: organisationId,
     offline_after_seconds: list.offline_after_seconds,
     truncated: list.truncated,
-    devices: list.devices
-      .filter((d) => matches(d.name, filter.search) && (!filter.status || d.status === filter.status))
-      .map((d) => ({
-        id: d.id,
-        name: d.name,
-        location: paths.get(d.location_id) ?? null,
-        location_id: d.location_id,
-        template: d.template_name,
-        status: d.status,
-        last_seen_at: d.last_seen_at?.toISOString() ?? null,
-      })),
+    devices: bounded.items.map((d) => ({
+      id: d.id,
+      name: d.name,
+      location: paths.get(d.location_id) ?? null,
+      location_id: d.location_id,
+      template: d.template_name,
+      status: d.status,
+      last_seen_at: d.last_seen_at?.toISOString() ?? null,
+    })),
+    returned: bounded.returned,
+    total: bounded.total,
+    truncated_by_limit: bounded.truncated,
   };
 };
 
 export const listDevices = defineTool({
   name: 'list_devices',
-  title: 'List devices',
+  title: 'List machines',
   description:
-    'Lists devices with their location, template and connectivity (online/offline/never, from the last time data arrived). Filter by `search` (name contains), `location_id` (includes sub-locations) or `status`. Use to turn a machine or sensor the user names into a device id.',
+    'Lists machines with their location, template and connectivity (online/offline/never, from the last time data arrived). Filter by `search` (name contains), `location_id` (includes sub-locations) or `status`. Use to turn a machine or sensor the user names into a machine id.',
   input: z
     .object({
       organisation_id: organisationIdInput,
       search: z.string().max(100).optional(),
       location_id: z.uuid().optional(),
       status: z.enum(['online', 'offline', 'never']).optional(),
+      limit: listLimitInput,
     })
     .strict(),
   async run(input, ctx) {
@@ -68,32 +72,34 @@ export const listDevices = defineTool({
       locationId: input.location_id,
       search: input.search,
       status: input.status,
+      limit: input.limit,
     });
   },
 });
 
 export const listDeviceMetrics = defineTool({
   name: 'list_device_metrics',
-  title: 'Device metrics',
+  title: 'Machine metrics',
   description:
-    "Lists the metrics (parameters) a device records: key, label, unit and data type. Text and on/off metrics can't be averaged. Omit `device_id` to list the organisation's whole metric catalogue instead, to check units or reuse an existing metric.",
+    "Lists the metrics (parameters) a machine records: key, label, unit and data type. Text and on/off metrics can't be averaged. Omit `device_id` to list the organisation's whole metric catalogue instead, to check units or reuse an existing metric.",
   input: z
     .object({
       organisation_id: organisationIdInput,
-      device_id: idInput('Device').optional(),
+      device_id: idInput('Machine').optional(),
     })
     .strict(),
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
 
     if (!input.device_id) {
-      const catalogue = await ctx.api.metricDefinitions(ctx.delegation, organisationId);
+      const catalogue = await ctx.api.parameters(ctx.delegation, organisationId);
 
       return {
         catalogue: catalogue.map((m) => ({
           key: m.key,
           label: m.label,
           unit: m.symbol ?? m.unit,
+          kind: m.kind,
           data_type: m.data_type,
           built_in: m.is_built_in,
         })),
@@ -121,15 +127,27 @@ export const createMetric = defineTool({
   title: 'Add a metric',
   access: 'write',
   description:
-    "Adds a custom metric to the organisation's catalogue (a measurement the built-in list doesn't have), so templates can use it. Check list_device_metrics (without a device) first and reuse an existing metric when one fits. The key is permanent and starts with a letter.",
+    "Adds a custom metric to the organisation's catalogue (a measurement the built-in list doesn't have), so templates can use it. Check list_device_metrics (without a machine) first and reuse an existing metric when one fits. The key is permanent and starts with a letter.",
   input: z
     .object({
       organisation_id: organisationIdInput,
       key: metricKeyInput,
       label: nameInput,
+      kind: z
+        .enum(['reading', 'context'])
+        .default('reading')
+        .describe(
+          "'reading': sent by the machine. 'context': holds until changed, like operator or mould (text or number).",
+        ),
       data_type: z.enum(metricDataTypes).default('number'),
       unit: z.string().trim().max(40).optional().describe('e.g. Celsius.'),
       symbol: z.string().trim().max(16).optional().describe('e.g. °C.'),
+      is_counter: z
+        .boolean()
+        .default(false)
+        .describe(
+          'True for a running total that only goes up, like an energy meter (kWh) or a stroke counter.',
+        ),
     })
     .strict(),
   describe(input) {
@@ -138,12 +156,14 @@ export const createMetric = defineTool({
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
 
-    const metric = await ctx.api.createMetricDefinition(ctx.delegation, organisationId, {
+    const metric = await ctx.api.createParameter(ctx.delegation, organisationId, {
       key: input.key,
       label: input.label,
+      kind: input.kind,
       data_type: input.data_type,
       unit: input.unit ?? null,
       symbol: input.symbol ?? null,
+      is_counter: input.is_counter,
     });
 
     return { created: { key: metric.key, label: metric.label } };
@@ -152,10 +172,10 @@ export const createMetric = defineTool({
 
 export const createDevice = defineTool({
   name: 'create_device',
-  title: 'Register device',
+  title: 'Register machine',
   access: 'write',
   description:
-    "Registers a new device in a location using a template. The device's secret key is never shown here: the user copies it from the device page in Vizibble (Rotate key).",
+    'Registers a new machine in a location using a template. Its key for sending data is made on its page in the Vizibble website (New key).',
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -172,7 +192,7 @@ export const createDevice = defineTool({
       nameOf('location', ctx, organisationId, input.location_id),
     ]);
 
-    return `Register device "${input.name}" (template "${template}") in "${location}".`;
+    return `Register machine "${input.name}" (template "${template}") in "${location}".`;
   },
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
@@ -189,21 +209,21 @@ export const createDevice = defineTool({
         name: device.name,
         template: device.template_name,
       },
-      next_step: 'Open the device in Vizibble and use Rotate key to get its connection key.',
+      next_step: 'Open the machine in Vizibble and choose New key, then enter that key on the machine.',
     };
   },
 });
 
 export const updateDevice = defineTool({
   name: 'update_device',
-  title: 'Update device',
+  title: 'Update machine',
   access: 'write',
   description:
-    'Renames a device, moves it to another location, or switches its template. Pass only what changes.',
+    'Renames a machine, moves it to another location, or switches its template. Pass only what changes.',
   input: z
     .object({
       organisation_id: organisationIdInput,
-      device_id: idInput('Device'),
+      device_id: idInput('Machine'),
       name: nameInput.optional(),
       location_id: z.uuid().optional(),
       template_id: z.uuid().optional(),
@@ -229,7 +249,7 @@ export const updateDevice = defineTool({
       );
     }
 
-    return `Update device "${await nameOf('device', ctx, organisationId, input.device_id)}": ${changes.join(', ')}.`;
+    return `Update machine "${await nameOf('device', ctx, organisationId, input.device_id)}": ${changes.join(', ')}.`;
   },
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
@@ -251,4 +271,71 @@ export const updateDevice = defineTool({
   },
 });
 
-export const tools = [listDevices, listDeviceMetrics, createMetric, createDevice, updateDevice];
+const HOUR_MS = 3_600_000;
+
+const hoursSince = (date: Date | null, now: number) =>
+  date ? round((now - date.getTime()) / HOUR_MS, 1) : null;
+
+const deviceHealth = defineTool({
+  name: 'device_health',
+  title: 'Machine health',
+  description:
+    "Which machines are offline, have never sent data, or are online but stale, and for how long. Use for 'what's down', 'which sensors stopped reporting' or a morning check. Hours are measured from the last reading received.",
+  input: z
+    .object({
+      organisation_id: organisationIdInput,
+      location_id: z.uuid().optional().describe('Limit to this location and its sub-locations.'),
+      stale_after_hours: z
+        .number()
+        .min(0.1)
+        .max(720)
+        .default(24)
+        .describe('A machine that is still marked online but has sent nothing for this long is stale.'),
+    })
+    .strict(),
+  async run(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
+    const [list, locations] = await Promise.all([
+      ctx.api.devices(ctx.delegation, organisationId, { locationId: input.location_id }),
+      ctx.api.locations(ctx.delegation, organisationId),
+    ]);
+
+    const paths = locationPaths(locations);
+
+    const now = Date.now();
+
+    const describe = (device: (typeof list.devices)[number]) => ({
+      device_id: device.id,
+      name: device.name,
+      location: paths.get(device.location_id) ?? null,
+      last_seen_at: device.last_seen_at?.toISOString() ?? null,
+      hours_since_last_data: hoursSince(device.last_seen_at, now),
+    });
+
+    const offline = list.devices.filter((d) => d.status === 'offline').map(describe);
+
+    const never = list.devices.filter((d) => d.status === 'never').map(describe);
+
+    const stale = list.devices
+      .filter(
+        (d) =>
+          d.status === 'online' &&
+          d.last_seen_at !== null &&
+          now - d.last_seen_at.getTime() > input.stale_after_hours * HOUR_MS,
+      )
+      .map(describe);
+
+    return {
+      total_devices: list.devices.length,
+      online: list.devices.filter((d) => d.status === 'online').length,
+      offline_after_seconds: list.offline_after_seconds,
+      offline: offline.sort((a, b) => (b.hours_since_last_data ?? 0) - (a.hours_since_last_data ?? 0)),
+      never_reported: never,
+      stale,
+      truncated: list.truncated,
+    };
+  },
+});
+
+export const tools = [listDevices, listDeviceMetrics, createMetric, createDevice, updateDevice, deviceHealth];

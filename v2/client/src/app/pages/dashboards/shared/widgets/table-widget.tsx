@@ -1,6 +1,6 @@
 import { useMemo } from 'react';
 
-import { formatTimestamp, formatValue, thresholdColor } from '@/app/pages/dashboards/shared/lib/format';
+import { formatValue, thresholdColor } from '@/app/pages/dashboards/shared/lib/format';
 import type { WidgetViewProps } from '@/app/pages/dashboards/shared/widgets/types';
 import {
   Table,
@@ -10,6 +10,7 @@ import {
   TableHeader,
   TableRow,
 } from '@/app/shared/components/ui/table';
+import { formatTimestamp } from '@/app/shared/utils/time/format-date';
 
 /** The newest readings the table shows; more would only cost rendering time. */
 const MAX_ROWS = 200;
@@ -49,7 +50,7 @@ export function TableWidget({ presentation, result }: WidgetViewProps) {
       <Table>
         <TableHeader className="bg-card sticky top-0 z-10 shadow-[0_1px_0_var(--border)]">
           <TableRow>
-            <TableHead className="h-8 px-4 text-xs">Device</TableHead>
+            <TableHead className="h-8 px-4 text-xs">Machine</TableHead>
             <TableHead className="hidden h-8 px-2 text-xs @[22rem]:table-cell">Time</TableHead>
             <TableHead className="h-8 px-4 text-right text-xs">{result.metric?.label ?? 'Value'}</TableHead>
           </TableRow>

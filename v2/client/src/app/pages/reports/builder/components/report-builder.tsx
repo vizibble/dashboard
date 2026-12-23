@@ -1,36 +1,22 @@
-import {
-  ClockCounterClockwiseIcon,
-  EnvelopeSimpleIcon,
-  FlaskIcon,
-  PaperPlaneTiltIcon,
-  PauseIcon,
-  PlayIcon,
-  TrashIcon,
-} from '@phosphor-icons/react';
-import { useState } from 'react';
+import { ClockCounterClockwiseIcon, FlaskIcon, PaperPlaneTiltIcon, TrashIcon } from '@phosphor-icons/react';
+import { useState, type ComponentProps } from 'react';
 
-import { AddBlockMenu } from '@/app/pages/reports/builder/components/add-block-menu';
-import { BlockInspector } from '@/app/pages/reports/builder/components/block-inspector';
-import { BlockOutline } from '@/app/pages/reports/builder/components/block-outline';
-import { DesignPanel } from '@/app/pages/reports/builder/components/design-panel';
 import { EmailPreview } from '@/app/pages/reports/builder/components/email-preview';
-import { MobileViewSwitch, type MobileView } from '@/app/pages/reports/builder/components/mobile-view-switch';
 import { RecipientsPanel } from '@/app/pages/reports/builder/components/recipients-panel';
-import { ReportSections } from '@/app/pages/reports/builder/components/report-sections';
 import { SchedulePanel } from '@/app/pages/reports/builder/components/schedule-panel';
 import { SetupPanel } from '@/app/pages/reports/builder/components/setup-panel';
 import { useReportBuilder, type ReportBuilder } from '@/app/pages/reports/builder/hooks/use-report-builder';
 import { ReportDialogs } from '@/app/pages/reports/shared/components/report-dialogs';
-import { useReportDialogs, useReportQuickActions } from '@/app/pages/reports/shared/hooks/use-report-actions';
+import { useReportDialogs } from '@/app/pages/reports/shared/hooks/use-report-actions';
 import {
   BUILDER_SECTIONS,
-  blockIssue,
-  createBlock,
   type BuilderSection,
   type ReportDraft,
 } from '@/app/pages/reports/shared/lib/report-draft';
 import type { ReportDetail } from '@/app/pages/reports/shared/types';
-import { ConfirmDialog } from '@/app/shared/components/confirm-dialog';
+import { BuilderSections } from '@/app/shared/components/builder/builder-sections';
+import { MobileViewSwitch, type MobileView } from '@/app/shared/components/builder/mobile-view-switch';
+import { ConfirmDialog } from '@/app/shared/components/feedback/confirm-dialog';
 import { PageContainer } from '@/app/shared/components/layout/page-container';
 import { Indicator, PageHeader, type PageMenuItem } from '@/app/shared/components/layout/page-header';
 import { Button } from '@/app/shared/components/ui/button';
@@ -38,10 +24,8 @@ import { cn } from '@/app/shared/utils/cn';
 
 const SECTION_TITLES: Record<BuilderSection, string> = {
   setup: 'Details',
-  content: 'Content',
   recipients: 'Recipients',
   schedule: 'Schedule',
-  design: 'Design',
 };
 
 type ReportBuilderProps = {
@@ -50,63 +34,35 @@ type ReportBuilderProps = {
   report: ReportDetail | undefined;
 };
 
-function SectionPanel({
-  builder,
-  section,
-  readOnly,
-}: {
-  builder: ReportBuilder;
+type SectionPanelProps = Pick<ReportBuilder, 'draft' | 'dispatch' | 'errorOf'> & {
   section: BuilderSection;
-  readOnly: boolean;
-}) {
-  const { draft, dispatch, selectedBlock, select, preview } = builder;
+  nextRunAt: ComponentProps<typeof SchedulePanel>['nextRunAt'];
+};
 
+function SectionPanel({ section, draft, dispatch, errorOf, nextRunAt }: SectionPanelProps) {
   switch (section) {
     case 'setup':
-      return <SetupPanel draft={draft} dispatch={dispatch} periodLabel={preview.rendered?.period_label} />;
-    case 'content':
-      if (selectedBlock) {
-        return <BlockInspector entry={selectedBlock} dispatch={dispatch} select={select} />;
-      }
-
-      return (
-        <>
-          <BlockOutline blocks={draft.blocks} readOnly={readOnly} dispatch={dispatch} select={select} />
-          <AddBlockMenu
-            disabled={readOnly}
-            onAdd={(type) => {
-              const block = createBlock(type);
-
-              dispatch({ type: 'add-block', block });
-              select(block.key);
-            }}
-          />
-        </>
-      );
+      return <SetupPanel draft={draft} dispatch={dispatch} errorOf={errorOf} />;
     case 'schedule':
-      return <SchedulePanel draft={draft} dispatch={dispatch} nextRunAt={preview.rendered?.next_run_at} />;
+      return <SchedulePanel draft={draft} dispatch={dispatch} nextRunAt={nextRunAt} errorOf={errorOf} />;
     case 'recipients':
-      return <RecipientsPanel draft={draft} dispatch={dispatch} />;
-    case 'design':
-      return <DesignPanel draft={draft} dispatch={dispatch} />;
+      return <RecipientsPanel draft={draft} dispatch={dispatch} errorOf={errorOf} />;
   }
 }
 
 export function ReportBuilderView({ initialDraft, report }: ReportBuilderProps) {
   const builder = useReportBuilder(initialDraft, report?.id);
 
-  const { draft, isDirty, save, isSaving, sendTestToMe, isSendingTest, preview, leaveGuard } = builder;
+  const { draft, isDirty, save, isSaving, preview, leaveGuard } = builder;
+
+  const { dispatch, errorOf } = builder;
 
   const { can, openSend, openTest, openHistory, openDelete } = useReportDialogs();
-
-  const { toggle } = useReportQuickActions();
 
   // Below lg the settings and the preview don't fit side by side, so one shows at a time.
   const [mobileView, setMobileView] = useState<MobileView>('edit');
 
   const readOnly = report ? !report.can_edit : !can.create;
-
-  const incompleteBlocks = draft.blocks.filter((entry) => blockIssue(entry.block) !== null).length;
 
   // Manual sends use the saved report, so unsaved edits are saved first.
   const saveThen = (next: () => void) => async () => {
@@ -119,28 +75,15 @@ export function ReportBuilderView({ initialDraft, report }: ReportBuilderProps) 
   const menu: PageMenuItem[] = [];
 
   if (report && can.update) {
-    menu.push(
-      {
-        label: 'Send now',
-        icon: PaperPlaneTiltIcon,
-        onSelect: () => void saveThen(() => openSend(report.id))(),
-      },
-      {
-        label: 'Send test to another address',
-        icon: EnvelopeSimpleIcon,
-        onSelect: () => void saveThen(() => openTest(report.id))(),
-      },
-      {
-        label: report.enabled ? 'Pause schedule' : 'Resume schedule',
-        icon: report.enabled ? PauseIcon : PlayIcon,
-        onSelect: () => void toggle(report.id, !report.enabled),
-        disabled: isDirty,
-      },
-    );
+    menu.push({
+      label: 'Send now',
+      icon: PaperPlaneTiltIcon,
+      onSelect: () => void saveThen(() => openSend(report.id))(),
+    });
   }
   if (report) {
     menu.push({
-      label: 'Delivery history',
+      label: 'History',
       icon: ClockCounterClockwiseIcon,
       onSelect: () => openHistory(report.id),
     });
@@ -166,17 +109,13 @@ export function ReportBuilderView({ initialDraft, report }: ReportBuilderProps) 
         actions={
           !readOnly && (
             <>
-              <Button size="sm" variant="outline" loading={isSendingTest} onClick={() => void sendTestToMe()}>
-                <FlaskIcon /> Send test to me
-              </Button>
-              {!report && (
+              {report && can.update && (
                 <Button
                   size="sm"
                   variant="outline"
-                  disabled={isSaving}
-                  onClick={() => void save({ enabled: false })}
+                  onClick={() => void saveThen(() => openTest(report.id))()}
                 >
-                  Save as draft
+                  <FlaskIcon /> Send test
                 </Button>
               )}
               <Button
@@ -185,7 +124,7 @@ export function ReportBuilderView({ initialDraft, report }: ReportBuilderProps) 
                 loading={isSaving}
                 disabled={!isDirty && Boolean(report)}
               >
-                {report ? 'Save' : 'Create report'}
+                {report ? 'Save report' : 'Create report'}
               </Button>
             </>
           )
@@ -204,13 +143,20 @@ export function ReportBuilderView({ initialDraft, report }: ReportBuilderProps) 
           )}
         >
           <fieldset disabled={readOnly} className="min-w-0 pb-4">
-            <ReportSections
+            <BuilderSections
               sections={BUILDER_SECTIONS.map((section) => ({
                 id: section,
                 title: SECTION_TITLES[section],
-                optional: section === 'design',
                 hasIssue: builder.issues.some((issue) => issue.section === section),
-                content: <SectionPanel builder={builder} section={section} readOnly={readOnly} />,
+                content: (
+                  <SectionPanel
+                    section={section}
+                    draft={draft}
+                    dispatch={dispatch}
+                    errorOf={errorOf}
+                    nextRunAt={preview.rendered?.next_run_at}
+                  />
+                ),
               }))}
               openSections={builder.openSections}
               onToggle={builder.toggleSection}
@@ -221,15 +167,7 @@ export function ReportBuilderView({ initialDraft, report }: ReportBuilderProps) 
         </aside>
 
         <div className={cn('min-h-0 flex-1 lg:flex', mobileView === 'preview' ? 'flex' : 'hidden')}>
-          <EmailPreview
-            preview={preview}
-            incompleteBlocks={incompleteBlocks}
-            selectedIndex={builder.selectedPreviewIndex}
-            onSelectBlock={(index) => {
-              builder.selectFromPreview(index);
-              setMobileView('edit');
-            }}
-          />
+          <EmailPreview preview={preview} />
         </div>
       </div>
 

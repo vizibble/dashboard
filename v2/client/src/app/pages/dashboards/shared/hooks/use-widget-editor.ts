@@ -4,14 +4,16 @@ import { useMemo, useState } from 'react';
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useSaveWidget } from '@/app/pages/dashboards/shared/hooks/use-dashboard-mutations';
 import { useDiscoverMetrics } from '@/app/pages/dashboards/shared/hooks/use-dashboard-queries';
-import { aggregationOptions, defaultMetric } from '@/app/pages/dashboards/shared/lib/widget-capabilities';
 import {
-  defaultBucketSize,
+  aggregationOptions,
+  defaultMetric,
+  isRuleType,
+} from '@/app/pages/dashboards/shared/lib/widget-capabilities';
+import {
   emptyWidgetInput,
   initialSourceMode,
   validateWidgetData,
   widgetToInput,
-  withDashboardPeriod,
   withSuggestedMetric,
   withWidgetType,
   type SourceMode,
@@ -19,32 +21,30 @@ import {
 import { previewResult } from '@/app/pages/dashboards/shared/lib/widget-preview';
 import type {
   DashboardDetail,
-  DashboardFilters,
   TimeRange,
   Widget,
   WidgetInput,
   WidgetType,
 } from '@/app/pages/dashboards/shared/types';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 type UseWidgetEditorOptions = {
   dashboard: DashboardDetail;
-  /** The dashboard's current period, which a widget starts with. */
-  filters: DashboardFilters;
   /** The widget being edited, or null when adding one. */
   editing: Widget | null;
   onClose: () => void;
 };
 
 /** State, defaults, preview and submit of the single-screen widget editor. */
-export function useWidgetEditor({ dashboard, filters, editing, onClose }: UseWidgetEditorOptions) {
+export function useWidgetEditor({ dashboard, editing, onClose }: UseWidgetEditorOptions) {
   const { organisation } = useOrganisationContext();
 
   const { mutateAsync: save, isPending: isSaving } = useSaveWidget(organisation.id, dashboard.id);
 
+  // A widget follows the dashboard's time filter unless its own period is chosen.
   const [draft, setDraft] = useState<WidgetInput>(() =>
-    withDashboardPeriod(editing ? widgetToInput(editing) : emptyWidgetInput('line'), filters),
+    editing ? widgetToInput(editing) : emptyWidgetInput('line'),
   );
 
   // Until the user picks a chart type, it follows the chosen parameter.
@@ -69,6 +69,15 @@ export function useWidgetEditor({ dashboard, filters, editing, onClose }: UseWid
 
   // A new widget opens with a parameter, chart type and title already chosen, so it can be added at once.
   const values = useMemo(() => {
+    // Rule widgets read the template's running rule; the API still wants a valid reading.
+    if (isRuleType(draft.type)) {
+      const first = metrics[0];
+
+      return first && !metrics.some((item) => item.key === draft.metric_key)
+        ? { ...draft, metric_key: first.key }
+        : draft;
+    }
+
     const starting = defaultMetric(metrics);
 
     if (editing || draft.metric_key || !starting) {
@@ -88,9 +97,7 @@ export function useWidgetEditor({ dashboard, filters, editing, onClose }: UseWid
     update((current) => ({ ...current, [key]: value }));
 
   // The preview illustrates the chosen settings with sample readings; it never reads real ones.
-  const preview = {
-    result: previewResult(values, metric),
-  };
+  const preview = previewResult(values, metric);
 
   const chooseType = (type: WidgetType) => {
     setTypeChosen(true);
@@ -108,8 +115,9 @@ export function useWidgetEditor({ dashboard, filters, editing, onClose }: UseWid
     );
   };
 
-  const changeTimeRange = (range: TimeRange) =>
-    update((current) => ({ ...current, time_range: range, bucket_size: defaultBucketSize(range) }));
+  // Interval stays automatic so it suits whatever period ends up applying.
+  const changeTimeRange = (range: TimeRange | null) =>
+    update((current) => ({ ...current, time_range: range, bucket_size: 'auto' }));
 
   const chooseSourceMode = (mode: SourceMode) => {
     setSourceMode(mode);

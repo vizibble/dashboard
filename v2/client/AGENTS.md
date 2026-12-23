@@ -210,7 +210,7 @@ Rules:
 
 ### Axios restriction
 
-Only `src/app/shared/utils/api-request.ts` may import Axios.
+Only `src/app/shared/utils/api/api-request.ts` may import Axios.
 
 All feature API requests must use the shared API client.
 
@@ -328,7 +328,7 @@ getErrorMessage(cause, 'Unable to complete the operation.');
 Import it from:
 
 ```ts
-@/app/shared/utils/error-message
+@/app/shared/utils/api/error-message
 ```
 
 Avoid repeating custom error extraction logic such as:

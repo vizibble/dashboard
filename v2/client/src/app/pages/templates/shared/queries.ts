@@ -1,6 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 
-import { getMetricDefinitions, getTemplate, getTemplates } from '@/app/pages/templates/shared/api';
+import { getParameters, getTemplate, getTemplates } from '@/app/pages/templates/shared/api';
 
 /** Query definitions for templates. Keys: ['templates', organisationId, scope, ...params]. */
 export const templateQueries = {
@@ -19,7 +19,7 @@ export const templateQueries = {
   catalogue: (organisationId: string) =>
     queryOptions({
       queryKey: [...templateQueries.all(organisationId), 'catalogue'] as const,
-      queryFn: ({ signal }) => getMetricDefinitions(organisationId, signal),
+      queryFn: ({ signal }) => getParameters(organisationId, signal),
       staleTime: 5 * 60_000,
     }),
 };

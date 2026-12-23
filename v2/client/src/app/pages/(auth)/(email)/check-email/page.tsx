@@ -5,10 +5,10 @@ import { Link, useLocation } from 'react-router-dom';
 import { useResendVerification } from '@/app/pages/(auth)/(email)/check-email/hooks/use-resend-verification';
 import { AuthNotice } from '@/app/pages/(auth)/shared/components/auth-notice';
 import { getSafeReturnPath, type CheckEmailState } from '@/app/pages/(auth)/shared/utils/auth-redirects';
-import { StatusBanner } from '@/app/shared/components/status-banner';
+import { StatusBanner } from '@/app/shared/components/feedback/status-banner';
 import { Spinner } from '@/app/shared/components/ui/spinner';
 import { Button } from '@/components/ui/button';
-import { Field, FieldLabel } from '@/components/ui/field';
+import { Field, FieldError, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
 
 export function CheckEmailPage() {
@@ -26,7 +26,9 @@ export function CheckEmailPage() {
 
   const normalizedEmail = email.trim().toLowerCase();
 
-  const canResend = normalizedEmail.includes('@') && status.kind !== 'sending' && cooldown === 0;
+  const [emailError, setEmailError] = useState<string | null>(null);
+
+  const busy = status.kind === 'sending' || cooldown > 0;
 
   return (
     <AuthNotice
@@ -44,9 +46,16 @@ export function CheckEmailPage() {
             className="flex flex-col gap-3"
             onSubmit={(event) => {
               event.preventDefault();
-              if (canResend) {
-                void resend(normalizedEmail);
+              if (busy) {
+                return;
               }
+              if (!normalizedEmail.includes('@')) {
+                setEmailError('Enter a valid email address');
+
+                return;
+              }
+              setEmailError(null);
+              void resend(normalizedEmail);
             }}
           >
             {!knownEmail && (
@@ -58,11 +67,13 @@ export function CheckEmailPage() {
                   autoComplete="email"
                   placeholder="you@example.com"
                   value={email}
+                  aria-invalid={Boolean(emailError)}
                   onChange={(event) => setEmail(event.target.value)}
                 />
+                <FieldError>{emailError}</FieldError>
               </Field>
             )}
-            <Button type="submit" variant="outline" size="lg" className="w-full" disabled={!canResend}>
+            <Button type="submit" variant="outline" size="lg" className="w-full" disabled={busy}>
               {status.kind === 'sending' ? (
                 <>
                   <Spinner aria-hidden="true" />

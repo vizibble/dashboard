@@ -4,9 +4,11 @@ import { useState } from 'react';
 import { useShareLink } from '@/app/pages/dashboards/shared/hooks/use-share-link';
 import { shareUrl } from '@/app/pages/dashboards/shared/lib/share-link';
 import type { DashboardDetail, ShareLink } from '@/app/pages/dashboards/shared/types';
+import { ConfirmDialog } from '@/app/shared/components/feedback/confirm-dialog';
 import { Button } from '@/app/shared/components/ui/button';
 import {
   Dialog,
+  DialogClose,
   DialogContent,
   DialogDescription,
   DialogFooter,
@@ -23,7 +25,7 @@ import {
   SelectValue,
 } from '@/app/shared/components/ui/select';
 import { Spinner } from '@/app/shared/components/ui/spinner';
-import { formatDate } from '@/app/shared/utils/format-date';
+import { formatDate } from '@/app/shared/utils/time/format-date';
 
 const EXPIRY_OPTIONS = [
   { value: 'never', label: 'Never', days: null },
@@ -54,6 +56,9 @@ function ShareDashboardBody({ dashboardId, name }: { dashboardId: string; name: 
   const { link, isLoading, isError, isSaving, create, turnOff } = useShareLink(dashboardId);
 
   const [expiry, setExpiry] = useState<ExpiryValue>('never');
+
+  // Both break the link people already have, so ask first.
+  const [confirming, setConfirming] = useState<'off' | 'replace'>();
 
   const days = EXPIRY_OPTIONS.find((option) => option.value === expiry)?.days ?? null;
 
@@ -91,16 +96,35 @@ function ShareDashboardBody({ dashboardId, name }: { dashboardId: string; name: 
             variant="ghost"
             className="text-destructive sm:mr-auto"
             disabled={isSaving}
-            onClick={() => void turnOff()}
+            onClick={() => setConfirming('off')}
           >
             Turn off link
           </Button>
         )}
-        <Button disabled={isSaving || isLoading} onClick={() => void create(days)}>
-          {isSaving && <Spinner aria-hidden="true" />}
+        <DialogClose asChild>
+          <Button variant="ghost">Close</Button>
+        </DialogClose>
+        <Button
+          disabled={isLoading}
+          loading={isSaving}
+          onClick={() => (link ? setConfirming('replace') : void create(days))}
+        >
           {link ? 'Replace link' : 'Create link'}
         </Button>
       </DialogFooter>
+
+      <ConfirmDialog
+        open={confirming !== undefined}
+        onClose={() => setConfirming(undefined)}
+        onConfirm={() => {
+          void (confirming === 'off' ? turnOff() : create(days));
+          setConfirming(undefined);
+        }}
+        title={confirming === 'off' ? 'Turn off link?' : 'Replace link?'}
+        description="People using the current link will lose access."
+        confirmLabel={confirming === 'off' ? 'Turn off link' : 'Replace link'}
+        destructive
+      />
     </>
   );
 }

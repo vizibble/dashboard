@@ -60,10 +60,10 @@ export function resultToCsv(result: AnalyticsResult): string {
   const rows: string[] = [];
 
   if (result.series.length > 0) {
-    rows.push(formatCsvRow(['Timestamp', 'Device', valueHeader]));
+    rows.push(formatCsvRow(['Timestamp', 'Machine', valueHeader]));
 
     for (const series of result.series) {
-      const deviceName = series.device_name ?? 'All devices';
+      const deviceName = series.device_name ?? 'All machines';
 
       for (const point of series.points) {
         rows.push(formatCsvRow([toIsoString(point.t), deviceName, point.value]));
@@ -72,7 +72,7 @@ export function resultToCsv(result: AnalyticsResult): string {
   } else {
     const hasPrevious = result.values.some((item) => item.previous !== undefined);
 
-    const header: CsvCell[] = ['Device', valueHeader, 'Reading time'];
+    const header: CsvCell[] = ['Machine', valueHeader, 'Reading time'];
 
     if (hasPrevious) {
       header.push('Previous period');
@@ -88,7 +88,7 @@ export function resultToCsv(result: AnalyticsResult): string {
     rows.push(formatCsvRow(header));
 
     for (const item of result.values) {
-      const row: CsvCell[] = [item.device_name ?? 'All devices', item.value, toIsoString(item.t)];
+      const row: CsvCell[] = [item.device_name ?? 'All machines', item.value, toIsoString(item.t)];
 
       if (hasPrevious) {
         row.push(item.previous);

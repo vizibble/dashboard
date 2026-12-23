@@ -1,5 +1,6 @@
 import { z } from 'zod';
 
+import { targetIds } from '@/app/pages/dashboards/shared/lib/dashboard-target';
 import type {
   CreateDashboardInput,
   DashboardDetail,
@@ -56,23 +57,12 @@ export function toCreateDashboardInput(
   values: DashboardFormValues,
   target: DashboardTarget,
 ): CreateDashboardInput {
-  const input = {
+  return {
     ...toDashboardInput(values),
     scope: target.scope,
     location_id: null,
     device_id: null,
     template_id: null,
+    ...targetIds(target),
   };
-
-  if (target.scope === 'location') {
-    return { ...input, location_id: target.locationId };
-  }
-  if (target.scope === 'device') {
-    return { ...input, device_id: target.deviceId };
-  }
-  if (target.scope === 'template') {
-    return { ...input, template_id: target.templateId };
-  }
-
-  return input;
 }

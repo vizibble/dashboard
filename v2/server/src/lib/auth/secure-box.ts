@@ -1,11 +1,4 @@
-import {
-  createCipheriv,
-  createDecipheriv,
-  createHash,
-  createHmac,
-  randomBytes,
-  timingSafeEqual,
-} from 'node:crypto';
+import { createCipheriv, createDecipheriv, createHmac, randomBytes, timingSafeEqual } from 'node:crypto';
 
 /**
  * AES-256-GCM for credentials Vera must be able to read back (WhatsApp grant tokens).
@@ -45,10 +38,6 @@ export function decrypt(payload: string, keyBase64: string): string {
 /** Stable lookup key for personal identifiers (phone numbers) without storing them in clear. */
 export function hashIdentifier(value: string, keyBase64: string): string {
   return createHmac('sha256', Buffer.from(keyBase64, 'base64')).update(value).digest('hex');
-}
-
-export function sha256(value: string | Buffer): string {
-  return createHash('sha256').update(value).digest('hex');
 }
 
 /** Constant-time check of Meta's X-Hub-Signature-256 over the raw request body. */

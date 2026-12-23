@@ -1,20 +1,12 @@
-import {
-  aggregationsByDataType,
-  aggregationsByWidget,
-  dataTypesByWidget,
-  type Aggregation,
-} from '@vizibble/shared/dashboards';
+import { aggregationsByWidget, dataTypesByWidget, type Aggregation } from '@vizibble/shared/dashboards';
 
-import { isNumericMetric, suggestWidgetType } from '@/app/pages/dashboards/shared/lib/widget-capabilities';
-import type {
-  BucketSize,
-  DashboardFilters,
-  DiscoveredMetric,
-  TimeRange,
-  Widget,
-  WidgetInput,
-  WidgetType,
-} from '@/app/pages/dashboards/shared/types';
+import {
+  aggregationOptions,
+  isNumericMetric,
+  isRuleType,
+  suggestWidgetType,
+} from '@/app/pages/dashboards/shared/lib/widget-capabilities';
+import type { DiscoveredMetric, Widget, WidgetInput, WidgetType } from '@/app/pages/dashboards/shared/types';
 
 /** Creating, converting, changing and validating a widget's editable input. */
 
@@ -41,6 +33,9 @@ const DEFAULT_SIZE: Record<WidgetType, { width: number; height: number }> = {
   state: { width: 6, height: 2 },
   table: { width: 6, height: 2 },
   map: { width: 6, height: 3 },
+  oee: { width: 4, height: 2 },
+  activity: { width: 6, height: 2 },
+  breakdown: { width: 6, height: 2 },
 };
 
 /** Headline widgets combine every device into one number; charts, bars, lamps and tables show each device. */
@@ -61,27 +56,6 @@ const PREFERRED_AGGREGATION: Partial<Record<WidgetType, Aggregation>> = {
 
 function defaultAggregation(type: WidgetType): Aggregation {
   return PREFERRED_AGGREGATION[type] ?? aggregationsByWidget[type][0] ?? 'latest';
-}
-
-/** A sensible grouping of readings for each time period. */
-const BUCKET_BY_RANGE: Record<TimeRange, BucketSize> = {
-  '1h': '1m',
-  '6h': '5m',
-  '24h': '15m',
-  today: '15m',
-  yesterday: '15m',
-  current_shift: '15m',
-  previous_shift: '15m',
-  '7d': '1h',
-  this_week: '1h',
-  '30d': '6h',
-  this_month: '6h',
-  custom: '1h',
-};
-
-/** The bucket size that suits a time range. */
-export function defaultBucketSize(range: TimeRange): BucketSize {
-  return BUCKET_BY_RANGE[range];
 }
 
 /** A blank widget of the given type with that type's default calculation. */
@@ -133,18 +107,6 @@ export function widgetToInput(widget: Widget): Required<WidgetInput> {
     latitude_metric: widget.latitude_metric,
     longitude_metric: widget.longitude_metric,
     sources: widget.sources,
-    metrics: widget.metrics.map((m) => ({
-      id: m.id,
-      alias: m.alias,
-      metric_key: m.metric_key,
-      aggregation: m.aggregation,
-      label: m.label,
-      multiplier: m.multiplier,
-      offset: m.offset,
-      sort_order: m.sort_order,
-    })),
-    formula: widget.formula,
-    unit_override: widget.unit_override,
     decimals: widget.decimals,
     show_unit: widget.show_unit,
     show_legend: widget.show_legend,
@@ -156,20 +118,6 @@ export function widgetToInput(widget: Widget): Required<WidgetInput> {
     thresholds: widget.thresholds,
     width: widget.width,
     height: widget.height,
-  };
-}
-
-/** Makes the dashboard's current time period the widget's own, so nothing is left to inherit. */
-export function withDashboardPeriod(input: WidgetInput, filters: DashboardFilters): WidgetInput {
-  const range = input.time_range ?? filters.timeRange;
-
-  return {
-    ...input,
-    time_range: range,
-    time_from: range === 'custom' ? (input.time_from ?? filters.timeFrom) : input.time_from,
-    time_to: range === 'custom' ? (input.time_to ?? filters.timeTo) : input.time_to,
-    bucket_size:
-      !input.bucket_size || input.bucket_size === 'auto' ? defaultBucketSize(range) : input.bucket_size,
   };
 }
 
@@ -218,18 +166,15 @@ export function withWidgetType(
     longitude_metric: null,
   };
 
-  // A widget not yet saved follows the new type's default; a saved one keeps its choice.
-  if (resetSize) {
-    next.split_by_device = defaultSplitByDevice(type);
-  }
-
   if (type === 'map') {
     const numericMetrics = metrics.filter(isNumericMetric);
 
     next.latitude_metric = current.latitude_metric ?? guessPositionKey(numericMetrics, 'lat');
     next.longitude_metric = current.longitude_metric ?? guessPositionKey(numericMetrics, 'lon');
   }
+  // A widget not yet saved follows the new type's defaults; a saved one keeps its choices.
   if (resetSize) {
+    next.split_by_device = defaultSplitByDevice(type);
     next.width = DEFAULT_SIZE[type].width;
     next.height = DEFAULT_SIZE[type].height;
   }
@@ -237,17 +182,23 @@ export function withWidgetType(
   return next;
 }
 
-/** Keeps the calculation when the parameter supports it, otherwise the first one that fits. */
+/**
+ * Keeps the calculation when the parameter supports it, otherwise the first one that fits. A
+ * running total starts on "change over period", the only sum-like calculation that fits it.
+ */
 function aggregationFor(current: WidgetInput, metric: DiscoveredMetric | undefined): Aggregation {
-  const allowed = metric ? aggregationsByDataType[metric.data_type] : [];
+  const allowed = metric ? aggregationOptions(current.type, metric) : [];
 
-  const current_agg = current.aggregation ?? 'latest';
+  const currentAggregation = current.aggregation ?? 'latest';
 
-  if (allowed.includes(current_agg)) {
-    return current_agg;
+  if (metric?.is_counter && allowed.includes('increase')) {
+    return 'increase';
+  }
+  if (allowed.includes(currentAggregation)) {
+    return currentAggregation;
   }
 
-  return aggregationsByWidget[current.type].find((item) => allowed.includes(item)) ?? current_agg;
+  return allowed[0] ?? currentAggregation;
 }
 
 /**
@@ -302,24 +253,28 @@ export function validateWidgetData(
   values: WidgetInput,
   options: { aggregations: readonly Aggregation[]; sourceMode: SourceMode },
 ): string | null {
-  const hasFormulaMetrics = (values.metrics ?? []).length > 0;
-
-  if (!values.metric_key && !hasFormulaMetrics) {
+  if (!values.metric_key) {
     return 'Choose a reading.';
   }
-  if (!hasFormulaMetrics) {
+  if (!isRuleType(values.type)) {
     if (!values.aggregation || !options.aggregations.includes(values.aggregation)) {
       return 'Choose a calculation.';
     }
+  }
+  if (values.thresholds?.some((threshold) => !Number.isFinite(threshold.value))) {
+    return 'Enter a value for each colour change, or remove it.';
   }
   if (values.type === 'map' && (!values.latitude_metric || !values.longitude_metric)) {
     return 'Choose the latitude and longitude readings.';
   }
   if (options.sourceMode !== 'dashboard' && !values.sources?.length) {
-    return 'Choose at least one device, a location or a template.';
+    return 'Choose at least one machine, a location or a template.';
   }
   if (values.time_range === 'custom' && (!values.time_from || !values.time_to)) {
     return 'Set the custom time range.';
+  }
+  if (values.time_from && values.time_to && new Date(values.time_from) >= new Date(values.time_to)) {
+    return 'Start must be before end.';
   }
 
   return null;

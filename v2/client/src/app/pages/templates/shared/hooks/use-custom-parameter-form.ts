@@ -1,16 +1,18 @@
 import { useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
-import { useCreateMetricDefinition } from '@/app/pages/templates/shared/hooks/use-template-mutations';
+import { useCreateParameter } from '@/app/pages/templates/shared/hooks/use-template-mutations';
 import {
   isMetricDataType,
   isValidParameterKey,
   parameterFromDefinition,
   toParameterKey,
 } from '@/app/pages/templates/shared/lib/parameters';
+import type { ParameterKind } from '@vizibble/shared/templates';
+
 import type { MetricDataType, TemplateParameterInput } from '@/app/pages/templates/shared/types';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 type CustomParameterFormOptions = {
   initialLabel: string;
@@ -22,7 +24,7 @@ type CustomParameterFormOptions = {
 export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: CustomParameterFormOptions) {
   const { organisation } = useOrganisationContext();
 
-  const { mutateAsync, isPending } = useCreateMetricDefinition(organisation.id);
+  const { mutateAsync, isPending } = useCreateParameter(organisation.id);
 
   const [label, setLabelState] = useState(initialLabel);
 
@@ -35,11 +37,28 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
 
   const [dataType, setDataTypeState] = useState<MetricDataType>('number');
 
+  const [isCounter, setCounter] = useState(false);
+
+  const [kind, setKindState] = useState<ParameterKind>('reading');
+
+  const [formula, setFormula] = useState('');
+
   const [error, setError] = useState<string | null>(null);
 
   const setLabel = (next: string) => {
     setLabelState(next);
     setKeyState(toParameterKey(next));
+  };
+
+  /** Context is text or a number, without a unit. */
+  const setKind = (next: ParameterKind) => {
+    setKindState(next);
+    if (next === 'context' && dataType !== 'number') {
+      setDataTypeState('string');
+    }
+    if (next === 'calculated') {
+      setDataTypeState('number');
+    }
   };
 
   const setDataType = (next: string) => {
@@ -50,7 +69,7 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
 
   const save = async () => {
     if (!label.trim()) {
-      setError('Enter a name for this parameter.');
+      setError('Enter a name.');
 
       return;
     }
@@ -60,17 +79,12 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
       return;
     }
     if (takenKeys.has(key)) {
-      setError(`A parameter with that name already exists in this template.`);
+      setError(`This template already has a field with that name.`);
 
       return;
     }
-    if (!symbol.trim()) {
-      setError('Enter a symbol (e.g. °C, bar, %).');
-
-      return;
-    }
-    if (!unit.trim()) {
-      setError('Enter a unit name (e.g. Celsius, Bar, Percent).');
+    if (kind === 'calculated' && !formula.trim()) {
+      setError('Enter a formula.');
 
       return;
     }
@@ -78,19 +92,24 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
       const definition = await mutateAsync({
         key,
         label: label.trim(),
+        kind,
         data_type: dataType,
-        symbol: symbol.trim(),
-        unit: unit.trim(),
+        symbol: kind === 'reading' ? symbol.trim() || null : null,
+        unit: kind === 'reading' ? unit.trim() || null : null,
+        is_counter: kind === 'reading' && isCounter && (dataType === 'number' || dataType === 'integer'),
+        formula: kind === 'calculated' ? formula.trim() : null,
       });
 
-      toast({ variant: 'success', title: 'Reading created' });
+      toast({ variant: 'success', title: 'Field added' });
       onCreated(parameterFromDefinition(definition));
     } catch (cause: unknown) {
-      setError(getErrorMessage(cause, "Couldn't create parameter."));
+      setError(getErrorMessage(cause, "Couldn't add the field."));
     }
   };
 
   return {
+    kind,
+    setKind,
     label,
     setLabel,
     symbol,
@@ -99,6 +118,10 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
     setUnit,
     dataType,
     setDataType,
+    isCounter,
+    setCounter,
+    formula,
+    setFormula,
     error,
     isPending,
     save,

@@ -1,7 +1,7 @@
-import { and, eq, isNull } from 'drizzle-orm';
+import { and, asc, eq, isNull, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
-import { device, deviceTemplate, templateVersion } from '@/db/schema';
+import { device, deviceInput, deviceTemplate, jobCard } from '@/db/schema';
 
 /** What the API exposes: the template a device instantiates, never the internal version. */
 const publicDeviceColumns = {
@@ -10,14 +10,14 @@ const publicDeviceColumns = {
   location_id: device.locationId,
   template_id: deviceTemplate.id,
   template_name: deviceTemplate.name,
+  last_seen_at: device.lastSeenAt,
 };
 
 function selectDevices() {
   return db
     .select(publicDeviceColumns)
     .from(device)
-    .innerJoin(templateVersion, eq(device.templateVersionId, templateVersion.id))
-    .innerJoin(deviceTemplate, eq(templateVersion.templateId, deviceTemplate.id));
+    .innerJoin(deviceTemplate, eq(device.templateId, deviceTemplate.id));
 }
 
 export function listDevicesQuery(
@@ -44,11 +44,12 @@ export async function findDeviceQuery(id: string, organisationId: string) {
   return row;
 }
 
-export async function findDeviceByKeyHashQuery(keyHash: string) {
+/** The stored row of an active device, internal columns included. */
+export async function findDeviceRowQuery(id: string, organisationId: string) {
   const [row] = await db
     .select()
     .from(device)
-    .where(and(eq(device.deviceKey, keyHash), isNull(device.deletedAt)))
+    .where(and(eq(device.id, id), eq(device.organizationId, organisationId), isNull(device.deletedAt)))
     .limit(1);
 
   return row;
@@ -63,7 +64,7 @@ export async function insertDeviceQuery(values: typeof device.$inferInsert) {
 export async function updateDeviceQuery(
   id: string,
   organisationId: string,
-  values: Partial<Pick<typeof device.$inferInsert, 'name' | 'locationId' | 'templateVersionId'>>,
+  values: Partial<Pick<typeof device.$inferInsert, 'name' | 'locationId' | 'templateId' | 'deviceKey'>>,
 ) {
   const [row] = await db
     .update(device)
@@ -74,26 +75,71 @@ export async function updateDeviceQuery(
   return row;
 }
 
-export async function replaceDeviceKeyQuery(id: string, organisationId: string, keyHash: string) {
+/** The active device a key belongs to; the key is stored as a hash. */
+export async function findDeviceByKeyHashQuery(keyHash: string) {
   const [row] = await db
-    .update(device)
-    .set({ deviceKey: keyHash })
-    .where(and(eq(device.id, id), eq(device.organizationId, organisationId), isNull(device.deletedAt)))
-    .returning({ id: device.id });
+    .select()
+    .from(device)
+    .where(and(eq(device.deviceKey, keyHash), isNull(device.deletedAt)));
 
   return row;
 }
 
-export async function removeDeviceQuery(id: string, organisationId: string, replacementKeyHash: string) {
-  const [row] = await db
-    .update(device)
-    .set({
-      deletedAt: new Date(),
-      deviceKey: replacementKeyHash,
-      locationId: null,
+/** The last value of each input a device sent, by name. */
+export function listDeviceInputsQuery(deviceId: string) {
+  return db
+    .select({
+      name: deviceInput.name,
+      value_numeric: deviceInput.valueNumeric,
+      value_text: deviceInput.valueText,
+      value_boolean: deviceInput.valueBoolean,
+      at: deviceInput.at,
+      problem: deviceInput.problem,
     })
-    .where(and(eq(device.id, id), eq(device.organizationId, organisationId), isNull(device.deletedAt)))
-    .returning({ id: device.id });
+    .from(deviceInput)
+    .where(eq(deviceInput.deviceId, deviceId))
+    .orderBy(asc(deviceInput.name));
+}
 
-  return row;
+/** Upserts the latest value of each input; an older value never overwrites a newer one. */
+export async function touchDeviceInputsQuery(rows: (typeof deviceInput.$inferInsert)[]) {
+  if (!rows.length) {
+    return;
+  }
+
+  await db
+    .insert(deviceInput)
+    .values(rows)
+    .onConflictDoUpdate({
+      target: [deviceInput.deviceId, deviceInput.name],
+      set: {
+        valueNumeric: sql`excluded.value_numeric`,
+        valueText: sql`excluded.value_text`,
+        valueBoolean: sql`excluded.value_boolean`,
+        at: sql`excluded.at`,
+        problem: sql`excluded.problem`,
+      },
+      setWhere: sql`excluded.at >= ${deviceInput.at}`,
+    });
+}
+
+/** Soft delete: readings stay. The key stops working because deleted devices are never matched. */
+export function removeDeviceQuery(id: string, organisationId: string) {
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(device)
+      .set({ deletedAt: new Date(), locationId: null })
+      .where(and(eq(device.id, id), eq(device.organizationId, organisationId), isNull(device.deletedAt)))
+      .returning({ id: device.id });
+
+    // A job left running on a deleted machine could never be ended.
+    if (row) {
+      await tx
+        .update(jobCard)
+        .set({ endedAt: sql`greatest(now(), ${jobCard.startedAt} + interval '1 second')` })
+        .where(and(eq(jobCard.deviceId, id), isNull(jobCard.endedAt)));
+    }
+
+    return row;
+  });
 }

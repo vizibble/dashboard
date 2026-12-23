@@ -17,21 +17,30 @@ export function ThresholdsEditor({ thresholds, onChange }: ThresholdsEditorProps
     onChange(thresholds.map((item, i) => (i === index ? { ...item, ...patch } : item)));
 
   return (
-    <fieldset className="sm:col-span-2">
-      <legend className="mb-1 text-sm font-medium">Colour thresholds</legend>
-      <p className="text-muted-foreground mb-2 text-xs">
-        The widget changes colour when a value reaches a threshold.
-      </p>
+    <fieldset>
+      <legend className="mb-1.5 text-sm font-medium">Change colour at these values</legend>
       <div className="space-y-2">
+        {thresholds.length > 0 && (
+          <div aria-hidden="true" className="text-muted-foreground flex gap-2 text-xs">
+            <span className="w-28">Value</span>
+            <span>Colour</span>
+            <span>Name</span>
+          </div>
+        )}
         {thresholds.map((threshold, index) => (
           // eslint-disable-next-line react/no-array-index-key -- rows have no identity until saved
-          <div key={index} className="flex items-center gap-2">
+          <div key={index} className="flex flex-wrap items-center gap-2">
             <Input
               type="number"
               aria-label="Threshold value"
-              className="w-32"
+              className="w-28 shrink-0"
               value={Number.isFinite(threshold.value) ? threshold.value : ''}
-              onChange={(event) => update(index, { value: Number(event.target.value) })}
+              onChange={(event) =>
+                update(index, {
+                  // Empty stays empty, so saving asks for it instead of storing 0.
+                  value: event.target.value === '' ? Number.NaN : Number(event.target.value),
+                })
+              }
             />
             <ColorPicker
               variant="swatch"
@@ -40,8 +49,8 @@ export function ThresholdsEditor({ thresholds, onChange }: ThresholdsEditorProps
               onChange={(color) => update(index, { color })}
             />
             <Input
+              className="min-w-32 flex-1"
               aria-label="Threshold name"
-              placeholder="Name (optional)"
               value={threshold.label ?? ''}
               maxLength={60}
               onChange={(event) => update(index, { label: event.target.value || null })}

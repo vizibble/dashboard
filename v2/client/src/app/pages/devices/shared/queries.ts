@@ -1,6 +1,12 @@
 import { queryOptions } from '@tanstack/react-query';
 
-import { type DeviceFilter, getDevice, getDevices, getFilteredDevices } from '@/app/pages/devices/shared/api';
+import {
+  type DeviceFilter,
+  getDevice,
+  getDevices,
+  getDeviceStatuses,
+  getFilteredDevices,
+} from '@/app/pages/devices/shared/api';
 
 /** Query definitions for devices. Keys: ['devices', organisationId, scope, ...params]. */
 export const deviceQueries = {
@@ -15,6 +21,12 @@ export const deviceQueries = {
     queryOptions({
       queryKey: [...deviceQueries.all(organisationId), 'list', filter] as const,
       queryFn: ({ signal }) => getFilteredDevices(organisationId, filter, signal),
+    }),
+  statuses: (organisationId: string) =>
+    queryOptions({
+      queryKey: [...deviceQueries.all(organisationId), 'statuses'] as const,
+      queryFn: ({ signal }) => getDeviceStatuses(organisationId, signal),
+      refetchInterval: 60_000,
     }),
   detail: (organisationId: string, deviceId: string) =>
     queryOptions({

@@ -14,7 +14,6 @@ export {
   alertEventSchema,
   alertFrequencies,
   alertOperators,
-  alertSeverities,
   alertSummarySchema,
   defaultCalculation,
   type AlertDetail,
@@ -22,9 +21,7 @@ export {
 
 export {
   analyticsBatchResultSchema,
-  analyticsResultSchema,
   discoveredMetricSchema,
-  metricInfoSchema,
   type MetricInfo,
 } from '@vizibble/shared/analytics';
 
@@ -36,7 +33,6 @@ export {
   timeRanges,
   widgetSchema,
   widgetTypes,
-  type TimeRange,
   type WidgetType,
 } from '@vizibble/shared/dashboards';
 
@@ -47,8 +43,29 @@ export {
   organisationAccessSchema,
   readingsPageSchema,
   scopedDeviceListSchema,
-  type OrganisationAccess,
 } from '@vizibble/shared/integrations';
+
+export {
+  activitySchema,
+  stopReasonSchema,
+  stopSchema,
+  type Activity,
+  type CreateStopInput,
+} from '@vizibble/shared/activity';
+
+export { deviceContextSchema, type SetContextInput } from '@vizibble/shared/context';
+
+export {
+  createJobCardSchema,
+  jobCardSchema,
+  updateJobCardSchema,
+  type CreateJobCardInput,
+  type CreateRejectInput,
+  type JobCard,
+  type UpdateJobCardInput,
+} from '@vizibble/shared/job-cards';
+
+export { pickListSchema } from '@vizibble/shared/lists';
 
 export { locationSchema, type Location } from '@vizibble/shared/locations';
 
@@ -62,12 +79,13 @@ export {
   type ReportSummary,
 } from '@vizibble/shared/reports';
 
-export { organisationSettingsSchema as settingsSchema } from '@vizibble/shared/settings';
+export { organisationSettingsSchema as settingsSchema } from '@vizibble/shared/organisation';
 
 export {
-  metricDefinitionSchema,
+  parameterSchema,
   templateSchema,
   templateSummarySchema,
+  updateTemplateSchema,
   type TemplateParameterRequestInput as TemplateParameterInput,
 } from '@vizibble/shared/templates';
 
@@ -82,7 +100,7 @@ export type WidgetInput = {
   title: string;
   type: WidgetType;
   metric_key: string;
-  aggregation: 'latest' | 'raw' | 'avg' | 'min' | 'max' | 'sum' | 'count';
+  aggregation: 'latest' | 'raw' | 'avg' | 'min' | 'max' | 'sum' | 'count' | 'increase';
   time_range?: string | null;
   sources?: {
     device_id?: string;

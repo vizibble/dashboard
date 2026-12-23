@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { defineTool } from '@/mcp/mcp/define-tool';
+import { defineTool } from '@/mcp/server/define-tool';
 import {
   idInput,
   metricKeyInput,
@@ -8,7 +8,7 @@ import {
   nameOf,
   organisationIdInput,
   resolveOrganisation,
-} from '@/mcp/mcp/results';
+} from '@/mcp/server/results';
 
 const dataTypes = ['number', 'integer', 'string', 'boolean'] as const;
 
@@ -26,9 +26,9 @@ const parameterInput = z
 
 export const listTemplates = defineTool({
   name: 'list_templates',
-  title: 'List device templates',
+  title: 'List machine templates',
   description:
-    'Lists device templates (the parameter sets devices record) with parameter and device counts. Use to find a template id before creating a device.',
+    'Lists machine templates (the parameter sets machines record) with parameter and machine counts. Use to find a template id before creating a machine.',
   input: z.object({ organisation_id: organisationIdInput }).strict(),
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
@@ -42,7 +42,7 @@ export const listTemplates = defineTool({
 export const getTemplate = defineTool({
   name: 'get_template',
   title: 'Template details',
-  description: "Returns a template's parameters (key, label, data type, unit) and how many devices use it.",
+  description: "Returns a template's parameters (key, label, data type, unit) and how many machines use it.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -61,13 +61,13 @@ export const createTemplate = defineTool({
   title: 'Create template',
   access: 'write',
   description:
-    'Creates a device template with its parameters. Reuse keys from list_device_metrics (without a device) where possible.',
+    'Creates a machine template with its parameters. Use keys from list_device_metrics (without a machine); create missing ones with create_metric first. Job details are added only if listed: for a machine that makes pieces include operator, item, target, rejected, ideal_rate and counts_per_unit; leave them out for meters and sensors.',
   input: z
     .object({
       organisation_id: organisationIdInput,
       name: nameInput,
       description: z.string().trim().max(2000).optional(),
-      parameters: z.array(parameterInput).min(1).max(50),
+      parameters: z.array(parameterInput).min(1).max(200),
     })
     .strict(),
   describe(input) {
@@ -94,36 +94,60 @@ export const createTemplate = defineTool({
 
 export const updateTemplate = defineTool({
   name: 'update_template',
-  title: 'Rename template',
+  title: 'Update template',
   access: 'write',
-  description: "Changes a template's name or description.",
+  description:
+    "Changes a template's name or description, or its running rule. The running rule says when a machine counts as running: run_rule 'changes' (the reading changes, e.g. a counter going up) or 'above' (the reading is above run_threshold), using run_metric_key. Send run_metric_key, run_rule and run_threshold as null to turn it off. off_after_minutes (1 to 1440) is how long without readings before the machine shows as off. Target, ideal rate and counts per unit are context (set_context); rejects come from job cards. None are template settings. OEE and Running timeline widgets need a running rule.",
   input: z
     .object({
       organisation_id: organisationIdInput,
       template_id: idInput('Template'),
       name: nameInput.optional(),
       description: z.string().trim().max(2000).optional(),
+      run_metric_key: z.string().trim().min(1).max(100).nullable().optional(),
+      run_rule: z.enum(['changes', 'above']).nullable().optional(),
+      run_threshold: z.number().finite().nullable().optional(),
+      off_after_minutes: z.number().int().min(1).max(1440).optional(),
     })
     .strict()
-    .refine((v) => v.name || v.description !== undefined, {
-      message: 'Say what to change: name or description.',
-    }),
+    .refine((v) => Object.keys(v).some((k) => k !== 'organisation_id' && k !== 'template_id'), {
+      message: 'Say what to change.',
+    })
+    .refine(
+      (v) => {
+        if (v.run_rule === undefined && v.run_metric_key === undefined && v.run_threshold === undefined) {
+          return true;
+        }
+        if (v.run_rule === null) {
+          return !v.run_metric_key && v.run_threshold == null;
+        }
+        if (v.run_rule === 'changes') {
+          return Boolean(v.run_metric_key) && v.run_threshold == null;
+        }
+        if (v.run_rule === 'above') {
+          return Boolean(v.run_metric_key) && v.run_threshold != null;
+        }
+
+        return false;
+      },
+      {
+        message:
+          "Set the whole running rule together: 'changes' needs run_metric_key only; 'above' needs run_metric_key and run_threshold; null for all three turns it off.",
+      },
+    ),
   async describe(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
 
     const current = await nameOf('template', ctx, organisationId, input.template_id);
 
-    return input.name
-      ? `Rename template "${current}" to "${input.name}".`
-      : `Update the description of template "${current}".`;
+    return input.name ? `Rename template "${current}" to "${input.name}".` : `Update template "${current}".`;
   },
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
 
-    const template = await ctx.api.updateTemplate(ctx.delegation, organisationId, input.template_id, {
-      name: input.name,
-      description: input.description,
-    });
+    const { organisation_id: _o, template_id: _t, ...changes } = input;
+
+    const template = await ctx.api.updateTemplate(ctx.delegation, organisationId, input.template_id, changes);
 
     return { updated: { id: template.id, name: template.name } };
   },
@@ -134,12 +158,12 @@ export const setTemplateParameters = defineTool({
   title: 'Set template parameters',
   access: 'write',
   description:
-    "Replaces a template's full parameter list (include existing parameters you want to keep; get them with get_template). Devices on the template switch to the new configuration; past readings keep their labels.",
+    "Replaces a template's full parameter list (include existing parameters you want to keep; get them with get_template). Machines on the template switch to the new configuration; past readings keep their labels.",
   input: z
     .object({
       organisation_id: organisationIdInput,
       template_id: idInput('Template'),
-      parameters: z.array(parameterInput).max(50),
+      parameters: z.array(parameterInput).max(200),
     })
     .strict(),
   async describe(input, ctx) {

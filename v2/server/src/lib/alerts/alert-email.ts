@@ -4,15 +4,25 @@ import {
   type AlertEventKind,
   type AlertFrequency,
   type AlertOperator,
-  type AlertSeverity,
 } from '@vizibble/shared/alerts';
 import mjml2html from 'mjml';
 
-import { escapeHtml } from '@/lib/email/html';
+import {
+  cardSection,
+  EMAIL_COLOR,
+  EMAIL_FONT,
+  emailButton,
+  emailCard,
+  emailFooter,
+  emailHeader,
+  emailPill,
+  emailTable,
+  escapeHtml,
+  MJML_SHARED_HEAD,
+} from '@/lib/email/html';
 
 export type AlertEmailRule = {
   name: string;
-  severity: AlertSeverity;
   operator: AlertOperator;
   threshold: number;
   frequency: AlertFrequency;
@@ -28,38 +38,25 @@ export type AlertEmailInput = {
   /** The finished hour, day or week a periodic alert judged. */
   period: { from: Date; to: Date } | null;
   organisationName: string;
+  organisationLogo: string | null;
+  organisationEmailLogo: string | null;
   timezone: string;
   alertUrl: string;
+  preview?: boolean;
   test?: boolean;
 };
-
-// Light-mode tokens as hex: email clients can't read CSS variables or oklch.
-const emailColor = {
-  text: '#161a1f',
-  body: '#3b424a',
-  muted: '#626a73',
-  border: '#e2e6ea',
-  surface: '#f3f5f7',
-  card: '#ffffff',
-  green: '#1e7a3c',
-  red: '#b42318',
-  amber: '#b54708',
-};
-
-const EMAIL_FONT = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
 
 // Up to two decimals: next to a threshold, 200.4 must not read as 200.
 const numberFormat = new Intl.NumberFormat('en-GB', { maximumFractionDigits: 2 });
 
-/** One look for every alert: colour says how serious it is, words say what happened. */
+/** One look for every alert: the app's tints and words say what happened. */
 const TONE = {
-  critical: { accent: emailColor.red, background: '#fdecea', label: 'Critical alert' },
-  warning: { accent: emailColor.amber, background: '#fef4e6', label: 'Warning' },
-  resolved: { accent: emailColor.green, background: '#e8f5ec', label: 'Resolved' },
+  triggered: { ...EMAIL_COLOR.amber, label: 'Alert' },
+  resolved: { ...EMAIL_COLOR.green, label: 'Resolved' },
 } as const;
 
 function toneOf(input: AlertEmailInput) {
-  return input.kind === 'resolved' ? TONE.resolved : TONE[input.rule.severity];
+  return input.kind === 'resolved' ? TONE.resolved : TONE.triggered;
 }
 
 function formatTime(date: Date, timezone: string) {
@@ -70,7 +67,7 @@ function formatTime(date: Date, timezone: string) {
     month: 'short',
     hour: '2-digit',
     minute: '2-digit',
-    hourCycle: 'h23',
+    hourCycle: 'h12',
   })
     .format(date)
     .replace(',', '');
@@ -96,7 +93,7 @@ export function alertSubject(input: AlertEmailInput) {
 
   const [first] = input.devices;
 
-  const who = input.devices.length === 1 && first ? first.name : `${input.devices.length} devices`;
+  const who = input.devices.length === 1 && first ? first.name : `${input.devices.length} machines`;
 
   const prefix = input.test ? '[Test] ' : '';
 
@@ -105,13 +102,13 @@ export function alertSubject(input: AlertEmailInput) {
   }
   const detail = input.devices.length === 1 ? ` (${condition})` : '';
 
-  return `${prefix}${TONE[input.rule.severity].label}: ${input.rule.name} · ${who}${detail}`;
+  return `${prefix}${TONE.triggered.label}: ${input.rule.name} · ${who}${detail}`;
 }
 
 function headline(input: AlertEmailInput) {
   const count = input.devices.length;
 
-  const devices = count === 1 ? '1 device' : `${count} devices`;
+  const devices = count === 1 ? '1 machine' : `${count} machines`;
 
   const one = count === 1;
 
@@ -121,39 +118,27 @@ function headline(input: AlertEmailInput) {
 }
 
 function deviceTable(input: AlertEmailInput) {
-  const cell = (value: string, header: boolean, right: boolean) =>
-    `<td style="padding:9px 12px;border-bottom:1px solid ${emailColor.border};font-size:${header ? 12 : 14}px;line-height:20px;color:${header ? emailColor.muted : emailColor.body};font-weight:${header ? 600 : 400};text-align:${right ? 'right' : 'left'};">${escapeHtml(value)}</td>`;
-
-  const rows = input.devices
-    .slice(0, 50)
-    .map(
-      (device) =>
-        `<tr>${cell(device.name, false, false)}${cell(formatValue(device.value, input), false, true)}</tr>`,
-    )
-    .join('');
-
-  const more =
-    input.devices.length > 50
-      ? `<tr><td colspan="2" style="padding:9px 12px;font-size:13px;color:${emailColor.muted};">And ${input.devices.length - 50} more</td></tr>`
-      : '';
-
   let valueHeader = 'Result';
 
   if (input.rule.calculation === 'latest') {
     valueHeader = input.kind === 'resolved' ? 'Value now' : 'Value';
   }
+  const more = input.devices.length > 50 ? `And ${input.devices.length - 50} more` : undefined;
 
-  return `<mj-table padding="0" cellpadding="0" cellspacing="0" width="100%" font-family="${EMAIL_FONT}">
-    <tr style="background:${emailColor.surface};">${cell('Device', true, false)}${cell(valueHeader, true, true)}</tr>
-    ${rows}${more}
-  </mj-table>`;
+  return emailTable(
+    ['Machine', valueHeader],
+    input.devices.slice(0, 50).map((device) => [device.name, formatValue(device.value, input)]),
+    [false, true],
+    more,
+  );
 }
 
-function detailRow(label: string, value: string) {
-  return `<tr>
-    <td style="padding:4px 0;font-size:13px;line-height:20px;color:${emailColor.muted};width:96px;vertical-align:top;">${escapeHtml(label)}</td>
-    <td style="padding:4px 0;font-size:13px;line-height:20px;color:${emailColor.text};">${escapeHtml(value)}</td>
-  </tr>`;
+/** Label above value, like the app's detail lists. */
+function detailCell(label: string, value: string) {
+  return `<tr><td style="padding:14px 18px 0;font-family:${EMAIL_FONT};">
+    <div style="font-size:12px;line-height:16px;color:${EMAIL_COLOR.muted};font-weight:500;">${escapeHtml(label)}</div>
+    <div style="font-size:14px;line-height:22px;color:${EMAIL_COLOR.text};font-weight:600;word-break:break-word;">${escapeHtml(value)}</div>
+  </td></tr>`;
 }
 
 export async function renderAlertEmail(input: AlertEmailInput) {
@@ -163,62 +148,50 @@ export async function renderAlertEmail(input: AlertEmailInput) {
 
   const subject = alertSubject(input);
 
-  const detailRows = [detailRow('Condition', condition)];
+  const detailRows = [detailCell('Condition', condition)];
 
   if (input.period) {
-    detailRows.push(detailRow('Period', periodText(input.period, input.timezone)));
+    detailRows.push(detailCell('Period', periodText(input.period, input.timezone)));
   }
-  detailRows.push(detailRow('Checked', `${formatTime(input.checkedAt, input.timezone)} (${input.timezone})`));
+  detailRows.push(
+    detailCell('Checked', `${formatTime(input.checkedAt, input.timezone)} (${input.timezone})`),
+  );
 
-  const details = detailRows.join('');
+  const details = `<mj-table padding="0" width="100%"><tr><td style="background:${EMAIL_COLOR.soft};border-radius:16px;padding:0 0 14px;"><table role="presentation" width="100%" cellpadding="0" cellspacing="0" border="0">${detailRows.join('')}</table></td></tr></mj-table>`;
 
   const testBanner = input.test
-    ? `<mj-section background-color="${emailColor.surface}" padding="10px 24px"><mj-column><mj-text padding="0" align="center" font-size="12px" color="${emailColor.muted}">This is a test. Nothing has been triggered.</mj-text></mj-column></mj-section>`
+    ? cardSection(
+        `<mj-table padding="0" width="100%"><tr><td style="background:${EMAIL_COLOR.cyan.bg};color:${EMAIL_COLOR.cyan.fg};border-radius:12px;padding:10px 16px;font-size:13px;line-height:20px;font-family:${EMAIL_FONT};">This is a test. Nothing has been triggered.</td></tr></mj-table>`,
+        '0 32px 20px',
+      )
     : '';
+
+  const logo = input.preview
+    ? input.organisationLogo
+    : (input.organisationEmailLogo ?? input.organisationLogo);
 
   const document = `<mjml lang="en">
   <mj-head>
     <mj-title>${escapeHtml(subject)}</mj-title>
     <mj-preview>${escapeHtml(`${input.rule.name}: ${headline(input)}`)}</mj-preview>
-    <mj-attributes>
-      <mj-all font-family="${EMAIL_FONT}" />
-      <mj-text color="${emailColor.body}" font-size="15px" line-height="24px" />
-    </mj-attributes>
+    ${MJML_SHARED_HEAD}
   </mj-head>
-  <mj-body background-color="${emailColor.surface}" width="600px">
-    <mj-wrapper padding="24px 0">
-      <mj-section background-color="${tone.accent}" padding="4px 0 0" border-radius="10px 10px 0 0"><mj-column></mj-column></mj-section>
+  <mj-body background-color="${EMAIL_COLOR.page}" width="600px">
+    ${emailHeader(input.organisationName, logo)}
+    ${emailCard(`
       ${testBanner}
-      <mj-section background-color="${emailColor.card}" padding="28px 24px 8px">
-        <mj-column>
-          <mj-text padding="0 0 10px" font-size="12px" line-height="16px" font-weight="600" letter-spacing="0.4px" color="${emailColor.muted}">${escapeHtml(input.organisationName.toLocaleUpperCase('en-GB'))}</mj-text>
-          <mj-table padding="0 0 14px" width="auto"><tr><td style="background:${tone.background};color:${tone.accent};border-radius:999px;padding:4px 12px;font-size:12px;line-height:16px;font-weight:700;font-family:${EMAIL_FONT};">${escapeHtml(tone.label)}</td></tr></mj-table>
-          <mj-text padding="0 0 6px" font-size="22px" line-height="30px" font-weight="700" color="${emailColor.text}">${escapeHtml(input.rule.name)}</mj-text>
-          <mj-text padding="0" font-size="15px" line-height="22px" color="${emailColor.body}">${escapeHtml(headline(input))}.</mj-text>
-        </mj-column>
-      </mj-section>
-      <mj-section background-color="${emailColor.card}" padding="16px 24px">
-        <mj-column>
-          <mj-table padding="0" width="100%" font-family="${EMAIL_FONT}">${details}</mj-table>
-        </mj-column>
-      </mj-section>
-      <mj-section background-color="${emailColor.card}" padding="4px 24px 20px">
-        <mj-column>${deviceTable(input)}</mj-column>
-      </mj-section>
-      <mj-section background-color="${emailColor.card}" padding="0 24px 28px" border-radius="0 0 10px 10px">
-        <mj-column>
-          <mj-button padding="0" align="left" href="${escapeHtml(input.alertUrl)}" background-color="${emailColor.text}" color="#ffffff" font-size="15px" font-weight="700" inner-padding="12px 24px" border-radius="8px">View alert</mj-button>
-        </mj-column>
-      </mj-section>
-      <mj-section padding="20px 16px 0">
-        <mj-column>
-          <mj-text align="center" padding="0" font-size="12px" line-height="18px" color="${emailColor.muted}">
-            You're receiving this because you're a recipient of this alert in ${escapeHtml(input.organisationName)}.
-            <a href="${escapeHtml(input.alertUrl)}" style="color:${emailColor.muted};text-decoration:underline;">Manage this alert</a>
-          </mj-text>
-        </mj-column>
-      </mj-section>
-    </mj-wrapper>
+      ${cardSection(`
+        ${emailPill(tone.label, tone)}
+        <mj-text css-class="vz-title" padding="0 0 6px" font-size="26px" line-height="34px" font-weight="700" letter-spacing="-0.3px" color="${EMAIL_COLOR.text}">${escapeHtml(input.rule.name)}</mj-text>
+        <mj-text padding="0" font-size="15px" line-height="22px" color="${EMAIL_COLOR.muted}">${escapeHtml(headline(input))}.</mj-text>
+      `)}
+      ${cardSection(details)}
+      ${cardSection(deviceTable(input))}
+      ${cardSection(emailButton('View alert', input.alertUrl), '4px 32px 32px')}
+    `)}
+    ${emailFooter([
+      `You're receiving this because you're a recipient of this alert in ${escapeHtml(input.organisationName)}. <a href="${escapeHtml(input.alertUrl)}" style="color:${EMAIL_COLOR.muted};text-decoration:underline;">Manage this alert</a>`,
+    ])}
   </mj-body>
 </mjml>`;
 
@@ -245,6 +218,9 @@ export async function renderAlertEmail(input: AlertEmailInput) {
     ...input.devices.map((device) => `${device.name}: ${formatValue(device.value, input)}`),
     '',
     `View alert: ${input.alertUrl}`,
+    '',
+    `You're receiving this because you're a recipient of this alert in ${input.organisationName}.`,
+    "Sent by Vizibble. This is an automated message, please don't reply.",
   ]
     .filter((line, index, lines) => line !== '' || lines[index - 1] !== '')
     .join('\n')

@@ -9,7 +9,9 @@ import {
   WEEKDAY_PICKER_ORDER,
   WEEKDAYS,
 } from '@/app/pages/reports/shared/lib/labels';
-import { Field, FieldLabel } from '@/app/shared/components/ui/field';
+import { ActiveSwitch } from '@/app/shared/components/builder/active-switch';
+import { SegmentedControl } from '@/app/shared/components/builder/segmented-control';
+import { Field, FieldError, FieldLabel } from '@/app/shared/components/ui/field';
 import {
   Select,
   SelectContent,
@@ -23,51 +25,27 @@ import { isOneOf } from '@/app/shared/utils/is-one-of';
 
 const DAYS = Array.from({ length: MAX_DAY_OF_MONTH }, (_, index) => index + 1);
 
-type SchedulePanelProps = Pick<ReportBuilder, 'draft' | 'dispatch'> & {
+type SchedulePanelProps = Pick<ReportBuilder, 'draft' | 'dispatch' | 'errorOf'> & {
   nextRunAt: Date | null | undefined;
 };
 
-/** On/off for the schedule, saying in words what each state means. */
-function ScheduleSwitch({ enabled, onChange }: { enabled: boolean; onChange: (enabled: boolean) => void }) {
+function WeekdayPicker({
+  value,
+  onChange,
+  error,
+}: {
+  value: number[];
+  onChange: (weekdays: number[]) => void;
+  error: string | undefined;
+}) {
   return (
-    <div className="flex items-start justify-between gap-4 rounded-lg border p-3">
-      <div className="flex flex-col gap-0.5">
-        <span id="schedule-switch-label" className="text-sm font-medium">
-          {enabled ? 'Active' : 'Paused'}
+    <fieldset id="report-weekdays" tabIndex={-1}>
+      <legend className="mb-2 text-sm font-medium">
+        On these days
+        <span className="text-destructive ml-1" aria-hidden="true">
+          *
         </span>
-        <span id="schedule-switch-help" className="text-muted-foreground text-sm">
-          {enabled
-            ? 'Sends automatically on this schedule.'
-            : 'Nothing is sent automatically. You can still send it manually or send a test.'}
-        </span>
-      </div>
-      <button
-        type="button"
-        role="switch"
-        aria-checked={enabled}
-        aria-labelledby="schedule-switch-label"
-        onClick={() => onChange(!enabled)}
-        className={cn(
-          'focus-visible:ring-ring relative mt-0.5 inline-flex h-6 w-11 shrink-0 items-center rounded-full transition-colors focus-visible:ring-2 focus-visible:outline-none',
-          enabled ? 'bg-primary' : 'bg-muted-foreground/30',
-        )}
-      >
-        <span
-          aria-hidden="true"
-          className={cn(
-            'bg-background size-5 rounded-full shadow-sm transition-transform',
-            enabled ? 'translate-x-5' : 'translate-x-0.5',
-          )}
-        />
-      </button>
-    </div>
-  );
-}
-
-function WeekdayPicker({ value, onChange }: { value: number[]; onChange: (weekdays: number[]) => void }) {
-  return (
-    <fieldset>
-      <legend className="mb-2 text-sm font-medium">On these days</legend>
+      </legend>
       <div className="flex flex-wrap gap-1.5">
         {WEEKDAY_PICKER_ORDER.map((day) => {
           const checked = value.includes(day);
@@ -81,7 +59,7 @@ function WeekdayPicker({ value, onChange }: { value: number[]; onChange: (weekda
               aria-label={WEEKDAYS[day].long}
               onClick={() => onChange(checked ? value.filter((current) => current !== day) : [...value, day])}
               className={cn(
-                'focus-visible:ring-ring h-9 min-w-11 rounded-md border px-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none',
+                'focus-visible:ring-ring h-11 min-w-11 rounded-md border px-2 text-sm font-medium transition-colors focus-visible:ring-2 focus-visible:outline-none',
                 checked
                   ? 'bg-primary text-primary-foreground border-primary'
                   : 'bg-background text-muted-foreground hover:text-foreground',
@@ -92,20 +70,25 @@ function WeekdayPicker({ value, onChange }: { value: number[]; onChange: (weekda
           );
         })}
       </div>
-      {value.length === 0 && <p className="text-destructive mt-2 text-xs">Choose at least one day.</p>}
+      <FieldError className="mt-2">{error}</FieldError>
     </fieldset>
   );
 }
 
 /** How often the report goes out, when, in which timezone, and which data it covers. */
-export function SchedulePanel({ draft, dispatch, nextRunAt }: SchedulePanelProps) {
+export function SchedulePanel({ draft, dispatch, nextRunAt, errorOf }: SchedulePanelProps) {
   const timezone = useReportTimezone();
 
   const patch = (values: Partial<typeof draft>) => dispatch({ type: 'patch', patch: values });
 
   return (
     <div className="flex flex-col gap-4">
-      <ScheduleSwitch enabled={draft.enabled} onChange={(enabled) => patch({ enabled })} />
+      <ActiveSwitch
+        enabled={draft.enabled}
+        onChange={(enabled) => patch({ enabled })}
+        activeText="Sends automatically on this schedule."
+        pausedText="Nothing is sent automatically. You can still send it manually or send a test."
+      />
 
       <p aria-live="polite" className="text-muted-foreground px-1 text-sm">
         Next delivery:{' '}
@@ -115,33 +98,31 @@ export function SchedulePanel({ draft, dispatch, nextRunAt }: SchedulePanelProps
       </p>
 
       <Field>
-        <FieldLabel htmlFor="report-frequency">Frequency</FieldLabel>
-        <Select
+        <FieldLabel id="report-frequency-label" required>
+          How often
+        </FieldLabel>
+        <SegmentedControl
+          labelledBy="report-frequency-label"
           value={draft.frequency}
-          onValueChange={(value) =>
-            isOneOf(reportFrequencies, value) && dispatch({ type: 'set-frequency', frequency: value })
-          }
-        >
-          <SelectTrigger id="report-frequency" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            {reportFrequencies.map((frequency) => (
-              <SelectItem key={frequency} value={frequency}>
-                {FREQUENCY_LABELS[frequency]}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+          options={reportFrequencies}
+          labels={FREQUENCY_LABELS}
+          onChange={(frequency) => dispatch({ type: 'set-frequency', frequency })}
+        />
       </Field>
 
       {draft.frequency === 'weekly' && (
-        <WeekdayPicker value={draft.weekdays} onChange={(weekdays) => patch({ weekdays })} />
+        <WeekdayPicker
+          value={draft.weekdays}
+          onChange={(weekdays) => patch({ weekdays })}
+          error={errorOf('weekdays')}
+        />
       )}
 
       {draft.frequency === 'monthly' && (
         <Field>
-          <FieldLabel htmlFor="report-day">Day of the month</FieldLabel>
+          <FieldLabel htmlFor="report-day" required>
+            Day of the month
+          </FieldLabel>
           <Select
             value={String(draft.day_of_month ?? 1)}
             onValueChange={(value) => patch({ day_of_month: Number(value) })}
@@ -161,7 +142,9 @@ export function SchedulePanel({ draft, dispatch, nextRunAt }: SchedulePanelProps
       )}
 
       <Field>
-        <FieldLabel htmlFor="report-time">Send at</FieldLabel>
+        <FieldLabel htmlFor="report-time" required>
+          Send at
+        </FieldLabel>
         <TimePicker
           id="report-time"
           aria-label="Send at"
@@ -171,7 +154,9 @@ export function SchedulePanel({ draft, dispatch, nextRunAt }: SchedulePanelProps
       </Field>
 
       <Field>
-        <FieldLabel htmlFor="report-period">Report covers</FieldLabel>
+        <FieldLabel htmlFor="report-period" required>
+          Report covers
+        </FieldLabel>
         <Select
           value={draft.period}
           onValueChange={(value) => isOneOf(reportPeriods, value) && patch({ period: value })}

@@ -35,15 +35,10 @@ function vibrationAdapter(kind: HapticKind) {
   }
 }
 
-let adapter: HapticAdapter = vibrationAdapter;
-
-/** Replaces how haptic cues are played (vibration by default). Pass null to restore the default. */
-export function setHapticAdapter(next: HapticAdapter | null) {
-  adapter = next ?? vibrationAdapter;
-}
+const adapter: HapticAdapter = vibrationAdapter;
 
 /** Whether haptics are on. They are on unless the user turned them off. */
-export function hapticsEnabled() {
+function hapticsEnabled() {
   try {
     return window.localStorage.getItem(STORAGE_KEY) !== 'off';
   } catch {

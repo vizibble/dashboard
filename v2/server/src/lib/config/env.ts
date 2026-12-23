@@ -1,5 +1,3 @@
-import { createHmac } from 'node:crypto';
-
 function getEnv(key: string): string {
   const value = process.env[key];
 
@@ -20,11 +18,11 @@ function getPort(key: string): number {
   return port;
 }
 
-function getBoolean(key: string, defaultValue: boolean): boolean {
+function getBoolean(key: string): boolean {
   const value = process.env[key];
 
   if (value === undefined || value === '') {
-    return defaultValue;
+    throw new Error(`Missing required environment variable: ${key}`);
   }
   if (value !== 'true' && value !== 'false') {
     throw new Error(`${key} must be "true" or "false"`);
@@ -39,6 +37,35 @@ function getOptional(key: string): string | undefined {
   return value ? value : undefined;
 }
 
+function getNodeEnvironment(): 'development' | 'production' | 'test' {
+  const value = getEnv('NODE_ENV');
+
+  if (value !== 'development' && value !== 'production' && value !== 'test') {
+    throw new Error('NODE_ENV must be "development", "production", or "test"');
+  }
+
+  return value;
+}
+
+function getImageStorageDriver(): 'local' | 'r2' {
+  const isProduction = process.env.NODE_ENV === 'production';
+
+  const value = getOptional('IMAGE_STORAGE_DRIVER');
+
+  if (!value) {
+    throw new Error('Missing required environment variable: IMAGE_STORAGE_DRIVER');
+  }
+
+  if (value !== 'local' && value !== 'r2') {
+    throw new Error('IMAGE_STORAGE_DRIVER must be "local" or "r2"');
+  }
+  if (isProduction && value !== 'r2') {
+    throw new Error('IMAGE_STORAGE_DRIVER must be "r2" in production');
+  }
+
+  return value;
+}
+
 /**
  * AI integrations (Vera). Vera is a separate MCP server; this server provides the integration
  * API it calls and runs the WhatsApp assistant. Off unless AI_INTEGRATIONS_ENABLED=true.
@@ -47,10 +74,6 @@ function getOptional(key: string): string | undefined {
  * VERA_SERVICE_TOKEN is missing, it stays off and logs why. WhatsApp has its own gate and
  * stays off, with a logged reason, until all its keys are present.
  */
-function derive(label: string): string {
-  return createHmac('sha256', getEnv('BETTER_AUTH_SECRET')).update(label).digest('base64');
-}
-
 const aiDisabled = (reason: string) => ({
   enabled: false as const,
   mcpUrl: null,
@@ -62,7 +85,7 @@ const aiDisabled = (reason: string) => ({
 });
 
 function getAiIntegrations() {
-  if (!getBoolean('AI_INTEGRATIONS_ENABLED', false)) {
+  if (!getBoolean('AI_INTEGRATIONS_ENABLED')) {
     return aiDisabled('AI integrations are disabled');
   }
 
@@ -76,13 +99,14 @@ function getAiIntegrations() {
     return aiDisabled('VERA_SERVICE_TOKEN is missing or too short');
   }
 
-  // Encrypts WhatsApp grant tokens, phone numbers and chat memory. Derived unless set.
-  const explicitKey = getOptional('AI_ENCRYPTION_KEY');
+  const encryptionKey = getOptional('AI_ENCRYPTION_KEY');
 
-  const keyIsValid = explicitKey !== undefined && Buffer.from(explicitKey, 'base64').length === 32;
+  if (!encryptionKey || Buffer.from(encryptionKey, 'base64').length !== 32) {
+    console.warn(
+      '[ai] AI_INTEGRATIONS_ENABLED is true but AI_ENCRYPTION_KEY is missing or invalid; AI integrations are off',
+    );
 
-  if (explicitKey !== undefined && !keyIsValid) {
-    console.warn('[ai] AI_ENCRYPTION_KEY is not 32 base64 bytes; using the derived key instead');
+    return aiDisabled('AI_ENCRYPTION_KEY is missing or invalid');
   }
 
   // WhatsApp needs the assistant's model key and all four Meta values. Missing ones disable it.
@@ -98,7 +122,7 @@ function getAiIntegrations() {
     .filter(([, value]) => !value)
     .map(([key]) => key);
 
-  const whatsappRequested = getBoolean('WHATSAPP_ENABLED', false);
+  const whatsappRequested = getBoolean('WHATSAPP_ENABLED');
 
   const whatsapp =
     whatsappRequested && missing.length === 0
@@ -115,15 +139,11 @@ function getAiIntegrations() {
   return {
     enabled: true as const,
     // The public MCP address AI clients use (audience of the access tokens we issue).
-    mcpUrl: getOptional('VERA_MCP_URL') ?? `${getEnv('BETTER_AUTH_URL').replace(/\/+$/, '')}/mcp`,
+    mcpUrl: getEnv('VERA_MCP_URL').replace(/\/+$/, ''),
     // Where the WhatsApp worker reaches Vera over the internal network.
-    // Defaults to internal path on the same server instance.
-    veraUrl: (getOptional('VERA_INTERNAL_URL') ?? `http://127.0.0.1:${getEnv('PORT')}/internal`).replace(
-      /\/+$/,
-      '',
-    ),
+    veraUrl: getEnv('VERA_INTERNAL_URL').replace(/\/+$/, ''),
     serviceToken,
-    encryptionKey: keyIsValid ? explicitKey : derive('ai:encryption-key:v1'),
+    encryptionKey,
     // Shown to users while linking WhatsApp; only when WhatsApp is actually usable.
     whatsappNumber: whatsapp.enabled ? (getOptional('VERA_WHATSAPP_NUMBER') ?? null) : null,
     whatsapp,
@@ -132,9 +152,10 @@ function getAiIntegrations() {
 
 // Application configuration
 export const env = {
-  NODE_ENV: (process.env.NODE_ENV || 'development') as 'development' | 'production' | 'test',
-  isProduction: process.env.NODE_ENV === 'production',
-  isDevelopment: process.env.NODE_ENV !== 'production',
+  NODE_ENV: getNodeEnvironment(),
+  isProduction: getEnv('NODE_ENV') === 'production',
+  isDevelopment: getEnv('NODE_ENV') !== 'production',
+  IMAGE_STORAGE_DRIVER: getImageStorageDriver(),
 
   PORT: getPort('PORT'),
 
@@ -156,10 +177,17 @@ export const env = {
   // Email
   SMTP_HOST: getEnv('SMTP_HOST'),
   SMTP_PORT: getPort('SMTP_PORT'),
-  SMTP_SECURE: getBoolean('SMTP_SECURE', process.env.SMTP_PORT === '465'),
+  SMTP_SECURE: getBoolean('SMTP_SECURE'),
   SMTP_USER: getEnv('SMTP_USER'),
   SMTP_PASSWORD: getEnv('SMTP_PASSWORD'),
   SMTP_FROM: getEnv('SMTP_FROM'),
+
+  // Cloudflare R2 (S3-compatible). Uploads return an app URL and an email-safe JPEG URL.
+  R2_ACCOUNT_ID: getOptional('R2_ACCOUNT_ID'),
+  R2_ACCESS_KEY_ID: getOptional('R2_ACCESS_KEY_ID'),
+  R2_SECRET_ACCESS_KEY: getOptional('R2_SECRET_ACCESS_KEY'),
+  R2_BUCKET_NAME: getOptional('R2_BUCKET_NAME'),
+  R2_PUBLIC_URL: getOptional('R2_PUBLIC_URL'),
 
   // AI integrations (Vera)
   AI_INTEGRATIONS: getAiIntegrations(),

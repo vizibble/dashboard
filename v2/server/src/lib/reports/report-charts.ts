@@ -36,7 +36,7 @@ function axisFormatter(result: AnalyticsResult, timezone: string) {
 
   const options: Intl.DateTimeFormatOptions =
     span <= 36 * 3_600_000
-      ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h23' }
+      ? { hour: '2-digit', minute: '2-digit', hourCycle: 'h12' }
       : { day: 'numeric', month: 'short' };
 
   const format = new Intl.DateTimeFormat('en-GB', { ...options, timeZone: timezone });
@@ -93,7 +93,7 @@ function chartOption({ type, result, timezone, color, decimals }: ChartInput): e
       },
     },
     series: result.series.map((series) => ({
-      name: series.device_name ?? result.metric?.label ?? 'All devices',
+      name: series.device_name ?? result.metric?.label ?? 'All machines',
       type: type === 'bar' ? 'bar' : 'line',
       data: series.points.map((point) => (typeof point.value === 'number' ? point.value : null)),
       showSymbol: false,

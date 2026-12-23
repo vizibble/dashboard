@@ -1,7 +1,6 @@
-import { useMemo } from 'react';
+import { useMemo, useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
-import { CheckboxField } from '@/app/pages/dashboards/shared/components/fields/form-fields';
 import type { WidgetEditor } from '@/app/pages/dashboards/shared/hooks/use-widget-editor';
 import { SOURCE_MODES } from '@/app/pages/dashboards/shared/lib/widget-input';
 import type { DashboardDetail } from '@/app/pages/dashboards/shared/types';
@@ -10,7 +9,9 @@ import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-locati
 import { toLocationOptions } from '@/app/pages/locations/shared/lib/location-options';
 import { getLocationType } from '@/app/pages/locations/shared/lib/location-type';
 import { useFetchTemplates } from '@/app/pages/templates/shared/hooks/use-template-queries';
+import { CheckboxField } from '@/app/shared/components/builder/checkbox-field';
 import { Field, FieldLabel } from '@/app/shared/components/ui/field';
+import { Input } from '@/app/shared/components/ui/input';
 import {
   Select,
   SelectContent,
@@ -19,6 +20,8 @@ import {
   SelectValue,
 } from '@/app/shared/components/ui/select';
 import { isOneOf } from '@/app/shared/utils/is-one-of';
+
+const FILTER_FROM = 10;
 
 type WidgetSourceFieldsProps = Pick<WidgetEditor, 'sourceMode' | 'sources' | 'set' | 'chooseSourceMode'> & {
   dashboard: DashboardDetail;
@@ -62,23 +65,25 @@ export function WidgetSourceFields({
     ? getLocationType(dashboardLocation).label.toLowerCase()
     : 'location';
 
-  const toggleDevice = (deviceId: string, checked: boolean) => {
-    if (checked) {
-      set(
-        'sources',
-        sources.filter((source) => source.device_id !== deviceId),
-      );
+  const [search, setSearch] = useState('');
 
-      return;
-    }
-    set('sources', [...sources, { device_id: deviceId }]);
-  };
+  const shownDevices = scopeDevices.filter((device) =>
+    device.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
+
+  const toggleDevice = (deviceId: string, checked: boolean) =>
+    set(
+      'sources',
+      checked
+        ? [...sources, { device_id: deviceId }]
+        : sources.filter((source) => source.device_id !== deviceId),
+    );
 
   return (
     <>
       {dashboard.scope !== 'device' && (
-        <Field className="sm:col-span-2">
-          <FieldLabel htmlFor="widget-source">Devices</FieldLabel>
+        <Field>
+          <FieldLabel htmlFor="widget-source">Machines</FieldLabel>
           <Select
             value={sourceMode}
             onValueChange={(value) => isOneOf(SOURCE_MODES, value) && chooseSourceMode(value)}
@@ -90,12 +95,12 @@ export function WidgetSourceFields({
               <SelectItem value="dashboard">
                 {dashboardDevicesLabel(dashboard.scope, dashboardLocationLabel)}
               </SelectItem>
-              <SelectItem value="devices">Specific devices</SelectItem>
+              <SelectItem value="devices">Specific machines</SelectItem>
               {dashboard.scope !== 'template' && (
-                <SelectItem value="location">Devices in a location</SelectItem>
+                <SelectItem value="location">Machines in a location</SelectItem>
               )}
               {dashboard.scope === 'organisation' && (
-                <SelectItem value="template">Devices using a template</SelectItem>
+                <SelectItem value="template">Machines using a template</SelectItem>
               )}
             </SelectContent>
           </Select>
@@ -103,29 +108,38 @@ export function WidgetSourceFields({
       )}
 
       {sourceMode === 'devices' && (
-        <fieldset className="sm:col-span-2">
-          <legend className="mb-1.5 text-sm font-medium">Pick devices</legend>
-          <div className="grid max-h-40 gap-1 overflow-y-auto rounded-md border p-2 sm:grid-cols-2">
-            {scopeDevices.map((device) => {
-              const checked = sources.some((source) => source.device_id === device.id);
-
-              return (
+        <fieldset>
+          <legend className="mb-1.5 text-sm font-medium">Pick machines</legend>
+          {scopeDevices.length > FILTER_FROM && (
+            <Input
+              className="mb-2"
+              aria-label="Filter machines"
+              placeholder="Filter machines"
+              value={search}
+              onChange={(event) => setSearch(event.target.value)}
+            />
+          )}
+          {scopeDevices.length === 0 ? (
+            <p className="text-muted-foreground text-sm">No machines yet.</p>
+          ) : (
+            <div className="grid max-h-40 gap-1 overflow-y-auto rounded-md border p-2 sm:grid-cols-2">
+              {shownDevices.map((device) => (
                 <CheckboxField
                   key={device.id}
                   id={`widget-device-${device.id}`}
-                  checked={checked}
-                  onCheckedChange={() => toggleDevice(device.id, checked)}
+                  checked={sources.some((source) => source.device_id === device.id)}
+                  onCheckedChange={(checked) => toggleDevice(device.id, checked)}
                 >
                   {device.name}
                 </CheckboxField>
-              );
-            })}
-          </div>
+              ))}
+            </div>
+          )}
         </fieldset>
       )}
 
       {sourceMode === 'location' && (
-        <Field className="sm:col-span-2">
+        <Field>
           <FieldLabel htmlFor="widget-location">Location</FieldLabel>
           <Select
             value={sources[0]?.location_id ?? ''}
@@ -145,7 +159,7 @@ export function WidgetSourceFields({
         </Field>
       )}
       {sourceMode === 'template' && (
-        <Field className="sm:col-span-2">
+        <Field>
           <FieldLabel htmlFor="widget-template">Template</FieldLabel>
           <Select
             value={sources[0]?.template_id ?? ''}
@@ -170,11 +184,11 @@ export function WidgetSourceFields({
 
 function dashboardDevicesLabel(scope: DashboardDetail['scope'], locationLabel: string) {
   if (scope === 'location') {
-    return `All devices in this ${locationLabel}`;
+    return `All machines in this ${locationLabel}`;
   }
   if (scope === 'template') {
-    return 'All devices using this template';
+    return 'All machines using this template';
   }
 
-  return 'All devices';
+  return 'All machines';
 }

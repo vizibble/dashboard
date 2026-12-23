@@ -10,12 +10,12 @@ import {
   removeLocationQuery,
   updateLocationQuery,
 } from '@/models/locations.models';
-import { createLocationSchema, renameLocationSchema } from '@vizibble/shared/locations';
+import { createLocationSchema, locationSchema, renameLocationSchema } from '@vizibble/shared/locations';
 
 export async function listLocationsController(req: Request, res: Response) {
   const organisationId = textParam(req.params.organisationId, 'organisation id');
 
-  return sendData(res, await listLocationsQuery(organisationId));
+  return sendData(res, await listLocationsQuery(organisationId), 200, locationSchema.array());
 }
 
 export async function createLocationController(req: Request, res: Response) {
@@ -42,7 +42,7 @@ export async function createLocationController(req: Request, res: Response) {
     canHaveChildren: values.can_have_children,
   });
 
-  return sendData(res, created, 201);
+  return sendData(res, created, 201, locationSchema);
 }
 
 export async function getLocationController(req: Request, res: Response) {
@@ -56,7 +56,7 @@ export async function getLocationController(req: Request, res: Response) {
     throw new ApiError(404, 'Location not found');
   }
 
-  return sendData(res, location);
+  return sendData(res, location, 200, locationSchema);
 }
 
 export async function updateLocationController(req: Request, res: Response) {
@@ -74,7 +74,7 @@ export async function updateLocationController(req: Request, res: Response) {
     throw new ApiError(404, 'Location not found');
   }
 
-  return sendData(res, updated);
+  return sendData(res, updated, 200, locationSchema);
 }
 
 export async function deleteLocationController(req: Request, res: Response) {
@@ -94,7 +94,7 @@ export async function deleteLocationController(req: Request, res: Response) {
     );
   }
   if (await hasLocationDevicesQuery(id, organisationId)) {
-    throw new ApiError(409, 'Cannot delete a location while devices are assigned to it.');
+    throw new ApiError(409, 'Cannot delete a location while machines are assigned to it.');
   }
   const deleted = await removeLocationQuery(id, organisationId);
 

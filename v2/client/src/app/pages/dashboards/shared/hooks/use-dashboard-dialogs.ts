@@ -34,6 +34,3 @@ export function useDashboardDialogs() {
     closeShare: () => setSharing(null),
   };
 }
-
-/** Open and close handlers for the dashboard dialogs. */
-export type DashboardDialogs = ReturnType<typeof useDashboardDialogs>;

@@ -10,7 +10,7 @@ import {
 } from '@/app/pages/(auth)/(password)/reset-password/schemas/reset-password-schema';
 import { AuthNotice } from '@/app/pages/(auth)/shared/components/auth-notice';
 import { PasswordInput } from '@/app/pages/(auth)/shared/components/password-input';
-import { StatusBanner } from '@/app/shared/components/status-banner';
+import { StatusBanner } from '@/app/shared/components/feedback/status-banner';
 import { Spinner } from '@/app/shared/components/ui/spinner';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -73,25 +73,27 @@ export function ResetPasswordPage() {
 
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="password">New password</FieldLabel>
+          <FieldLabel htmlFor="password" required>
+            New password (8 or more characters)
+          </FieldLabel>
           <PasswordInput
             id="password"
             autoComplete="new-password"
             aria-invalid={!!errors.password}
-            aria-describedby={errors.password ? 'password-error' : 'password-hint'}
+            aria-describedby={errors.password ? 'password-error' : undefined}
             {...register('password')}
           />
-          {errors.password ? (
+          {errors.password && (
             <FieldDescription id="password-error" role="alert" className="text-destructive">
               {errors.password.message}
             </FieldDescription>
-          ) : (
-            <FieldDescription id="password-hint">Must be at least 8 characters.</FieldDescription>
           )}
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="confirmPassword">Confirm new password</FieldLabel>
+          <FieldLabel htmlFor="confirmPassword" required>
+            Confirm new password
+          </FieldLabel>
           <PasswordInput
             id="confirmPassword"
             autoComplete="new-password"

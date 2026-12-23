@@ -1,14 +1,14 @@
 import { type RefObject, useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
-import { useFetchMetricDefinitions } from '@/app/pages/templates/shared/hooks/use-template-queries';
+import { useFetchParameters } from '@/app/pages/templates/shared/hooks/use-template-queries';
 import {
   PARAMETER_RESULTS_ID,
   parameterFromDefinition,
   parameterOptionId,
   searchDefinitions,
 } from '@/app/pages/templates/shared/lib/parameters';
-import type { MetricDefinition, TemplateParameterInput } from '@/app/pages/templates/shared/types';
+import type { Parameter, TemplateParameterInput } from '@/app/pages/templates/shared/types';
 import { useClickOutside } from '@/app/shared/hooks/use-click-outside';
 import { useListboxNavigation } from '@/app/shared/hooks/use-listbox-navigation';
 
@@ -26,7 +26,7 @@ type ParameterSearchOptions = {
 export function useParameterSearch({ value, onChange, containerRef }: ParameterSearchOptions) {
   const { organisation } = useOrganisationContext();
 
-  const { data: definitions = [], isPending } = useFetchMetricDefinitions(organisation.id);
+  const { data: definitions = [], isPending } = useFetchParameters(organisation.id);
 
   const [query, setQuery] = useState('');
 
@@ -40,8 +40,10 @@ export function useParameterSearch({ value, onChange, containerRef }: ParameterS
 
   const results = isOpen ? searchDefinitions(definitions, trimmedQuery, selectedKeys) : [];
 
-  // With no matches the only option is "add as custom parameter".
-  const optionCount = isOpen ? Math.max(results.length, 1) : 0;
+  // "Speed" must be creatable even when "Spindle speed" matches.
+  const canCreate = !results.some((result) => result.label.toLowerCase() === trimmedQuery.toLowerCase());
+
+  const optionCount = isOpen ? results.length + (canCreate ? 1 : 0) : 0;
 
   const add = (parameter: TemplateParameterInput) => {
     if (selectedKeys.has(parameter.key)) {
@@ -52,7 +54,7 @@ export function useParameterSearch({ value, onChange, containerRef }: ParameterS
     clear();
   };
 
-  const select = (definition: MetricDefinition) => add(parameterFromDefinition(definition));
+  const select = (definition: Parameter) => add(parameterFromDefinition(definition));
 
   const openCustomDialog = () => setIsDialogOpen(true);
 
@@ -62,7 +64,7 @@ export function useParameterSearch({ value, onChange, containerRef }: ParameterS
     onSelect: (index) => {
       const definition = results[index];
 
-      if (results.length === 0) {
+      if (index === results.length) {
         openCustomDialog();
       } else if (definition) {
         select(definition);
@@ -97,6 +99,7 @@ export function useParameterSearch({ value, onChange, containerRef }: ParameterS
 
     listbox: {
       results,
+      canCreate,
       query: trimmedQuery,
       highlightedIndex,
       isPending,

@@ -1,45 +1,49 @@
-import { ClockCounterClockwiseIcon, FlaskIcon, PauseIcon, PlayIcon, TrashIcon } from '@phosphor-icons/react';
+import { ClockCounterClockwiseIcon, FlaskIcon, TrashIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
 
-import {
-  ConditionPanel,
-  DetailsPanel,
-  RecipientsPanel,
-} from '@/app/pages/alerts/builder/components/alert-panels';
+import { ConditionPanel, RecipientsPanel } from '@/app/pages/alerts/builder/components/alert-panels';
 import { AlertPreview } from '@/app/pages/alerts/builder/components/alert-preview';
-import { AlertSections } from '@/app/pages/alerts/builder/components/alert-sections';
-import { MobileViewSwitch, type MobileView } from '@/app/pages/alerts/builder/components/mobile-view-switch';
 import { useAlertBuilder, type AlertBuilder } from '@/app/pages/alerts/builder/hooks/use-alert-builder';
 import { AlertDialogs } from '@/app/pages/alerts/shared/components/alert-dialogs';
-import { useAlertDialogs, useAlertQuickActions } from '@/app/pages/alerts/shared/hooks/use-alert-actions';
+import { useAlertDialogs } from '@/app/pages/alerts/shared/hooks/use-alert-actions';
 import {
   ALERT_SECTIONS,
   type AlertDraft,
   type AlertSection,
 } from '@/app/pages/alerts/shared/lib/alert-draft';
 import type { AlertDetail } from '@/app/pages/alerts/shared/types';
-import { ConfirmDialog } from '@/app/shared/components/confirm-dialog';
+import { BuilderSections } from '@/app/shared/components/builder/builder-sections';
+import { MobileViewSwitch, type MobileView } from '@/app/shared/components/builder/mobile-view-switch';
+import { ConfirmDialog } from '@/app/shared/components/feedback/confirm-dialog';
 import { PageContainer } from '@/app/shared/components/layout/page-container';
 import { Indicator, PageHeader, type PageMenuItem } from '@/app/shared/components/layout/page-header';
 import { Button } from '@/app/shared/components/ui/button';
 import { cn } from '@/app/shared/utils/cn';
 
 const SECTION_TITLES: Record<AlertSection, string> = {
-  details: 'Details',
   condition: 'Condition',
   recipients: 'Recipients',
 };
 
-function SectionPanel({ builder, section }: { builder: AlertBuilder; section: AlertSection }) {
-  const { draft, patch, setFrequency, suggestedName } = builder;
+type SectionPanelProps = Pick<
+  AlertBuilder,
+  'draft' | 'patch' | 'setFrequency' | 'suggestedName' | 'errorOf'
+> & { section: AlertSection };
 
+function SectionPanel({ section, draft, patch, setFrequency, suggestedName, errorOf }: SectionPanelProps) {
   switch (section) {
-    case 'details':
-      return <DetailsPanel draft={draft} patch={patch} suggestedName={suggestedName} />;
     case 'condition':
-      return <ConditionPanel draft={draft} patch={patch} setFrequency={setFrequency} />;
+      return (
+        <ConditionPanel
+          draft={draft}
+          patch={patch}
+          setFrequency={setFrequency}
+          suggestedName={suggestedName}
+          errorOf={errorOf}
+        />
+      );
     case 'recipients':
-      return <RecipientsPanel draft={draft} patch={patch} />;
+      return <RecipientsPanel draft={draft} patch={patch} errorOf={errorOf} />;
   }
 }
 
@@ -54,9 +58,9 @@ export function AlertBuilderView({ initialDraft, alert }: AlertBuilderViewProps)
 
   const { draft, isDirty, save, isSaving, sendTestToMe, isSendingTest, leaveGuard } = builder;
 
-  const { can, openHistory, openDelete } = useAlertDialogs();
+  const { patch, setFrequency, suggestedName, errorOf } = builder;
 
-  const { toggle } = useAlertQuickActions();
+  const { can, openHistory, openDelete } = useAlertDialogs();
 
   // Below lg the settings and the preview don't fit side by side, so one shows at a time.
   const [mobileView, setMobileView] = useState<MobileView>('edit');
@@ -65,14 +69,6 @@ export function AlertBuilderView({ initialDraft, alert }: AlertBuilderViewProps)
 
   const menu: PageMenuItem[] = [];
 
-  if (alert && can.update) {
-    menu.push({
-      label: alert.enabled ? 'Pause alert' : 'Resume alert',
-      icon: alert.enabled ? PauseIcon : PlayIcon,
-      onSelect: () => void toggle(alert.id, !alert.enabled),
-      disabled: isDirty,
-    });
-  }
   if (alert) {
     menu.push({ label: 'History', icon: ClockCounterClockwiseIcon, onSelect: () => openHistory(alert.id) });
   }
@@ -103,16 +99,23 @@ export function AlertBuilderView({ initialDraft, alert }: AlertBuilderViewProps)
         actions={
           !readOnly && (
             <>
-              <Button size="sm" variant="outline" loading={isSendingTest} onClick={() => void sendTestToMe()}>
-                <FlaskIcon /> Send test to me
-              </Button>
+              {alert && (
+                <Button
+                  size="sm"
+                  variant="outline"
+                  loading={isSendingTest}
+                  onClick={() => void sendTestToMe()}
+                >
+                  <FlaskIcon /> Send test
+                </Button>
+              )}
               <Button
                 size="sm"
                 onClick={() => void save()}
                 loading={isSaving}
                 disabled={!isDirty && Boolean(alert)}
               >
-                {alert ? 'Save' : 'Create alert'}
+                {alert ? 'Save alert' : 'Create alert'}
               </Button>
             </>
           )
@@ -131,12 +134,21 @@ export function AlertBuilderView({ initialDraft, alert }: AlertBuilderViewProps)
           )}
         >
           <fieldset disabled={readOnly} className="min-w-0 pb-4">
-            <AlertSections
+            <BuilderSections
               sections={ALERT_SECTIONS.map((section) => ({
                 id: section,
                 title: SECTION_TITLES[section],
                 hasIssue: builder.issues.some((issue) => issue.section === section),
-                content: <SectionPanel builder={builder} section={section} />,
+                content: (
+                  <SectionPanel
+                    section={section}
+                    draft={draft}
+                    patch={patch}
+                    setFrequency={setFrequency}
+                    suggestedName={suggestedName}
+                    errorOf={errorOf}
+                  />
+                ),
               }))}
               openSections={builder.openSections}
               onToggle={builder.toggleSection}

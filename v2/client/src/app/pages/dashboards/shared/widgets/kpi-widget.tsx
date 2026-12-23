@@ -1,12 +1,8 @@
-import {
-  formatRelative,
-  formatValue,
-  formatValueParts,
-  thresholdColor,
-} from '@/app/pages/dashboards/shared/lib/format';
+import { formatValue, formatValueParts, thresholdColor } from '@/app/pages/dashboards/shared/lib/format';
 import type { SummaryValue } from '@/app/pages/dashboards/shared/types';
 import type { WidgetViewProps } from '@/app/pages/dashboards/shared/widgets/types';
 import { DeltaBadge, ValueText } from '@/app/pages/dashboards/shared/widgets/value-text';
+import { formatRelative } from '@/app/shared/utils/time/format-date';
 
 /** One headline number, or a compact list when the widget is split by device. */
 export function KpiWidget({ presentation, result }: WidgetViewProps) {
@@ -21,7 +17,7 @@ export function KpiWidget({ presentation, result }: WidgetViewProps) {
           return (
             <li
               key={item.device_id ?? 'all'}
-              className="hover:bg-muted/50 flex items-center justify-between gap-3 rounded-sm text-sm transition-colors p-1.5"
+              className="hover:bg-muted/50 flex items-center justify-between gap-3 rounded-sm p-1.5 text-sm transition-colors"
             >
               <span className="text-muted-foreground flex min-w-0 items-center gap-2">
                 <span

@@ -16,20 +16,27 @@ x-server-env: &server-env
   SMTP_USER: ${SMTP_USER}
   SMTP_PASSWORD: ${SMTP_PASSWORD}
   SMTP_FROM: ${SMTP_FROM}
-  # AI & WhatsApp integration (unified in the main server process)
+  # AI & WhatsApp integration
   AI_INTEGRATIONS_ENABLED: ${AI_INTEGRATIONS_ENABLED:-false}
   VERA_SERVICE_TOKEN: ${VERA_SERVICE_TOKEN:-}
   AI_API_URL: http://api:3000
   AI_ENCRYPTION_KEY: ${AI_ENCRYPTION_KEY:-}
+  VERA_MCP_URL: ${VERA_MCP_URL:-}
+  VERA_INTERNAL_URL: ${VERA_INTERNAL_URL:-}
   VERA_WHATSAPP_NUMBER: ${VERA_WHATSAPP_NUMBER:-}
   OPENAI_API_KEY: ${OPENAI_API_KEY:-}
-  AI_MODEL: ${AI_MODEL:-gpt-5.5}
+  AI_MODEL: ${AI_MODEL}
+  AI_MODEL_FAST: ${AI_MODEL_FAST:-}
+  AI_TRANSCRIBE_MODEL: ${AI_TRANSCRIBE_MODEL:-}
+  AGENT_TIMEOUT_MS: ${AGENT_TIMEOUT_MS}
+  AI_WORKER_CONCURRENCY: ${AI_WORKER_CONCURRENCY}
+  WHATSAPP_GRAPH_URL: ${WHATSAPP_GRAPH_URL}
   WHATSAPP_ENABLED: ${WHATSAPP_ENABLED:-false}
   WHATSAPP_VERIFY_TOKEN: ${WHATSAPP_VERIFY_TOKEN:-}
   WHATSAPP_APP_SECRET: ${WHATSAPP_APP_SECRET:-}
   WHATSAPP_ACCESS_TOKEN: ${WHATSAPP_ACCESS_TOKEN:-}
   WHATSAPP_PHONE_NUMBER_ID: ${WHATSAPP_PHONE_NUMBER_ID:-}
-  SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES:-60}
+  SESSION_IDLE_MINUTES: ${SESSION_IDLE_MINUTES}
 
 x-server-build: &server-build
   context: ..
@@ -77,7 +84,14 @@ services:
     build: *server-build
     image: vizibble-server
     init: true
-    environment: *server-env
+    environment:
+      <<: *server-env
+      IMAGE_STORAGE_DRIVER: ${IMAGE_STORAGE_DRIVER:-r2}
+      R2_ACCOUNT_ID: ${R2_ACCOUNT_ID:-}
+      R2_ACCESS_KEY_ID: ${R2_ACCESS_KEY_ID:-}
+      R2_SECRET_ACCESS_KEY: ${R2_SECRET_ACCESS_KEY:-}
+      R2_BUCKET_NAME: ${R2_BUCKET_NAME:-}
+      R2_PUBLIC_URL: ${R2_PUBLIC_URL:-}
     healthcheck:
       test: ['CMD', 'wget', '-qO-', 'http://127.0.0.1:3000/api/v2/auth/ok']
       interval: 10s
@@ -111,7 +125,9 @@ services:
     image: vizibble-server
     command: ['bun', 'src/worker.ts']
     init: true
-    environment: *server-env
+    environment:
+      <<: *server-env
+      IMAGE_STORAGE_DRIVER: ${IMAGE_STORAGE_DRIVER:-r2}
     depends_on:
       migrate:
         condition: service_completed_successfully
@@ -154,7 +170,10 @@ services:
 
   # Primary Database: TimescaleDB on PostgreSQL 17 with automated compression & chunking
   postgres:
-    image: timescale/timescaledb:latest-pg17
+    build:
+      context: ..
+      dockerfile: infra/docker/postgres.Dockerfile
+    image: vizibble-postgres
     command: >-
       postgres
         -c shared_preload_libraries=timescaledb
@@ -167,6 +186,7 @@ services:
         -c wal_buffers=4MB
         -c default_statistics_target=100
         -c random_page_cost=1.1
+        -c jit=off
     environment:
       POSTGRES_USER: ${POSTGRES_USER}
       POSTGRES_PASSWORD: ${POSTGRES_PASSWORD}
@@ -202,13 +222,12 @@ services:
     command: >-
       redis-server
         --save ""
-        --appendonly no
+        --appendonly yes
         --maxmemory 32mb
-        --maxmemory-policy allkeys-lru
+        --maxmemory-policy noeviction
         --maxmemory-samples 5
-        --active-defrag yes
         --hz 20
-        --activedehash yes
+        --activerehashing yes
         --tcp-backlog 64
     volumes:
       - redis-data:/data

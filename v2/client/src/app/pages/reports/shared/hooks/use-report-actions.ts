@@ -8,7 +8,7 @@ import {
 } from '@/app/pages/reports/shared/hooks/use-report-mutations';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { useUrlDialog } from '@/app/shared/hooks/use-url-dialog';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 const ACTIONS = ['delete', 'send', 'test', 'history'] as const;
 

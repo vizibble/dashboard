@@ -1,12 +1,14 @@
-import { CheckboxField, NumberField } from '@/app/pages/dashboards/shared/components/fields/form-fields';
+import { NumberField } from '@/app/pages/dashboards/shared/components/fields/form-fields';
 import { ThresholdsEditor } from '@/app/pages/dashboards/shared/components/widget-editor/thresholds-editor';
 import type { WidgetEditor } from '@/app/pages/dashboards/shared/hooks/use-widget-editor';
 import {
   hasValueRange,
   isNumericMetric,
+  isRuleType,
   isTimeSeries,
 } from '@/app/pages/dashboards/shared/lib/widget-capabilities';
 import type { WidgetType } from '@/app/pages/dashboards/shared/types';
+import { CheckboxField } from '@/app/shared/components/builder/checkbox-field';
 import { Button } from '@/app/shared/components/ui/button';
 import { ColorPicker } from '@/app/shared/components/ui/color-picker';
 import { Field, FieldLabel } from '@/app/shared/components/ui/field';
@@ -58,7 +60,7 @@ function appearanceOptions({ values, metric }: Pick<AppearanceFieldsProps, 'valu
 
 /** Whether there is anything to show, so an empty section can be hidden. */
 export function hasAppearanceFields(props: Pick<AppearanceFieldsProps, 'values' | 'metric'>) {
-  return Object.values(appearanceOptions(props)).some(Boolean);
+  return !isRuleType(props.values.type) && Object.values(appearanceOptions(props)).some(Boolean);
 }
 
 /** Only the settings that apply to the selected chart type and parameter. */
@@ -68,7 +70,7 @@ export function WidgetAppearanceFields({ values, set, metric }: AppearanceFields
   const rangeLabel = isTimeSeries(values.type) ? 'Axis range' : 'Range';
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid gap-4">
       {options.decimals && (
         <Field>
           <FieldLabel htmlFor="widget-decimals">Decimal places</FieldLabel>
@@ -111,9 +113,9 @@ export function WidgetAppearanceFields({ values, set, metric }: AppearanceFields
       )}
 
       {options.range && (
-        <fieldset className="sm:col-span-2">
+        <fieldset>
           <legend className="mb-1.5 text-sm font-medium">{rangeLabel}</legend>
-          <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-4">
             <NumberField
               id="widget-min"
               label="Minimum value"
@@ -156,20 +158,17 @@ export function WidgetAppearanceFields({ values, set, metric }: AppearanceFields
       )}
 
       {options.thresholds && (
-        <div className="sm:col-span-2">
-          <ThresholdsEditor
-            thresholds={values.thresholds ?? []}
-            onChange={(thresholds) => set('thresholds', thresholds)}
-          />
-        </div>
+        <ThresholdsEditor
+          thresholds={values.thresholds ?? []}
+          onChange={(thresholds) => set('thresholds', thresholds)}
+        />
       )}
 
       {(options.unit || options.legend || options.compare) && (
-        <div className="flex flex-wrap gap-4 sm:col-span-2">
+        <div className="grid gap-2">
           {options.unit && (
             <CheckboxField
               id="widget-show-unit"
-              className="w-auto"
               checked={values.show_unit ?? true}
               onCheckedChange={(checked) => set('show_unit', checked)}
             >
@@ -179,7 +178,6 @@ export function WidgetAppearanceFields({ values, set, metric }: AppearanceFields
           {options.legend && (
             <CheckboxField
               id="widget-show-legend"
-              className="w-auto"
               checked={values.show_legend ?? true}
               onCheckedChange={(checked) => set('show_legend', checked)}
             >
@@ -189,7 +187,6 @@ export function WidgetAppearanceFields({ values, set, metric }: AppearanceFields
           {options.compare && (
             <CheckboxField
               id="widget-compare-previous"
-              className="w-auto"
               checked={values.compare_previous ?? true}
               onCheckedChange={(checked) => set('compare_previous', checked)}
             >

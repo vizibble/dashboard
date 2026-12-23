@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect } from 'react';
+import { useMemo } from 'react';
 import { Controller, useForm } from 'react-hook-form';
 import { useNavigate } from 'react-router-dom';
 
@@ -18,85 +18,69 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/app/shared/components/ui/dialog';
-import { Field, FieldDescription, FieldError, FieldLabel } from '@/app/shared/components/ui/field';
+import { Field, FieldError, FieldLabel } from '@/app/shared/components/ui/field';
 import { Input } from '@/app/shared/components/ui/input';
-import { Spinner } from '@/app/shared/components/ui/spinner';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 export function LocationAddDialog() {
   const navigate = useNavigate();
 
   const { organisation } = useOrganisationContext();
 
-  const { action, parentId, parentLocation, closeDialog } = useLocationActions();
+  const { action, location: parent, closeDialog } = useLocationActions();
 
   const { isPending: isCreating, mutateAsync } = useCreateLocation(organisation.id);
 
-  const isOpen = action === 'create';
+  const isOpen = action === 'add-location';
+
+  const parentId = parent?.id ?? null;
+
+  const formValues = useMemo<LocationFormInput>(
+    () => ({ name: '', parent_id: parentId, can_have_children: false }),
+    [parentId],
+  );
 
   const {
     register,
     control,
     handleSubmit,
     reset,
+    setError,
     formState: { errors },
   } = useForm<LocationFormInput, unknown, LocationFormValues>({
     resolver: zodResolver(createLocationSchema),
-    defaultValues: {
-      name: '',
-      parent_id: null,
-      can_have_children: false,
-    },
+    values: formValues,
   });
 
-  // Re-seed the form each time the dialog opens so stale input never carries over.
-  useEffect(() => {
-    if (isOpen) {
-      reset({
-        name: '',
-        parent_id: parentId ?? null,
-        can_have_children: false,
-      });
-    }
-  }, [isOpen, parentId, reset]);
+  const handleClose = () => {
+    reset(formValues);
+    closeDialog();
+  };
 
   const onSubmit = async (values: LocationFormValues) => {
     try {
-      const created = await mutateAsync({
-        ...values,
-        parent_id: parentId ?? null,
-      });
+      const created = await mutateAsync({ ...values, parent_id: parentId });
 
-      closeDialog();
+      handleClose();
       toast({
         variant: 'success',
-        title: 'Location created',
+        title: 'Location added',
         description: `"${created.name}" has been added.`,
       });
       void navigate(`/locations/${created.id}`);
     } catch (cause: unknown) {
-      toast({
-        variant: 'destructive',
-        title: "Couldn't create location",
-        description: getErrorMessage(cause),
-      });
+      setError('root', { message: getErrorMessage(cause, "Couldn't create location.") });
     }
   };
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && closeDialog()}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
-        <DialogHeader className="border-border/60 border-b px-6 py-5">
-          <DialogTitle className="flex items-center gap-2">
-            {parentLocation ? `Add sub-location to ${parentLocation.name}` : 'Add location'}
-          </DialogTitle>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !isCreating && handleClose()}>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>{parent ? `Add location inside ${parent.name}` : 'Add location'}</DialogTitle>
         </DialogHeader>
-        <form
-          onSubmit={(event) => void handleSubmit(onSubmit)(event)}
-          className="space-y-5 px-6 py-5"
-          noValidate
-        >
+        <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="space-y-4" noValidate>
           <Field>
             <FieldLabel htmlFor="location-name" required>
               Location name
@@ -113,37 +97,36 @@ export function LocationAddDialog() {
             />
             <FieldError>{errors.name?.message}</FieldError>
           </Field>
-          <div>
-            <Field orientation="horizontal" className="items-center gap-3">
-              <Controller
-                name="can_have_children"
-                control={control}
-                render={({ field }) => (
-                  <Checkbox
-                    id="location-can-have-children"
-                    checked={field.value}
-                    onCheckedChange={field.onChange}
-                    onBlur={field.onBlur}
-                    ref={field.ref}
-                    disabled={isCreating}
-                  />
-                )}
-              />
-              <div className="min-w-0 space-y-1">
-                <FieldLabel htmlFor="location-can-have-children" className="cursor-pointer font-medium">
-                  Create an area
-                </FieldLabel>
-                <FieldDescription>Areas can contain sub-locations.</FieldDescription>
-              </div>
-            </Field>
-          </div>
-          <DialogFooter className="border-border/60 -mx-6 -mb-5 border-t px-6 py-4 sm:justify-end">
-            <Button type="button" variant="ghost" disabled={isCreating} onClick={closeDialog}>
+          <Field orientation="horizontal" className="items-center gap-3">
+            <Controller
+              name="can_have_children"
+              control={control}
+              render={({ field }) => (
+                <Checkbox
+                  id="location-can-have-children"
+                  checked={field.value}
+                  onCheckedChange={field.onChange}
+                  onBlur={field.onBlur}
+                  ref={field.ref}
+                  disabled={isCreating}
+                />
+              )}
+            />
+            <div className="min-w-0 space-y-1">
+              <FieldLabel htmlFor="location-can-have-children" className="cursor-pointer font-medium">
+                This location has smaller locations inside it
+              </FieldLabel>
+            </div>
+          </Field>
+
+          <FieldError>{errors.root?.message}</FieldError>
+
+          <DialogFooter>
+            <Button type="button" variant="ghost" disabled={isCreating} onClick={handleClose}>
               Cancel
             </Button>
-            <Button type="submit" disabled={isCreating}>
-              {isCreating && <Spinner className="size-4" />}
-              {isCreating ? 'Creating...' : 'Create location'}
+            <Button type="submit" loading={isCreating} loadingText="Adding…">
+              Add location
             </Button>
           </DialogFooter>
         </form>

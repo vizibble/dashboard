@@ -1,13 +1,23 @@
 import { PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
 import { Link } from 'react-router-dom';
 
+import type { DeviceStatus } from '@vizibble/shared/analytics';
+
 import { useDeviceActions } from '@/app/pages/devices/shared/hooks/use-device-actions';
+import { connectivity } from '@/app/pages/devices/shared/lib/connectivity';
 import type { Device } from '@/app/pages/devices/shared/types';
 import { useLocationLookup } from '@/app/pages/locations/shared/hooks/use-location-queries';
-import { DataTable, type DataTableColumn } from '@/app/shared/components/data-table';
-import { RowActions } from '@/app/shared/components/row-actions';
+import { Indicator } from '@/app/shared/components/layout/page-header';
+import { DataTable, type DataTableColumn } from '@/app/shared/components/table/data-table';
+import { RowActions } from '@/app/shared/components/table/row-actions';
+import { formatRelative } from '@/app/shared/utils/time/format-date';
 
-export function DevicesTable({ devices }: { devices: Device[] }) {
+type DevicesTableProps = {
+  devices: Device[];
+  statusById: ReadonlyMap<string, DeviceStatus>;
+};
+
+export function DevicesTable({ devices, statusById }: DevicesTableProps) {
   const { locationsById } = useLocationLookup();
 
   const { openEdit, openDelete, can } = useDeviceActions();
@@ -26,8 +36,28 @@ export function DevicesTable({ devices }: { devices: Device[] }) {
       ),
     },
     {
+      id: 'status',
+      header: 'Status',
+      cell: (device) => {
+        const { tone, label } = connectivity(statusById.get(device.id)?.status);
+
+        return <Indicator tone={tone}>{label}</Indicator>;
+      },
+    },
+    {
+      id: 'seen',
+      header: 'Last reading',
+      className: 'text-muted-foreground max-md:hidden',
+      cell: (device) => {
+        const seenAt = statusById.get(device.id)?.last_seen_at;
+
+        return seenAt ? formatRelative(seenAt) : '—';
+      },
+    },
+    {
       id: 'template',
       header: 'Template',
+      className: 'max-sm:hidden',
       cell: (device) => (
         <Link to={`/templates/${device.template_id}`} className="hover:text-primary">
           {device.template_name}
@@ -37,7 +67,7 @@ export function DevicesTable({ devices }: { devices: Device[] }) {
     {
       id: 'location',
       header: 'Spot',
-      className: 'text-muted-foreground',
+      className: 'text-muted-foreground max-sm:hidden',
       cell: (device) => {
         const location = locationsById.get(device.location_id);
 

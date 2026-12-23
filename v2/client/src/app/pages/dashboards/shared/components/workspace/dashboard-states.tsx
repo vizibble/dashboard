@@ -1,4 +1,4 @@
-import { PlusIcon, SquaresFourIcon } from '@phosphor-icons/react';
+import { PlusIcon } from '@phosphor-icons/react';
 
 import { EmptyState } from '@/app/shared/components/states/empty-state';
 import { ErrorPanel } from '@/app/shared/components/states/error-panel';
@@ -32,13 +32,12 @@ export function DashboardsError() {
 
 export function NoDashboards({ canCreate, onCreate }: { canCreate: boolean; onCreate: () => void }) {
   return (
-    <div className="bg-card rounded-lg border">
+    <div className="surface">
       <EmptyState
-        icon={SquaresFourIcon}
         title="No dashboards yet"
         description={
           canCreate
-            ? 'Create a dashboard to bring your device readings together in one place.'
+            ? 'Create a dashboard to bring your machine readings together in one place.'
             : 'No dashboards have been shared with you yet. Ask an administrator for access.'
         }
         action={
@@ -56,12 +55,13 @@ export function NoDashboards({ canCreate, onCreate }: { canCreate: boolean; onCr
 
 export function EmptyDashboard({ canEdit, onAddWidget }: { canEdit: boolean; onAddWidget: () => void }) {
   return (
-    <div className="bg-card rounded-lg border">
+    <div className="surface">
       <EmptyState
-        icon={SquaresFourIcon}
         title="This dashboard is empty"
         description={
-          canEdit ? 'Add a widget to start charting your device readings.' : 'No widgets have been added yet.'
+          canEdit
+            ? 'Add a widget to start charting your machine readings.'
+            : 'No widgets have been added yet.'
         }
         action={
           canEdit ? (

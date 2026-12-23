@@ -1,5 +1,6 @@
-import { formatRelative, formatValue } from '@/app/pages/dashboards/shared/lib/format';
+import { formatValue } from '@/app/pages/dashboards/shared/lib/format';
 import type { WidgetViewProps } from '@/app/pages/dashboards/shared/widgets/types';
+import { formatRelative } from '@/app/shared/utils/time/format-date';
 
 const SIZE = 120;
 

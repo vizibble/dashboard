@@ -2,7 +2,7 @@ import { locationSchema } from '@vizibble/shared/locations';
 import { buildPath, routes } from '@vizibble/shared/routes';
 
 import type { LocationFormValues, LocationRenameValues } from '@/app/pages/locations/shared/types';
-import { api } from '@/app/shared/utils/api-request';
+import { api } from '@/app/shared/utils/api/api-request';
 
 export function getLocations(organisationId: string, signal?: AbortSignal) {
   return api.get(buildPath(routes.locations.collection, { organisationId }), locationSchema.array(), {

@@ -7,7 +7,7 @@ import {
 } from '@/app/pages/(organisation)/members/hooks/use-member-mutations';
 import type { Member } from '@/app/pages/(organisation)/members/types';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 /** A role change waiting for confirmation. */
 export type RoleChange = { member: Member; role: AssignableRole };

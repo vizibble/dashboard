@@ -10,10 +10,30 @@ export { createRedisConnection, redis as sharedRedis } from '@/lib/core/redis';
 
 const optional = (key: string) => process.env[key]?.trim() || undefined;
 
-function positiveInt(key: string, fallback: number, min: number, max: number) {
-  const value = Number(process.env[key]);
+function getEnvOrThrow(key: string): string {
+  const value = process.env[key]?.trim();
 
-  return Number.isInteger(value) && value >= min && value <= max ? value : fallback;
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${key}`);
+  }
+
+  return value;
+}
+
+function requiredPositiveInt(key: string, min: number, max: number) {
+  const value = process.env[key]?.trim();
+
+  if (!value) {
+    throw new Error(`Missing required environment variable: ${key}`);
+  }
+
+  const parsed = Number(value);
+
+  if (!Number.isInteger(parsed) || parsed < min || parsed > max) {
+    throw new Error(`${key} must be an integer between ${min} and ${max}`);
+  }
+
+  return parsed;
 }
 
 function build() {
@@ -23,8 +43,8 @@ function build() {
     throw new Error('AI integrations are disabled');
   }
   // The integration API of this same server. In a container stack the worker is a separate
-  // process, so AI_API_URL points at the API service instead of loopback.
-  const apiUrl = (optional('AI_API_URL') ?? `http://127.0.0.1:${server.PORT}`).replace(/\/+$/, '');
+  // process, so AI_API_URL must point at the API service instead of loopback.
+  const apiUrl = getEnvOrThrow('AI_API_URL').replace(/\/+$/, '');
 
   return {
     NODE_ENV: server.NODE_ENV,
@@ -33,18 +53,20 @@ function build() {
     VIZIBBLE_SERVICE_TOKEN: ai.serviceToken,
     VIZIBBLE_API_URL: apiUrl,
     VERA_ENCRYPTION_KEY: ai.encryptionKey,
-    AI_MODEL: optional('AI_MODEL') ?? 'gpt-5.5',
+    AI_MODEL: getEnvOrThrow('AI_MODEL'),
     /** Optional cheaper model for short messages. When unset, every message uses AI_MODEL. */
     AI_MODEL_FAST: optional('AI_MODEL_FAST'),
+    /** Speech-to-text model for voice notes. When unset, voice notes are turned down. */
+    AI_TRANSCRIBE_MODEL: optional('AI_TRANSCRIBE_MODEL'),
     OPENAI_API_KEY: ai.whatsapp.enabled ? ai.whatsapp.openaiApiKey : undefined,
     WHATSAPP_PHONE_NUMBER_ID: ai.whatsapp.enabled ? ai.whatsapp.phoneNumberId : '',
     WHATSAPP_ACCESS_TOKEN: ai.whatsapp.enabled ? ai.whatsapp.accessToken : '',
-    WHATSAPP_GRAPH_URL: optional('WHATSAPP_GRAPH_URL') ?? 'https://graph.facebook.com/v23.0',
+    WHATSAPP_GRAPH_URL: getEnvOrThrow('WHATSAPP_GRAPH_URL'),
     /** Hard ceiling on one assistant run (model + tools), in milliseconds. */
-    AGENT_TIMEOUT_MS: positiveInt('AGENT_TIMEOUT_MS', 60_000, 5_000, 300_000),
+    AGENT_TIMEOUT_MS: requiredPositiveInt('AGENT_TIMEOUT_MS', 5_000, 300_000),
     /** Minutes of silence after which a WhatsApp chat is forgotten. */
-    SESSION_IDLE_MINUTES: positiveInt('SESSION_IDLE_MINUTES', 60, 5, 1440),
-    WORKER_CONCURRENCY: positiveInt('AI_WORKER_CONCURRENCY', 4, 1, 50),
+    SESSION_IDLE_MINUTES: requiredPositiveInt('SESSION_IDLE_MINUTES', 5, 1440),
+    WORKER_CONCURRENCY: requiredPositiveInt('AI_WORKER_CONCURRENCY', 1, 50),
   };
 }
 

@@ -1,18 +1,17 @@
 import { PlusIcon } from '@phosphor-icons/react';
-import { useCallback } from 'react';
+import { useCallback, useMemo } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { DevicesTable } from '@/app/pages/devices/list/components/devices-table';
 import { DeviceDialogs } from '@/app/pages/devices/shared/components/device-dialogs';
 import { useDeviceActions } from '@/app/pages/devices/shared/hooks/use-device-actions';
-import { useFetchDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
+import { useFetchDevices, useFetchDeviceStatuses } from '@/app/pages/devices/shared/hooks/use-device-queries';
 import type { Device } from '@/app/pages/devices/shared/types';
 import { useLocationLookup } from '@/app/pages/locations/shared/hooks/use-location-queries';
-import { ListMessage, ListNoMatch, ListView } from '@/app/shared/components/layout/list-view';
+import { ListStates } from '@/app/shared/components/layout/list-states';
+import { ListView } from '@/app/shared/components/layout/list-view';
 import { PageContainer } from '@/app/shared/components/layout/page-container';
 import { PageHeader } from '@/app/shared/components/layout/page-header';
-import { EmptyState } from '@/app/shared/components/states/empty-state';
-import { ErrorState } from '@/app/shared/components/states/error-state';
 import { TableSkeleton } from '@/app/shared/components/states/table-skeleton';
 import { Button } from '@/app/shared/components/ui/button';
 import { useTextFilter } from '@/app/shared/hooks/use-text-filter';
@@ -23,6 +22,13 @@ export function DevicesListPage() {
   const { openCreate, can } = useDeviceActions();
 
   const { data: devices = [], isLoading, isFetching, isError, refetch } = useFetchDevices(organisation.id);
+
+  const { data: statusList } = useFetchDeviceStatuses(organisation.id);
+
+  const statusById = useMemo(
+    () => new Map((statusList?.devices ?? []).map((status) => [status.id, status])),
+    [statusList],
+  );
 
   const { locationsById } = useLocationLookup();
 
@@ -39,80 +45,59 @@ export function DevicesListPage() {
 
   const deviceSkeletonColumns = [
     { id: 'name', header: 'Name', skeletonClassName: 'w-32' },
+    { id: 'status', header: 'Status', skeletonClassName: 'w-16' },
+    { id: 'seen', header: 'Last reading', skeletonClassName: 'w-20' },
     { id: 'template', header: 'Template', skeletonClassName: 'w-24' },
     { id: 'location', header: 'Spot', skeletonClassName: 'w-28' },
     {
       id: 'actions',
       header: <span className="sr-only">Actions</span>,
-      className: 'w-24 text-right',
+      className: 'w-14 text-right',
       skeletonClassName: 'w-6 ml-auto',
     },
   ];
 
-  const content = getContent();
-
-  function getContent() {
-    if (isLoading) {
-      return <TableSkeleton columns={deviceSkeletonColumns} rowCount={6} />;
-    }
-
-    if (isError) {
-      return (
-        <ListMessage>
-          <ErrorState
-            title="Could not load devices"
-            message="Couldn't load your devices. Check your connection and try again."
-            onRetry={() => void refetch()}
-            isRetrying={isFetching}
-          />
-        </ListMessage>
-      );
-    }
-
-    if (devices.length === 0) {
-      return (
-        <ListMessage>
-          <EmptyState
-            title="No devices yet"
-            description="Add your first device to start receiving its readings."
-            action={
-              can.create ? (
-                <Button onClick={() => openCreate()}>
-                  <PlusIcon /> Add device
-                </Button>
-              ) : undefined
-            }
-          />
-        </ListMessage>
-      );
-    }
-
-    if (visibleDevices.length === 0) {
-      return <ListNoMatch query={search} onClear={() => setSearch('')} />;
-    }
-
-    return <DevicesTable devices={visibleDevices} />;
-  }
-
   return (
     <PageContainer>
       <PageHeader
-        title="Devices"
-        description="Machines and sensors connected to your organisation."
+        title="Machines"
+        description="Machines, vehicles and spaces you monitor."
         actions={
           can.create && (
             <Button size="sm" onClick={() => openCreate()}>
-              <PlusIcon /> Add device
+              <PlusIcon /> Add machine
             </Button>
           )
         }
       />
       <ListView
-        search={{ value: search, onChange: setSearch, placeholder: 'Search devices…' }}
+        search={{ value: search, onChange: setSearch, placeholder: 'Search machines…' }}
         count={{ shown: visibleDevices.length, total: devices.length }}
         isRefetching={!isLoading && isFetching}
       >
-        {content}
+        <ListStates
+          noun="devices"
+          isLoading={isLoading}
+          isError={isError}
+          isFetching={isFetching}
+          onRetry={() => void refetch()}
+          skeleton={<TableSkeleton columns={deviceSkeletonColumns} rowCount={6} />}
+          total={devices.length}
+          shown={visibleDevices.length}
+          query={search}
+          onClearQuery={() => setSearch('')}
+          empty={{
+            title: 'No machines yet',
+            description: 'Add your first machine to start receiving its readings.',
+            action: can.create && (
+              <Button onClick={() => openCreate()}>
+                <PlusIcon /> Add machine
+              </Button>
+            ),
+          }}
+        >
+          <DevicesTable devices={visibleDevices} statusById={statusById} />
+        </ListStates>
       </ListView>
       <DeviceDialogs />
     </PageContainer>

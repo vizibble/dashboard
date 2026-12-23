@@ -1,7 +1,5 @@
 import { and, arrayContains, desc, eq, gt, gte, isNull, lt, lte, or, sql } from 'drizzle-orm';
 
-import { DEFAULT_ORGANISATION_SETTINGS } from '@vizibble/shared/settings';
-
 import { db } from '@/db/client';
 import {
   device,
@@ -12,7 +10,6 @@ import {
   oauthClient,
   oauthConsent,
   oauthRefreshToken,
-  organisationSettings,
   organization,
   telemetry,
   user,
@@ -42,12 +39,11 @@ export function listUserMembershipsQuery(userId: string) {
       id: organization.id,
       name: organization.name,
       slug: organization.slug,
-      timezone: sql<string>`coalesce(${organisationSettings.timezone}, ${DEFAULT_ORGANISATION_SETTINGS.timezone})`,
+      timezone: organization.timezone,
       role: member.role,
     })
     .from(member)
     .innerJoin(organization, eq(member.organizationId, organization.id))
-    .leftJoin(organisationSettings, eq(organisationSettings.organizationId, organization.id))
     .where(eq(member.userId, userId))
     .orderBy(organization.name);
 }
@@ -58,10 +54,9 @@ export async function findOrganisationQuery(id: string) {
       id: organization.id,
       name: organization.name,
       slug: organization.slug,
-      timezone: sql<string>`coalesce(${organisationSettings.timezone}, ${DEFAULT_ORGANISATION_SETTINGS.timezone})`,
+      timezone: organization.timezone,
     })
     .from(organization)
-    .leftJoin(organisationSettings, eq(organisationSettings.organizationId, organization.id))
     .where(eq(organization.id, id))
     .limit(1);
 

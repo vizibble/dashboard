@@ -1,6 +1,4 @@
-import { useState } from 'react';
-import { useNavigate } from 'react-router-dom';
-
+import { useSession } from '@/app/pages/(auth)/shared/hooks/use-session';
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { RunHistoryDialog } from '@/app/pages/reports/shared/components/run-history-dialog';
 import { useReportDialogs } from '@/app/pages/reports/shared/hooks/use-report-actions';
@@ -10,14 +8,14 @@ import {
   useSendTestReport,
 } from '@/app/pages/reports/shared/hooks/use-report-mutations';
 import type { ReportSummary } from '@/app/pages/reports/shared/types';
-import { ConfirmDialog } from '@/app/shared/components/confirm-dialog';
-import { Field, FieldLabel } from '@/app/shared/components/ui/field';
+import { ConfirmDialog } from '@/app/shared/components/feedback/confirm-dialog';
+import { Field, FieldError, FieldLabel } from '@/app/shared/components/ui/field';
 import { Input } from '@/app/shared/components/ui/input';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 import { pluralise } from '@/app/shared/utils/pluralise';
-
-type DialogReport = Pick<ReportSummary, 'id' | 'name' | 'recipients'>;
+import { useState } from 'react';
+import { useNavigate } from 'react-router-dom';
 
 /** Every dialog a report can open. The URL says which one, for which report. */
 export function ReportDialogs({ reports }: { reports: DialogReport[] }) {
@@ -35,9 +33,11 @@ export function ReportDialogs({ reports }: { reports: DialogReport[] }) {
   );
 }
 
-type DialogProps = { report: DialogReport | undefined; onClose: () => void };
+export type DialogReport = Pick<ReportSummary, 'id' | 'name' | 'recipients'>;
 
-function DeleteReportDialog({ report, onClose }: DialogProps) {
+export type DialogProps = { report: DialogReport | undefined; onClose: () => void };
+
+export function DeleteReportDialog({ report, onClose }: DialogProps) {
   const { organisation } = useOrganisationContext();
 
   const navigate = useNavigate();
@@ -80,7 +80,7 @@ function DeleteReportDialog({ report, onClose }: DialogProps) {
   );
 }
 
-function SendReportDialog({ report, onClose }: DialogProps) {
+export function SendReportDialog({ report, onClose }: DialogProps) {
   const { organisation } = useOrganisationContext();
 
   const { mutateAsync: send, isPending } = useSendReport(organisation.id);
@@ -117,15 +117,25 @@ function SendReportDialog({ report, onClose }: DialogProps) {
   );
 }
 
-function TestReportDialog({ report, onClose }: DialogProps) {
+export function TestReportDialog({ report, onClose }: DialogProps) {
   const { organisation } = useOrganisationContext();
 
   const { mutateAsync: sendTest, isPending } = useSendTestReport(organisation.id);
 
-  const [email, setEmail] = useState('');
+  const session = useSession();
+
+  const ownEmail = session.status === 'signed-in' ? session.email : '';
+
+  // Starts as the user's own address; typing replaces it.
+  const [typed, setTyped] = useState<string | null>(null);
+
+  const email = typed ?? ownEmail;
+
+  const [missing, setMissing] = useState(false);
 
   const close = () => {
-    setEmail('');
+    setTyped(null);
+    setMissing(false);
     onClose();
   };
 
@@ -133,13 +143,18 @@ function TestReportDialog({ report, onClose }: DialogProps) {
     if (!report) {
       return;
     }
+    if (!email.trim()) {
+      setMissing(true);
+
+      return;
+    }
     try {
-      await sendTest({ reportId: report.id, email: email.trim() || undefined });
+      await sendTest({ reportId: report.id, email: email.trim() });
       close();
       toast({
         variant: 'success',
         title: 'Test email on its way',
-        description: email.trim() ? `Sent to ${email.trim()}.` : 'Sent to your account email.',
+        description: `Sent to ${email.trim()}.`,
       });
     } catch (cause) {
       toast({ variant: 'destructive', title: "Couldn't send test", description: getErrorMessage(cause) });
@@ -152,21 +167,26 @@ function TestReportDialog({ report, onClose }: DialogProps) {
       onClose={close}
       onConfirm={() => void handleSend()}
       title="Send a test email"
-      description="Sent only to you, with [Test] in the subject. Uses the saved version."
+      description="Has [Test] in the subject. Uses the saved version."
       confirmLabel="Send test"
       isPending={isPending}
     >
       <Field>
-        <FieldLabel htmlFor="test-email">Send to</FieldLabel>
+        <FieldLabel htmlFor="test-email" required>
+          Send to
+        </FieldLabel>
         <Input
           id="test-email"
+          // eslint-disable-next-line jsx-a11y/no-autofocus -- the dialog opens for this one field.
+          autoFocus
+          aria-invalid={missing && !email.trim()}
           type="email"
           autoComplete="email"
           inputMode="email"
-          placeholder="Your account email"
           value={email}
-          onChange={(event) => setEmail(event.target.value)}
+          onChange={(event) => setTyped(event.target.value)}
         />
+        <FieldError>{missing && !email.trim() ? 'Enter an email address.' : null}</FieldError>
       </Field>
     </ConfirmDialog>
   );

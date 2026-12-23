@@ -8,8 +8,9 @@ import { GoogleSignInButton } from '@/app/pages/(auth)/shared/components/google-
 import { PasswordInput } from '@/app/pages/(auth)/shared/components/password-input';
 import { useSignup } from '@/app/pages/(auth)/signup/hooks/use-signup';
 import { signupSchema, type SignupInput } from '@/app/pages/(auth)/signup/schemas/signup-schema';
-import { StatusBanner } from '@/app/shared/components/status-banner';
+import { StatusBanner } from '@/app/shared/components/feedback/status-banner';
 import { Spinner } from '@/app/shared/components/ui/spinner';
+import { LEGAL_URLS } from '@/app/shared/utils/legal-links';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
@@ -47,16 +48,17 @@ export function SignupForm({ className, ...props }: React.ComponentProps<'form'>
 
       <GoogleSignInButton callbackURL={callbackURL} onError={setSubmitError} disabled={isSubmitting} />
 
-      <div className="relative flex items-center justify-center">
-        <div className="border-border w-full border-t" />
-        <span className="bg-background text-muted-foreground absolute px-3 text-xs tracking-wider uppercase">
-          Or continue with email
-        </span>
+      <div className="text-muted-foreground flex items-center gap-3 text-xs tracking-wider uppercase">
+        <div className="border-border flex-1 border-t" />
+        <span className="shrink-0">Or continue with email</span>
+        <div className="border-border flex-1 border-t" />
       </div>
 
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="name">Full name</FieldLabel>
+          <FieldLabel htmlFor="name" required>
+            Full name
+          </FieldLabel>
           <Input
             id="name"
             type="text"
@@ -74,7 +76,9 @@ export function SignupForm({ className, ...props }: React.ComponentProps<'form'>
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <FieldLabel htmlFor="email" required>
+            Email
+          </FieldLabel>
           <Input
             id="email"
             type="email"
@@ -92,20 +96,20 @@ export function SignupForm({ className, ...props }: React.ComponentProps<'form'>
         </Field>
 
         <Field>
-          <FieldLabel htmlFor="password">Password</FieldLabel>
+          <FieldLabel htmlFor="password" required>
+            Password (8 or more characters)
+          </FieldLabel>
           <PasswordInput
             id="password"
             autoComplete="new-password"
             aria-invalid={!!errors.password}
-            aria-describedby="password-hint password-error"
+            aria-describedby={errors.password ? 'password-error' : undefined}
             {...register('password')}
           />
-          {errors.password ? (
+          {errors.password && (
             <FieldDescription id="password-error" role="alert" className="text-destructive">
               {errors.password.message}
             </FieldDescription>
-          ) : (
-            <FieldDescription id="password-hint">Must be at least 8 characters.</FieldDescription>
           )}
         </Field>
 
@@ -123,19 +127,23 @@ export function SignupForm({ className, ...props }: React.ComponentProps<'form'>
 
           <p className="text-muted-foreground px-2 text-center text-[11px] leading-normal">
             By creating an account, you agree to our{' '}
-            <Link
-              to="/terms"
+            <a
+              href={LEGAL_URLS.terms}
+              target="_blank"
+              rel="noopener noreferrer"
               className="text-foreground hover:text-foreground/80 underline underline-offset-2"
             >
               Terms of Service
-            </Link>{' '}
+            </a>{' '}
             and acknowledge our{' '}
-            <Link
-              to="/privacy"
+            <a
+              href={LEGAL_URLS.privacy}
+              target="_blank"
+              rel="noopener noreferrer"
               className="text-foreground hover:text-foreground/80 underline underline-offset-2"
             >
               Privacy Policy
-            </Link>
+            </a>
             .
           </p>
 

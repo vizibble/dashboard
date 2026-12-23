@@ -1,12 +1,37 @@
 import { ApiError } from '@/lib/core/http';
 import type { ErrorRequestHandler } from 'express';
 
+/** Plain messages for constraints a user can plainly hit. */
+const constraintMessages: Record<string, string> = {
+  job_cards_device_open_unique: 'This machine already has a running job. End it first.',
+  job_cards_device_started_unique: 'This machine already has a job starting then',
+  job_cards_ends_after_start_check: 'A job must end after it starts',
+  device_stops_device_no_overlap: 'A stop is already recorded in that time',
+  template_parameters_parameter_id_parameters_id_fk:
+    'A template still uses this key. Remove it from those templates first.',
+  device_stops_reason_same_organization_fk:
+    'This reason is used on a recorded stop, so it cannot be deleted.',
+  device_templates_organization_name_unique: 'A template with this name already exists',
+  locations_organization_parent_name_unique: 'A location with this name already exists here',
+};
+
 export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
   if (res.headersSent) {
     return next(err);
   }
 
-  const { type, code } = (err ?? {}) as { type?: unknown; code?: unknown };
+  // Drizzle wraps database errors; the Postgres code and constraint are on the cause.
+  const {
+    type,
+    code,
+    constraint_name: constraint,
+  } = (err?.cause?.code ? err.cause : (err ?? {})) as {
+    type?: unknown;
+    code?: unknown;
+    constraint_name?: string;
+  };
+
+  const message = constraint ? constraintMessages[constraint] : undefined;
 
   if (err instanceof ApiError) {
     return res.status(err.status).json({ error: err.message });
@@ -14,6 +39,18 @@ export const errorHandler: ErrorRequestHandler = (err, _req, res, next) => {
 
   if (type === 'entity.parse.failed') {
     return res.status(400).json({ error: 'Invalid JSON body' });
+  }
+
+  if (code === 'LIMIT_FILE_SIZE') {
+    return res.status(413).json({ error: 'Images must be 8 MB or smaller.' });
+  }
+
+  if (message && (code === '23505' || code === '23P01' || code === '23503' || code === '23514')) {
+    return res.status(409).json({ error: message });
+  }
+
+  if (code === '23P01') {
+    return res.status(409).json({ error: 'This overlaps an existing record' });
   }
 
   if (code === '23505') {

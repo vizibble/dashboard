@@ -7,7 +7,7 @@ COPY server/package.json server/
 COPY client/package.json client/
 COPY shared/package.json shared/
 
-RUN bun install --frozen-lockfile
+RUN bun install --frozen-lockfile --production --omit peer --filter @vizibble/server
 
 FROM oven/bun:1.4.2-alpine
 WORKDIR /app

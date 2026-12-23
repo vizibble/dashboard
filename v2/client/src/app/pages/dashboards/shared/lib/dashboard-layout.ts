@@ -61,7 +61,7 @@ export function toTabletLayout<T extends LayoutItem>(items: readonly T[]): T[] {
 
 /** Reading order: top to bottom, then left to right. Used for the stacked phone layout. */
 export function byPosition<T extends Pick<LayoutItem, 'x' | 'y'>>(items: readonly T[]): T[] {
-  return [...items].sort((a, b) => a.y - b.y || a.x - b.x);
+  return items.toSorted((a, b) => a.y - b.y || a.x - b.x);
 }
 
 /** Widgets with unsaved layout changes applied. Widgets added while editing keep their saved place. */

@@ -1,8 +1,9 @@
-import { deviceSchema, deviceWithKeySchema } from '@vizibble/shared/devices';
+import { deviceStatusListSchema } from '@vizibble/shared/analytics';
+import { deviceDetailSchema, deviceSchema, deviceWithKeySchema } from '@vizibble/shared/devices';
 import { buildPath, routes } from '@vizibble/shared/routes';
 
 import type { CreateDeviceInput, UpdateDeviceInput } from '@/app/pages/devices/shared/types';
-import { api } from '@/app/shared/utils/api-request';
+import { api } from '@/app/shared/utils/api/api-request';
 
 export function getDevices(organisationId: string, signal?: AbortSignal) {
   return api.get(buildPath(routes.devices.collection, { organisationId }), deviceSchema.array(), { signal });
@@ -17,8 +18,15 @@ export function getFilteredDevices(organisationId: string, filter: DeviceFilter,
   return api.get(`${path}?${new URLSearchParams(filter).toString()}`, deviceSchema.array(), { signal });
 }
 
+/** Connection status (online, offline, never seen) and last reading time of every device. */
+export function getDeviceStatuses(organisationId: string, signal?: AbortSignal) {
+  return api.get(buildPath(routes.analytics.devices, { organisationId }), deviceStatusListSchema, { signal });
+}
+
 export function getDevice(organisationId: string, deviceId: string, signal?: AbortSignal) {
-  return api.get(buildPath(routes.devices.item, { organisationId, deviceId }), deviceSchema, { signal });
+  return api.get(buildPath(routes.devices.item, { organisationId, deviceId }), deviceDetailSchema, {
+    signal,
+  });
 }
 
 export function createDevice(organisationId: string, values: CreateDeviceInput) {
@@ -33,10 +41,7 @@ export function deleteDevice(organisationId: string, deviceId: string) {
   return api.delete(buildPath(routes.devices.item, { organisationId, deviceId }));
 }
 
+/** Issues a new key; the old one stops working at once. */
 export function rotateDeviceKey(organisationId: string, deviceId: string) {
-  return api.post(
-    buildPath(routes.devices.rotateKey, { organisationId, deviceId }),
-    undefined,
-    deviceWithKeySchema,
-  );
+  return api.post(buildPath(routes.devices.rotateKey, { organisationId, deviceId }), {}, deviceWithKeySchema);
 }

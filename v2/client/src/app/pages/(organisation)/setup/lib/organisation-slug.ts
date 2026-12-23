@@ -1,9 +1,7 @@
 const SLUG_MAX_LENGTH = 48;
 
-const SLUG_PATTERN = /^[a-z0-9]+(?:-[a-z0-9]+)*$/;
-
 /** A URL slug from a name: accents removed, lowercase, words joined by hyphens. */
-export function generateOrganisationSlug(name: string): string {
+function generateOrganisationSlug(name: string): string {
   return name
     .normalize('NFKD')
     .replace(/[̀-ͯ]/g, '')
@@ -14,16 +12,16 @@ export function generateOrganisationSlug(name: string): string {
     .replace(/-+$/g, '');
 }
 
-/** Trims and lowercases a slug. */
-export function normaliseSlug(slug: string): string {
-  return slug.trim().toLowerCase();
-}
+/** A slug candidate for a name. Retries append a short random suffix. Names with no latin letters fall back to "org". */
+export function slugCandidate(name: string, attempt: number): string {
+  const base = generateOrganisationSlug(name);
 
-/** Only well-formed slugs are worth asking the server about. */
-export function isCheckableSlug(slug: string): boolean {
-  if (!slug || slug.length > SLUG_MAX_LENGTH) {
-    return false;
+  const root = base.length >= 2 ? base : 'org';
+
+  if (attempt === 0) {
+    return root;
   }
+  const suffix = Math.random().toString(36).slice(2, 6);
 
-  return SLUG_PATTERN.test(slug);
+  return `${root.slice(0, SLUG_MAX_LENGTH - 5).replace(/-+$/g, '')}-${suffix}`;
 }

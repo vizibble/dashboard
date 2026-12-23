@@ -13,16 +13,8 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/app/shared/components/ui/dialog';
-import { formatDate } from '@/app/shared/utils/format-date';
 import { pluralise } from '@/app/shared/utils/pluralise';
-
-const timeFormat = new Intl.DateTimeFormat(undefined, {
-  day: 'numeric',
-  month: 'short',
-  hour: '2-digit',
-  minute: '2-digit',
-  hourCycle: 'h23',
-});
+import { formatDate, formatDateTime } from '@/app/shared/utils/time/format-date';
 
 function periodText(run: ReportRun) {
   if (!run.period_from || !run.period_to) {
@@ -46,7 +38,7 @@ function RunRow({ run }: { run: ReportRun }) {
   return (
     <li className="flex flex-col gap-1 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
-        <span className="text-sm font-medium">{timeFormat.format(run.created_at)}</span>
+        <span className="text-sm font-medium">{formatDateTime(run.created_at)}</span>
         <Indicator tone={status.tone}>{status.label}</Indicator>
       </div>
       <p className="text-muted-foreground text-xs">
@@ -71,7 +63,7 @@ function HistoryContent({ reportId }: { reportId: string }) {
   } = useFetchReportRuns(organisation.id, reportId);
 
   if (isPending) {
-    return <LoadingState label="Loading delivery history" variant="inline" />;
+    return <LoadingState label="Loading history" variant="inline" />;
   }
 
   if (isError) {
@@ -114,12 +106,12 @@ export function RunHistoryDialog({
     <Dialog open={Boolean(report)} onOpenChange={(open) => !open && onClose()}>
       <DialogContent className="sm:max-w-lg">
         <DialogHeader>
-          <DialogTitle>Delivery history</DialogTitle>
+          <DialogTitle>History</DialogTitle>
           <DialogDescription>
             The last 50 runs of &ldquo;{report?.name}&rdquo;, newest first.
           </DialogDescription>
         </DialogHeader>
-        <div className="max-h-[60vh] overflow-y-auto">
+        <div className="max-h-[60dvh] overflow-y-auto">
           {report && <HistoryContent reportId={report.id} />}
         </div>
       </DialogContent>

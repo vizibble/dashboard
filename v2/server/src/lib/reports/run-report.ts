@@ -4,6 +4,7 @@ import type { Job } from 'bullmq';
 import { sendComposedMessage, type EmailJob, type ReportRunJob } from '@/lib/email/email';
 import { renderReport } from '@/lib/reports/render-report';
 import { reconcileReportSchedules, removeReportSchedule } from '@/lib/reports/report-schedule';
+import { findCalendarQuery } from '@/models/organisation.models';
 import {
   findOrCreateJobRunQuery,
   findReportQuery,
@@ -12,7 +13,6 @@ import {
   updateRunQuery,
   type ReportDetailRow,
 } from '@/models/reports.models';
-import { findCalendarQuery } from '@/models/settings.models';
 
 function recipientsFor(report: ReportDetailRow, job: ReportRunJob) {
   if (job.trigger === 'test') {
@@ -50,7 +50,17 @@ export async function runReport(job: Job<EmailJob>, data: ReportRunJob) {
 
   const run = await runFor(job, data);
 
-  if (!run) {
+  // A redelivered job must not email the same report again.
+  if (!run || ['sent', 'failed', 'skipped'].includes(run.status)) {
+    return;
+  }
+  if (run.status === 'sending') {
+    await updateRunQuery(run.id, {
+      status: 'failed',
+      error: 'This may already have been sent. Check before sending again.',
+      finishedAt: new Date(),
+    });
+
     return;
   }
 
@@ -81,12 +91,9 @@ export async function runReport(job: Job<EmailJob>, data: ReportRunJob) {
     id: report.id,
     name: report.name,
     subject: data.trigger === 'test' ? `[Test] ${report.subject}` : report.subject,
-    emailTitle: report.emailTitle,
-    previewText: report.previewText,
+    message: report.message,
     period: report.period as ReportPeriod,
-    brandColor: report.brandColor,
-    footerText: report.footerText,
-    blocks: report.blocks,
+    dashboardId: report.dashboardId,
   });
 
   await updateRunQuery(run.id, {
@@ -95,14 +102,21 @@ export async function runReport(job: Job<EmailJob>, data: ReportRunJob) {
     periodTo: rendered.window.to,
     recipientCount: recipients.to.length + recipients.cc.length + recipients.bcc.length,
   });
-  await sendComposedMessage({
-    senderName: report.senderName,
-    ...recipients,
-    subject: rendered.subject,
-    html: rendered.html,
-    text: rendered.text,
-    attachments: rendered.attachments,
-  });
+  try {
+    await sendComposedMessage({
+      senderName: null,
+      ...recipients,
+      subject: rendered.subject,
+      html: rendered.html,
+      text: rendered.text,
+      manageUrl: rendered.manageUrl,
+      attachments: rendered.attachments,
+    });
+  } catch (error) {
+    // Not sent, so the retry may send it: only a run left at "sending" is in doubt.
+    await updateRunQuery(run.id, { status: 'rendering' });
+    throw error;
+  }
   await updateRunQuery(run.id, { status: 'sent', finishedAt: new Date() });
 }
 

@@ -46,11 +46,20 @@ export async function resolveReportWindow(
 
   const window = { from: new Date(row.from), to: new Date(row.to) };
 
-  return { ...window, label: windowLabel(window, timezone) };
+  return { ...window, label: windowLabel(window, timezone, dayStart) };
 }
 
 /** "Mon 3 Nov 2026" or "3 Nov – 9 Nov 2026", in the report's timezone. */
-function windowLabel({ from, to }: { from: Date; to: Date }, timezone: string) {
+function windowLabel(window: { from: Date; to: Date }, timezone: string, dayStart: string) {
+  // A production day starting at 06:00 is still one day, named by the date it starts on.
+  const [hours = 0, minutes = 0] = dayStart.split(':').map(Number);
+
+  const offset = (hours * 60 + minutes) * 60_000;
+
+  const from = new Date(window.from.getTime() - offset);
+
+  const to = new Date(window.to.getTime() - offset);
+
   // en-GB puts a comma after the weekday ("Mon, 16 Nov"); emails read better without it.
   const format = (date: Date) =>
     new Intl.DateTimeFormat('en-GB', {

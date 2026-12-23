@@ -1,5 +1,6 @@
 import { EnvelopeSimpleIcon, PlusIcon } from '@phosphor-icons/react';
 import { roleLabels } from '@vizibble/shared/permissions';
+import { useState } from 'react';
 
 import { useInvitationActions } from '@/app/pages/(organisation)/members/hooks/use-invitation-actions';
 import { useMemberAccess } from '@/app/pages/(organisation)/members/hooks/use-member-access';
@@ -7,10 +8,11 @@ import { useFetchInvitations } from '@/app/pages/(organisation)/members/hooks/us
 import { canResendInvitation } from '@/app/pages/(organisation)/members/lib/members';
 import type { Invitation } from '@/app/pages/(organisation)/members/types';
 import { primaryRole } from '@/app/pages/(organisation)/shared/lib/roles';
-import { DataTable, type DataTableColumn } from '@/app/shared/components/data-table';
+import { ConfirmDialog } from '@/app/shared/components/feedback/confirm-dialog';
+import { DataTable, type DataTableColumn } from '@/app/shared/components/table/data-table';
 import { Badge } from '@/app/shared/components/ui/badge';
 import { Button } from '@/app/shared/components/ui/button';
-import { formatDate } from '@/app/shared/utils/format-date';
+import { formatDate } from '@/app/shared/utils/time/format-date';
 
 type InvitationsSectionProps = {
   onInvite: () => void;
@@ -25,6 +27,8 @@ export function InvitationsSection({ onInvite }: InvitationsSectionProps) {
   const { data: invitations = [] } = useFetchInvitations(canManage);
 
   const { resend, cancel, isResending, isCancelling } = useInvitationActions();
+
+  const [revoking, setRevoking] = useState<Invitation | null>(null);
 
   const columns: DataTableColumn<Invitation>[] = [
     {
@@ -67,9 +71,9 @@ export function InvitationsSection({ onInvite }: InvitationsSectionProps) {
               size="sm"
               className="text-destructive"
               disabled={isCancelling}
-              onClick={() => void cancel(invitation)}
+              onClick={() => setRevoking(invitation)}
             >
-              Cancel
+              Cancel invitation
             </Button>
           )}
         </div>
@@ -82,7 +86,7 @@ export function InvitationsSection({ onInvite }: InvitationsSectionProps) {
   }
 
   return (
-    <section aria-labelledby="pending-invitations" className="bg-card overflow-hidden rounded-lg border">
+    <section aria-labelledby="pending-invitations" className="surface overflow-hidden">
       <header className="flex items-center justify-between gap-2 border-b px-4 py-2.5">
         <h2 id="pending-invitations" className="text-sm font-semibold">
           Pending invitations{' '}
@@ -102,6 +106,21 @@ export function InvitationsSection({ onInvite }: InvitationsSectionProps) {
       ) : (
         <DataTable columns={columns} rows={invitations} getRowId={(invitation) => invitation.id} />
       )}
+      <ConfirmDialog
+        open={revoking !== null}
+        onClose={() => setRevoking(null)}
+        onConfirm={() => {
+          if (revoking) {
+            void cancel(revoking).then(() => setRevoking(null));
+          }
+        }}
+        title="Cancel invitation?"
+        description={`${revoking?.email ?? 'This person'} will no longer be able to join with this invitation.`}
+        confirmLabel="Cancel invitation"
+        cancelLabel="Keep it"
+        destructive
+        isPending={isCancelling}
+      />
     </section>
   );
 }

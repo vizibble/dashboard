@@ -9,6 +9,7 @@ import {
   queryPublicDashboard,
   runAnalytics,
 } from '@/app/pages/dashboards/shared/api';
+import { targetIds } from '@/app/pages/dashboards/shared/lib/dashboard-target';
 import type {
   AnalyticsQuery,
   DashboardTarget,
@@ -22,7 +23,8 @@ export const dashboardQueries = {
   list: (organisationId: string, target: DashboardTarget) =>
     queryOptions({
       queryKey: [...dashboardQueries.lists(organisationId), target] as const,
-      queryFn: ({ signal }) => getDashboards(organisationId, target, signal),
+      queryFn: ({ signal }) =>
+        getDashboards(organisationId, { scope: target.scope, ...targetIds(target) }, signal),
     }),
   detail: (organisationId: string, dashboardId: string) =>
     queryOptions({

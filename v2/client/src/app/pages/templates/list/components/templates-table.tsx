@@ -3,8 +3,8 @@ import { Link } from 'react-router-dom';
 
 import { useTemplateActions } from '@/app/pages/templates/shared/hooks/use-template-actions';
 import type { TemplateSummary } from '@/app/pages/templates/shared/types';
-import { DataTable, type DataTableColumn } from '@/app/shared/components/data-table';
-import { RowActions } from '@/app/shared/components/row-actions';
+import { DataTable, type DataTableColumn } from '@/app/shared/components/table/data-table';
+import { RowActions } from '@/app/shared/components/table/row-actions';
 
 export function TemplatesTable({ templates }: { templates: TemplateSummary[] }) {
   const { openEdit, openParameters, openDelete, can } = useTemplateActions();
@@ -31,14 +31,14 @@ export function TemplatesTable({ templates }: { templates: TemplateSummary[] }) 
     },
     {
       id: 'devices',
-      header: 'Devices',
+      header: 'Machines',
       className: 'w-24 text-right tabular-nums',
       cell: (template) => <CountCell value={template.device_count} />,
     },
     {
       id: 'parameters',
-      header: 'Parameters',
-      className: 'w-28 text-right tabular-nums',
+      header: 'Fields',
+      className: 'w-28 text-right tabular-nums max-sm:hidden',
       cell: (template) => <CountCell value={template.parameter_count} />,
     },
     {
@@ -57,7 +57,7 @@ export function TemplatesTable({ templates }: { templates: TemplateSummary[] }) 
             },
             can.update && {
               key: 'parameters',
-              label: 'Edit readings',
+              label: 'Edit fields',
               icon: <SlidersHorizontalIcon size={14} />,
               onClick: () => openParameters(template.id),
             },

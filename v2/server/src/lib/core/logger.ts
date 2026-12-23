@@ -6,6 +6,8 @@ export type LogContext = {
   correlationId?: string;
   channel?: 'mcp' | 'whatsapp' | 'system';
   conversationId?: string;
+  /** The tool being run, sent to the main server so its audit trail can name it. */
+  tool?: string;
   userId?: string;
   organisationId?: string;
 };

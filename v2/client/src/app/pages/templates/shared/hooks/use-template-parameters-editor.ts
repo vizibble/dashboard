@@ -6,7 +6,7 @@ import { useFetchTemplate } from '@/app/pages/templates/shared/hooks/use-templat
 import { countRemovedParameters, toParameterInput } from '@/app/pages/templates/shared/lib/parameters';
 import type { TemplateParameterInput } from '@/app/pages/templates/shared/types';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 import { pluralise } from '@/app/shared/utils/pluralise';
 
 /** Loads a template's parameters into local state while the dialog is open and saves the edited list. */
@@ -46,11 +46,11 @@ export function useTemplateParametersEditor(templateId: string | undefined, onSa
       let description: string | undefined;
 
       if (template.device_count > 0) {
-        description = `${pluralise(template.device_count, 'device')} now use the updated parameters.`;
+        description = `${pluralise(template.device_count, 'machine uses', 'machines use')} these fields now.`;
       }
-      toast({ variant: 'success', title: 'Parameters saved', description });
+      toast({ variant: 'success', title: 'Fields saved', description });
     } catch (cause: unknown) {
-      setError(getErrorMessage(cause, "Couldn't save parameters."));
+      setError(getErrorMessage(cause, "Couldn't save fields."));
     }
   };
 

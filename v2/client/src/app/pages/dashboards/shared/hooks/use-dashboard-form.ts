@@ -15,7 +15,7 @@ import {
 } from '@/app/pages/dashboards/shared/lib/dashboard-form';
 import type { DashboardDetail, DashboardTarget } from '@/app/pages/dashboards/shared/types';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 type UseDashboardFormOptions = {
   target: DashboardTarget;
@@ -47,7 +47,7 @@ export function useDashboardForm({ target, existing, isFirst, onClose, onCreated
         dashboardId: existing.id,
         values: toDashboardInput(values),
       });
-      toast({ variant: 'success', title: 'Dashboard updated' });
+      toast({ variant: 'success', title: 'Dashboard saved' });
       onClose();
 
       return;

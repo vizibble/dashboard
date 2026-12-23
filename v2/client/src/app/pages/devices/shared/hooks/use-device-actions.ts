@@ -1,13 +1,12 @@
 import { usePermissions } from '@/app/pages/(organisation)/shared/hooks/use-permission';
 import { useUrlDialog } from '@/app/shared/hooks/use-url-dialog';
 
-const ACTIONS = ['create', 'edit', 'delete', 'rotate-key'] as const;
+const ACTIONS = ['create', 'edit', 'delete'] as const;
 
 const ACTION_PERMISSION = {
   create: 'create',
   edit: 'update',
   delete: 'delete',
-  'rotate-key': 'update',
 } as const;
 
 /** Device permissions and which device dialog is open. */
@@ -33,7 +32,6 @@ export function useDeviceActions() {
     openCreate: (locationId?: string) => open('create', locationId),
     openEdit: (deviceId: string) => open('edit', deviceId),
     openDelete: (deviceId: string) => open('delete', deviceId),
-    openRotateKey: (deviceId: string) => open('rotate-key', deviceId),
     closeDialog: close,
   };
 }

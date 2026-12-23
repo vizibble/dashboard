@@ -47,6 +47,16 @@
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
   --color-card: var(--card);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --color-tint-cyan: var(--tint-cyan);
+  --color-tint-cyan-foreground: var(--tint-cyan-fg);
+  --color-tint-green: var(--tint-green);
+  --color-tint-green-foreground: var(--tint-green-fg);
+  --color-tint-amber: var(--tint-amber);
+  --color-tint-amber-foreground: var(--tint-amber-fg);
+  --color-tint-lilac: var(--tint-lilac);
+  --color-tint-lilac-foreground: var(--tint-lilac-fg);
   --radius-sm: calc(var(--radius) - 4px);
   --radius-md: calc(var(--radius) - 2px);
   --radius-lg: var(--radius);
@@ -61,10 +71,10 @@
  */
 
 :root {
-  --radius: 0.625rem;
+  --radius: 1rem;
 
   /* Base surfaces and text */
-  --background: oklch(0.99 0 0);
+  --background: #e6ebee;
   --foreground: oklch(0.2 0.012 252);
 
   --card: oklch(1 0 0);
@@ -78,11 +88,11 @@
   --primary-foreground: #ffffff;
 
   /* Secondary */
-  --secondary: oklch(0.96 0.004 252);
+  --secondary: #f2f6f8;
   --secondary-foreground: oklch(0.27 0.012 252);
 
   /* Muted content */
-  --muted: oklch(0.96 0.004 252);
+  --muted: #f2f6f8;
   --muted-foreground: oklch(0.46 0.012 252);
 
   /* Light cyan selection and hover */
@@ -94,8 +104,8 @@
   --destructive-foreground: oklch(0.96 0.004 252);
 
   /* Borders, inputs and focus */
-  --border: oklch(0.91 0.007 252);
-  --input: oklch(0.91 0.007 252);
+  --border: #e1e8ec;
+  --input: #dbe3e8;
   --ring: #3fafd5;
 
   /* Charts */
@@ -105,14 +115,34 @@
   --chart-4: oklch(0.62 0.18 35);
   --chart-5: oklch(0.55 0.13 340);
 
+  /* Frosted surfaces (cards, panels, nav) floating over the tinted page */
+  --surface: rgb(255 255 255 / 0.72);
+  --surface-strong: rgb(255 255 255 / 0.9);
+  --surface-edge: rgb(255 255 255 / 0.85);
+  --surface-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9), 0 1px 2px rgb(15 27 34 / 0.03),
+    0 8px 24px -12px rgb(15 27 34 / 0.12);
+  --app-glow-1: rgb(63 175 213 / 0.16);
+  --app-glow-2: rgb(167 139 250 / 0.12);
+
+  /* Pastel tints for highlight cards and pills */
+  --tint-cyan: #dff2f9;
+  --tint-cyan-fg: #176580;
+  --tint-green: #d9f5d6;
+  --tint-green-fg: #2f6b2a;
+  --tint-amber: #fdf0d5;
+  --tint-amber-fg: #8a5a10;
+  --tint-lilac: #ece6fd;
+  --tint-lilac-fg: #5b3fb0;
+
   /* Sidebar */
-  --sidebar: oklch(0.99 0 0);
-  --sidebar-foreground: oklch(0.23 0.012 252);
+  --sidebar: #0f1b22;
+  --sidebar-foreground: #8fa3ae;
   --sidebar-primary: #3fafd5;
   --sidebar-primary-foreground: #ffffff;
-  --sidebar-accent: #e6f5fa;
-  --sidebar-accent-foreground: #176580;
-  --sidebar-border: oklch(0.91 0.007 252);
+  --sidebar-accent: #1c2b34;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #24343e;
   --sidebar-ring: #3fafd5;
 
   /* Healthy */
@@ -179,13 +209,29 @@
   --chart-4: oklch(0.7 0.18 35);
   --chart-5: oklch(0.68 0.13 340);
 
+  --surface: oklch(0.2 0.01 252 / 0.72);
+  --surface-strong: oklch(0.22 0.01 252 / 0.92);
+  --surface-edge: oklch(1 0 0 / 0.07);
+  --surface-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  --app-glow-1: rgb(63 175 213 / 0.12);
+  --app-glow-2: rgb(167 139 250 / 0.08);
+
+  --tint-cyan: #173744;
+  --tint-cyan-fg: #8adbf2;
+  --tint-green: oklch(0.27 0.05 145);
+  --tint-green-fg: oklch(0.86 0.1 145);
+  --tint-amber: oklch(0.28 0.05 75);
+  --tint-amber-fg: oklch(0.9 0.1 75);
+  --tint-lilac: oklch(0.28 0.06 290);
+  --tint-lilac-fg: oklch(0.86 0.08 290);
+
   /* Sidebar */
-  --sidebar: oklch(0.16 0.01 252);
+  --sidebar: oklch(0.11 0.008 252);
   --sidebar-foreground: oklch(0.92 0.006 252);
   --sidebar-primary: #3fafd5;
   --sidebar-primary-foreground: #082f3b;
-  --sidebar-accent: #173744;
-  --sidebar-accent-foreground: #8adbf2;
+  --sidebar-accent: oklch(0.22 0.01 252);
+  --sidebar-accent-foreground: #ffffff;
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: #3fafd5;
 
@@ -266,7 +312,7 @@
 
 :root {
   /* Bottom tab bar on phones, including the home-indicator inset. Pages and sticky footers clear it. */
-  --mobile-nav-height: calc(3.75rem + env(safe-area-inset-bottom));
+  --mobile-nav-height: calc(4.75rem + env(safe-area-inset-bottom));
 
   --motion-press: 90ms;
   --motion-fast: 150ms;
@@ -296,6 +342,47 @@
     animation-duration: 0.01ms !important;
     animation-iteration-count: 1 !important;
     transition-duration: 0.01ms !important;
+  }
+}
+
+/* Page backdrop: soft brand and lilac glows, so frosted surfaces have something to blur. */
+@utility bg-app {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(60rem 40rem at 85% -10%, var(--app-glow-1), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 110%, var(--app-glow-2), transparent 60%);
+  background-attachment: fixed;
+}
+
+/*
+ * Card surface: translucent fill over the page glows, a light rim and a soft long shadow. No blur:
+ * over a smooth gradient it looks the same and costs a re-blur per card on every scroll frame.
+ */
+@utility surface {
+  background-color: var(--surface);
+  border: 1px solid var(--surface-edge);
+  border-radius: 1.25rem;
+  box-shadow: var(--surface-shadow);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--card);
+  }
+}
+
+/* Frosted glass for the few things that float over scrolling content (nav bars). */
+@utility glass {
+  background-color: var(--surface);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: var(--surface-strong);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
   }
 }
 
@@ -486,6 +573,11 @@
 @layer base {
   * {
     @apply border-border outline-ring/50;
+  }
+
+  /* Keep centred layouts from shifting sideways when a page gains or loses its scrollbar. */
+  html {
+    scrollbar-gutter: stable;
   }
 
   h1,

@@ -1,12 +1,13 @@
 import { usePermissions } from '@/app/pages/(organisation)/shared/hooks/use-permission';
 import { useUrlDialog } from '@/app/shared/hooks/use-url-dialog';
 
-const ACTIONS = ['create', 'edit', 'parameters', 'delete'] as const;
+const ACTIONS = ['create', 'edit', 'parameters', 'rule', 'delete'] as const;
 
 const ACTION_PERMISSION = {
   create: 'create',
   edit: 'update',
   parameters: 'update',
+  rule: 'update',
   delete: 'delete',
 } as const;
 
@@ -32,6 +33,7 @@ export function useTemplateActions() {
     openCreate: () => open('create'),
     openEdit: (templateId: string) => open('edit', templateId),
     openParameters: (templateId: string) => open('parameters', templateId),
+    openRule: (templateId: string) => open('rule', templateId),
     openDelete: (templateId: string) => open('delete', templateId),
     closeDialog: close,
   };

@@ -1,7 +1,7 @@
 import { ParameterLabel } from '@/app/pages/templates/shared/components/parameter-label';
-import { DATA_TYPE_LABELS } from '@/app/pages/templates/shared/lib/parameters';
+import { DATA_TYPE_LABELS, describeRunRule } from '@/app/pages/templates/shared/lib/parameters';
 import type { TemplateParameter } from '@/app/pages/templates/shared/types';
-import { DataTable, type DataTableColumn } from '@/app/shared/components/data-table';
+import { DataTable, type DataTableColumn } from '@/app/shared/components/table/data-table';
 import { Badge } from '@/app/shared/components/ui/badge';
 import { PencilSimpleIcon, SlidersHorizontalIcon, TrashIcon } from '@phosphor-icons/react';
 import { useCallback } from 'react';
@@ -22,14 +22,14 @@ import { Button } from '@/app/shared/components/ui/button';
 const PARAMETER_COLUMNS: DataTableColumn<TemplateParameter>[] = [
   {
     id: 'parameter',
-    header: 'Parameter',
+    header: 'Name',
     cell: (parameter) => (
       <ParameterLabel label={parameter.label} symbol={parameter.symbol} unit={parameter.unit} />
     ),
   },
   {
     id: 'key',
-    header: 'Telemetry key',
+    header: 'Machine key',
     className: 'font-mono text-xs text-muted-foreground',
     cell: (parameter) => parameter.key,
   },
@@ -46,7 +46,11 @@ const PARAMETER_COLUMNS: DataTableColumn<TemplateParameter>[] = [
 ];
 
 export function TemplateDetails({ template }: { template: Template }) {
-  const { openEdit, openDelete, openParameters, can } = useTemplateActions();
+  const { openEdit, openDelete, openParameters, openRule, can } = useTemplateActions();
+
+  const readings = template.parameters.filter((parameter) => parameter.kind !== 'context');
+
+  const jobDetails = template.parameters.filter((parameter) => parameter.kind === 'context');
 
   const menu: PageMenuItem[] = [];
 
@@ -76,35 +80,55 @@ export function TemplateDetails({ template }: { template: Template }) {
         actions={
           can.update && (
             <Button size="sm" onClick={() => openParameters(template.id)}>
-              <SlidersHorizontalIcon /> Edit readings
+              <SlidersHorizontalIcon /> Edit fields
             </Button>
           )
         }
       />
 
       <FormView>
-        <FormSection title={`Parameters (${template.parameters.length})`} columns={1}>
-          {template.parameters.length === 0 ? (
+        <FormSection title={`Machine readings (${readings.length})`} columns={1}>
+          {readings.length === 0 ? (
             <EmptyState
               title="No readings yet"
-              description="Add the readings devices of this type send."
+              description="Add what these machines send automatically."
               action={
                 can.update ? (
                   <Button size="sm" onClick={() => openParameters(template.id)}>
-                    Add parameters
+                    Add fields
                   </Button>
                 ) : undefined
               }
             />
           ) : (
-            <div className="border-border bg-card overflow-hidden rounded-lg border shadow-xs">
+            <div className="overflow-hidden">
+              <DataTable columns={PARAMETER_COLUMNS} rows={readings} getRowId={(parameter) => parameter.id} />
+            </div>
+          )}
+        </FormSection>
+        {jobDetails.length > 0 && (
+          <FormSection title={`Job details (${jobDetails.length})`} columns={1}>
+            <div className="overflow-hidden">
               <DataTable
                 columns={PARAMETER_COLUMNS}
-                rows={template.parameters}
+                rows={jobDetails}
                 getRowId={(parameter) => parameter.id}
               />
             </div>
-          )}
+          </FormSection>
+        )}
+        <FormSection
+          title="When is it running?"
+          columns={1}
+          actions={
+            can.update && (
+              <Button size="sm" variant="outline" onClick={() => openRule(template.id)}>
+                {template.run_rule ? 'Change' : 'Set up'}
+              </Button>
+            )
+          }
+        >
+          <p className="text-muted-foreground text-sm">{describeRunRule(template)}</p>
         </FormSection>
       </FormView>
 
@@ -138,8 +162,8 @@ function TemplateDevicesSection({ templateId }: { templateId: string }) {
       onRetry={() => void refetch()}
       getSubtitle={getSpotPath}
       empty={{
-        title: 'No devices use this template',
-        description: 'Devices registered with this template will appear here.',
+        title: 'No machines use this template',
+        description: 'Machines registered with this template will appear here.',
       }}
     />
   );

@@ -2,13 +2,14 @@ import { routes } from '@vizibble/shared/routes';
 import { Router } from 'express';
 
 import {
-  createMetricDefinitionController,
+  createParameterController,
   createTemplateController,
   deleteTemplateController,
   getTemplateController,
-  listMetricDefinitionsController,
+  listParametersController,
   listTemplatesController,
   replaceTemplateParametersController,
+  updateParameterController,
   updateTemplateController,
 } from '@/controllers/templates.controllers';
 import { requirePermission } from '@/lib/auth/permissions';
@@ -37,7 +38,12 @@ templatesRouter
 
 // Catalogue of telemetry parameters users pick from when building templates.
 templatesRouter
-  .route(routes.metricDefinitions.collection)
+  .route(routes.parameters.collection)
   .all(requireUser, requireOrganisationMember)
-  .get(requirePermission({ template: ['read'] }), listMetricDefinitionsController)
-  .post(requirePermission({ template: ['create'] }), createMetricDefinitionController);
+  .get(requirePermission({ template: ['read'] }), listParametersController)
+  .post(requirePermission({ template: ['create'] }), createParameterController);
+
+templatesRouter
+  .route(routes.parameters.item)
+  .all(requireUser, requireOrganisationMember)
+  .patch(requirePermission({ template: ['update'] }), updateParameterController);

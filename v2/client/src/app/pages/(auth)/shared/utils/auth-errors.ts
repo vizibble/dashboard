@@ -1,4 +1,4 @@
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 type AuthError = { status?: number };
 

@@ -14,7 +14,7 @@ import {
   CardHeader,
   CardTitle,
 } from '@/app/shared/components/ui/card';
-import { friendlyMessage, getErrorMessage, UserMessageError } from '@/app/shared/utils/error-message';
+import { friendlyMessage, getErrorMessage, UserMessageError } from '@/app/shared/utils/api/error-message';
 import { pluralise } from '@/app/shared/utils/pluralise';
 
 const SCOPE_DESCRIPTIONS: Record<string, string> = {
@@ -112,7 +112,7 @@ export function OAuthConsentPage() {
   const applicationName = client.client_name ?? 'Unknown application';
 
   return (
-    <main className="bg-background flex min-h-svh items-center justify-center px-4 py-10">
+    <main className="bg-app flex min-h-svh items-center justify-center px-4 py-10">
       <div className="w-full max-w-110">
         <Card className="gap-0 overflow-hidden">
           <CardHeader className="space-y-2 border-b px-6 py-5">

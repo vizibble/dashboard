@@ -3,7 +3,6 @@ import type {
   AlertEventKind,
   AlertFrequency,
   AlertOperator,
-  AlertSeverity,
 } from '@vizibble/shared/alerts';
 
 import { renderAlertEmail, type AlertEmailRule } from '@/lib/alerts/alert-email';
@@ -25,8 +24,7 @@ import {
   type CheckedPeriod,
 } from '@/models/alerts.models';
 import { discoverMetricsQuery } from '@/models/analytics.models';
-import { findOrganisationNameQuery } from '@/models/organisation.models';
-import { findCalendarQuery } from '@/models/settings.models';
+import { findCalendarQuery, findOrganisationBrandingQuery } from '@/models/organisation.models';
 
 export function alertUrl(ruleId: string) {
   return new URL(`/alerts/${ruleId}`, env.FRONTEND_URL).toString();
@@ -34,11 +32,10 @@ export function alertUrl(ruleId: string) {
 
 /** The rule as the email and its wording need it. */
 export function emailRuleOf(
-  rule: Pick<AlertRuleRow, 'name' | 'severity' | 'operator' | 'threshold' | 'frequency' | 'calculation'>,
+  rule: Pick<AlertRuleRow, 'name' | 'operator' | 'threshold' | 'frequency' | 'calculation'>,
 ): AlertEmailRule {
   return {
     name: rule.name,
-    severity: rule.severity as AlertSeverity,
     operator: rule.operator as AlertOperator,
     threshold: Number(rule.threshold),
     frequency: rule.frequency as AlertFrequency,
@@ -140,9 +137,9 @@ async function sendNotification(data: Extract<AlertJob, { type: 'alert-notify' }
 
   const deviceIds = events.flatMap((event) => (event.deviceId ? [event.deviceId] : []));
 
-  const [calendar, organisationName, metric] = await Promise.all([
+  const [calendar, organisation, metric] = await Promise.all([
     findCalendarQuery(rule.organizationId),
-    findOrganisationNameQuery(rule.organizationId),
+    findOrganisationBrandingQuery(rule.organizationId),
     metricLabelOf(rule.metricKey ?? '', deviceIds),
   ]);
 
@@ -156,7 +153,9 @@ async function sendNotification(data: Extract<AlertJob, { type: 'alert-notify' }
     })),
     checkedAt: first.occurredAt,
     period: first.periodFrom && first.periodTo ? { from: first.periodFrom, to: first.periodTo } : null,
-    organisationName,
+    organisationName: organisation.name,
+    organisationLogo: organisation.logo,
+    organisationEmailLogo: organisation.emailLogo,
     timezone: calendar.timezone,
     alertUrl: alertUrl(rule.id),
   });
@@ -169,6 +168,7 @@ async function sendNotification(data: Extract<AlertJob, { type: 'alert-notify' }
     subject: email.subject,
     html: email.html,
     text: email.text,
+    manageUrl: alertUrl(rule.id),
     attachments: [],
   });
   await markEventsNotifiedQuery(events.map((event) => event.id));

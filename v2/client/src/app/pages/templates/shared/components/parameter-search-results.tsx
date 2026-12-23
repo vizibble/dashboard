@@ -4,7 +4,7 @@ import { useEffect, useRef } from 'react';
 import { ParameterLabel } from '@/app/pages/templates/shared/components/parameter-label';
 import { useParameterSearchContext } from '@/app/pages/templates/shared/context/parameter-search-context';
 import { PARAMETER_RESULTS_ID, parameterOptionId } from '@/app/pages/templates/shared/lib/parameters';
-import type { MetricDefinition } from '@/app/pages/templates/shared/types';
+import type { Parameter } from '@/app/pages/templates/shared/types';
 import { Spinner } from '@/app/shared/components/ui/spinner';
 import { cn } from '@/app/shared/utils/cn';
 
@@ -35,9 +35,9 @@ export function ParameterSearchResults() {
       ref={listRef}
       id={PARAMETER_RESULTS_ID}
       role="listbox"
-      aria-label="Available readings"
+      aria-label="Available fields"
       aria-busy={isPending}
-      className="border-border/80 bg-popover text-popover-foreground absolute top-full z-50 mt-1.5 max-h-64 overflow-y-auto rounded-lg border shadow-xl ring-1 ring-black/5 dark:ring-white/10 inset-x-0"
+      className="border-border/80 bg-popover text-popover-foreground absolute inset-x-0 top-full z-50 mt-1.5 max-h-64 overflow-y-auto rounded-lg border shadow-xl ring-1 ring-black/5 dark:ring-white/10"
     >
       {isPending ? (
         <div className="text-muted-foreground flex items-center justify-center gap-2.5 py-8 text-sm">
@@ -50,14 +50,14 @@ export function ParameterSearchResults() {
             <DefinitionOption key={definition.id} definition={definition} index={index} />
           ))}
 
-          {results.length === 0 && <CustomParameterOption />}
+          {listbox.canCreate && <CustomParameterOption />}
         </div>
       )}
     </div>
   );
 }
 
-function DefinitionOption({ definition, index }: { definition: MetricDefinition; index: number }) {
+function DefinitionOption({ definition, index }: { definition: Parameter; index: number }) {
   const { listbox, disabled } = useParameterSearchContext();
 
   const isHighlighted = index === listbox.highlightedIndex;
@@ -79,7 +79,7 @@ function DefinitionOption({ definition, index }: { definition: MetricDefinition;
       <ParameterLabel
         label={definition.label}
         symbol={definition.symbol}
-        unit={definition.unit}
+        unit={definition.kind === 'context' ? 'Job detail' : definition.unit}
         className="flex-1"
       />
 
@@ -94,11 +94,13 @@ function DefinitionOption({ definition, index }: { definition: MetricDefinition;
 function CustomParameterOption() {
   const { listbox, disabled } = useParameterSearchContext();
 
-  const isHighlighted = listbox.highlightedIndex === 0;
+  const index = listbox.results.length;
+
+  const isHighlighted = listbox.highlightedIndex === index;
 
   return (
     <button
-      id={parameterOptionId(0)}
+      id={parameterOptionId(index)}
       type="button"
       role="option"
       aria-selected={isHighlighted}
@@ -113,8 +115,8 @@ function CustomParameterOption() {
       <span className="flex items-center gap-2">
         <PlusIcon size={14} weight="bold" aria-hidden="true" />
         <span>
-          Add <span className="text-foreground font-semibold">&ldquo;{listbox.query}&rdquo;</span> as custom
-          parameter
+          Add <span className="text-foreground font-semibold">&ldquo;{listbox.query}&rdquo;</span> as a new
+          field
         </span>
       </span>
 

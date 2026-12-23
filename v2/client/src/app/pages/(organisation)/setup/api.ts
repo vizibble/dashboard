@@ -1,7 +1,7 @@
 import { authClient, unwrap } from '@/app/pages/(auth)/client';
 import type { OrganisationFormValues } from '@/app/pages/(organisation)/setup/schemas/organisation-setup-schema';
 import type { LocationSuggestion, PhotonFeature } from '@/app/pages/(organisation)/setup/types';
-import { UserMessageError } from '@/app/shared/utils/error-message';
+import { UserMessageError } from '@/app/shared/utils/api/error-message';
 
 /** Whether a slug is free. A taken slug is an expected answer, not a failure. */
 export async function checkSlugAvailability(slug: string): Promise<boolean> {

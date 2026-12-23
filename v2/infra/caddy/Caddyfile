@@ -32,15 +32,21 @@
 	handle {
 		root * /srv
 
-		# bun inlines content hashes into filenames
-		@hashed path_regexp \.(js|css|png|jpg|svg|woff2?)$
-		header @hashed Cache-Control "public, max-age=31536000, immutable"
+		# bun inlines content hashes into filenames. A missing asset must 404 (never fall back to
+		# index.html), or the browser caches HTML as a script after a deploy.
+		@hashed path_regexp \.(js|css|png|jpg|webp|svg|woff2?)$
+		handle @hashed {
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
 
-		# html entry point must always revalidate
-		@html path / /index.html
-		header @html Cache-Control "no-cache"
+		handle {
+			# html entry point must always revalidate
+			@html path / /index.html
+			header @html Cache-Control "no-cache"
 
-		try_files {path} /index.html
-		file_server
+			try_files {path} /index.html
+			file_server
+		}
 	}
 }

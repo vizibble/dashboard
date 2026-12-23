@@ -28,7 +28,7 @@ import {
 } from '@/models/dashboards.models';
 import { findDeviceQuery } from '@/models/devices.models';
 import { findLocationQuery } from '@/models/locations.models';
-import { findCalendarQuery } from '@/models/settings.models';
+import { findCalendarQuery } from '@/models/organisation.models';
 import { findTemplateQuery } from '@/models/templates.models';
 import {
   analyticsBatchResultSchema,
@@ -178,7 +178,7 @@ export async function createDashboardController(req: Request, res: Response) {
     throw new ApiError(400, 'Location must belong to this organisation');
   }
   if (values.device_id && !(await findDeviceQuery(values.device_id, organisationId))) {
-    throw new ApiError(400, 'Device must belong to this organisation');
+    throw new ApiError(400, 'Machine must belong to this organisation');
   }
   if (values.template_id && !(await findTemplateQuery(values.template_id, organisationId))) {
     throw new ApiError(400, 'Template must belong to this organisation');
@@ -263,10 +263,6 @@ export async function deleteDashboardController(req: Request, res: Response) {
 /**
  * Checks sources belong to the organisation and the parameter exists on at least one
  * device in the widget's scope with a type the visualisation can draw.
- *
- * For multi-metric widgets each alias is validated independently; a formula widget
- * skips the aggregation-compatibility check since derived values aren't constrained
- * by the underlying type the same way a single metric is.
  */
 async function validateWidget(dashboard: DashboardRow, values: WidgetInput) {
   const sources = values.sources ?? [];
@@ -296,20 +292,14 @@ async function validateWidget(dashboard: DashboardRow, values: WidgetInput) {
   if (values.metric_key && values.aggregation) {
     keysToCheck.push({ key: values.metric_key, aggregation: values.aggregation });
   }
-  for (const m of values.metrics ?? []) {
-    keysToCheck.push({ key: m.metric_key, aggregation: m.aggregation });
-  }
 
   for (const { key, aggregation } of keysToCheck) {
     const metric = discoveredMetrics.find((row) => row.key === key);
 
     if (!metric) {
-      throw new ApiError(400, "No device in this widget's scope records the chosen parameter");
+      throw new ApiError(400, "No machine in this widget's scope records the chosen parameter");
     }
-    // Skip the compatibility check for formula widgets — the formula result
-    // may differ in data type from its inputs, and the user chose the type.
     if (
-      !values.formula &&
       !isCompatible(
         values.type,
         metric.data_type as MetricDataType,
@@ -350,8 +340,6 @@ function widgetColumns(values: WidgetInput): WidgetValues {
     timeTo: custom && values.time_to ? new Date(values.time_to) : null,
     latitudeMetric: values.type === 'map' ? (values.latitude_metric ?? null) : null,
     longitudeMetric: values.type === 'map' ? (values.longitude_metric ?? null) : null,
-    formula: values.formula ?? null,
-    unitOverride: values.unit_override ?? null,
     decimals: values.decimals ?? null,
     showUnit: values.show_unit ?? true,
     showLegend: values.show_legend ?? true,
@@ -540,10 +528,7 @@ function widgetQueries(
           // The API serialises these as Date; the query builder expects ISO strings.
           time_from: widget.time_from?.toISOString() ?? null,
           time_to: widget.time_to?.toISOString() ?? null,
-          // `metric_key` and `aggregation` are nullable in multi-metric widgets; fall
-          // back to the first alias so the query is always structurally valid.
-          metric_key: widget.metric_key ?? widget.metrics?.[0]?.metric_key,
-          aggregation: widget.aggregation ?? widget.metrics?.[0]?.aggregation,
+          aggregation: widget.aggregation ?? undefined,
         },
         detail,
         filters,

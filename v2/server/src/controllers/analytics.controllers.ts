@@ -1,9 +1,14 @@
 import type { Request, Response } from 'express';
 
-import { OFFLINE_AFTER_SECONDS, resolveScope, runAnalyticsBatch } from '@/lib/analytics/analytics-engine';
+import {
+  deviceStatus,
+  OFFLINE_AFTER_SECONDS,
+  resolveScope,
+  runAnalyticsBatch,
+} from '@/lib/analytics/analytics-engine';
 import { body, parse, sendData, textParam } from '@/lib/core/http';
 import { discoverMetricsQuery } from '@/models/analytics.models';
-import { findCalendarQuery } from '@/models/settings.models';
+import { findCalendarQuery } from '@/models/organisation.models';
 import {
   analyticsBatchResultSchema,
   analyticsBatchSchema,
@@ -43,14 +48,6 @@ export async function discoverMetricsController(req: Request, res: Response) {
     200,
     discoveredMetricSchema.array(),
   );
-}
-
-export function deviceStatus(lastSeenAt: Date | null, now: number) {
-  if (!lastSeenAt) {
-    return 'never';
-  }
-
-  return now - lastSeenAt.getTime() <= OFFLINE_AFTER_SECONDS * 1000 ? 'online' : 'offline';
 }
 
 export async function listDeviceStatusController(req: Request, res: Response) {

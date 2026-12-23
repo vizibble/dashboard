@@ -6,7 +6,7 @@ import {
 } from '@vizibble/shared/dashboards';
 import { io, type Socket } from 'socket.io-client';
 
-import { API_BASE_URL } from '@/app/shared/utils/config';
+import { API_BASE_URL } from '@/app/shared/utils/api/config';
 
 type RealtimeSocket = Socket<ServerToClientEvents, ClientToServerEvents>;
 type NoticeListener = (notice: TelemetryNotice) => void;

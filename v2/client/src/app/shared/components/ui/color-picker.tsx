@@ -76,7 +76,7 @@ export function ColorPicker({
             onChange={onChange}
             prefixed
             aria-label={`${ariaLabel} hex code`}
-            className="border-input focus-visible:border-ring focus-visible:ring-ring/50 h-8 w-full min-w-0 rounded-md border bg-transparent px-2 font-mono text-sm uppercase outline-none focus-visible:ring-[3px]"
+            className="border-input focus-visible:border-ring focus-visible:ring-ring/50 bg-card/70 h-8 w-full min-w-0 rounded-xl border px-2 font-mono text-sm uppercase outline-none focus-visible:ring-[3px]"
           />
         </div>
         <div className="grid grid-cols-8 gap-1.5" role="group" aria-label="Suggested colours">

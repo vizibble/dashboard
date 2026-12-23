@@ -1,17 +1,18 @@
 import { bucketSizes, timeRanges } from '@vizibble/shared/dashboards';
 
-import { CheckboxField, DateTimeField } from '@/app/pages/dashboards/shared/components/fields/form-fields';
 import { WidgetSourceFields } from '@/app/pages/dashboards/shared/components/widget-editor/widget-source-fields';
 import type { WidgetEditor } from '@/app/pages/dashboards/shared/hooks/use-widget-editor';
 import { availableTimeRanges } from '@/app/pages/dashboards/shared/lib/dashboard-filters';
+import { AGGREGATION_LABELS, BUCKET_SIZE_LABELS } from '@/app/pages/dashboards/shared/lib/labels';
 import {
-  AGGREGATION_LABELS,
-  BUCKET_SIZE_LABELS,
-  TIME_RANGE_LABELS,
-} from '@/app/pages/dashboards/shared/lib/labels';
-import { canSplitByDevice, usesTimeIntervals } from '@/app/pages/dashboards/shared/lib/widget-capabilities';
+  canSplitByDevice,
+  isRuleType,
+  usesTimeIntervals,
+} from '@/app/pages/dashboards/shared/lib/widget-capabilities';
 import type { DashboardDetail } from '@/app/pages/dashboards/shared/types';
 import { useHasShifts } from '@/app/pages/settings/shared/hooks/use-has-shifts';
+import { CheckboxField } from '@/app/shared/components/builder/checkbox-field';
+import { DateTimeField } from '@/app/shared/components/forms/date-time-field';
 import { Field, FieldDescription, FieldLabel } from '@/app/shared/components/ui/field';
 import {
   Select,
@@ -21,6 +22,9 @@ import {
   SelectValue,
 } from '@/app/shared/components/ui/select';
 import { isOneOf } from '@/app/shared/utils/is-one-of';
+import { TIME_RANGE_LABELS } from '@/app/shared/utils/time/time-ranges';
+
+const FOLLOW_DASHBOARD = 'dashboard';
 
 type WidgetDataFieldsProps = Pick<
   WidgetEditor,
@@ -54,7 +58,7 @@ export function WidgetDataFields({
   const canSplit = canSplitByDevice(values.type) && (metric?.device_count ?? 0) > 1;
 
   return (
-    <div className="grid gap-4 sm:grid-cols-2">
+    <div className="grid gap-4">
       <WidgetSourceFields
         dashboard={dashboard}
         sourceMode={sourceMode}
@@ -67,13 +71,18 @@ export function WidgetDataFields({
         <Field>
           <FieldLabel htmlFor="widget-range">Time period</FieldLabel>
           <Select
-            value={values.time_range ?? ''}
-            onValueChange={(value) => isOneOf(timeRanges, value) && changeTimeRange(value)}
+            value={values.time_range ?? FOLLOW_DASHBOARD}
+            onValueChange={(value) =>
+              value === FOLLOW_DASHBOARD
+                ? changeTimeRange(null)
+                : isOneOf(timeRanges, value) && changeTimeRange(value)
+            }
           >
             <SelectTrigger id="widget-range" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
+              <SelectItem value={FOLLOW_DASHBOARD}>Same as dashboard</SelectItem>
               {availableTimeRanges(hasShifts, values.time_range).map((range) => (
                 <SelectItem key={range} value={range}>
                   {TIME_RANGE_LABELS[range]}
@@ -101,7 +110,7 @@ export function WidgetDataFields({
         </>
       )}
 
-      {aggregations.length > 1 && (
+      {aggregations.length > 1 && !isRuleType(values.type) && (
         <Field>
           <FieldLabel htmlFor="widget-aggregation">Calculation</FieldLabel>
           <Select
@@ -126,20 +135,18 @@ export function WidgetDataFields({
         <Field>
           <FieldLabel htmlFor="widget-interval">Time interval</FieldLabel>
           <Select
-            value={values.bucket_size === 'auto' ? '' : (values.bucket_size ?? '')}
+            value={values.bucket_size ?? 'auto'}
             onValueChange={(value) => isOneOf(bucketSizes, value) && set('bucket_size', value)}
           >
             <SelectTrigger id="widget-interval" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
-              {bucketSizes
-                .filter((size) => size !== 'auto')
-                .map((size) => (
-                  <SelectItem key={size} value={size}>
-                    {BUCKET_SIZE_LABELS[size]}
-                  </SelectItem>
-                ))}
+              {bucketSizes.map((size) => (
+                <SelectItem key={size} value={size}>
+                  {BUCKET_SIZE_LABELS[size]}
+                </SelectItem>
+              ))}
             </SelectContent>
           </Select>
           <FieldDescription>How readings are grouped along the time axis.</FieldDescription>
@@ -149,11 +156,10 @@ export function WidgetDataFields({
       {canSplit && (
         <CheckboxField
           id="widget-split"
-          className="self-end pb-2"
           checked={values.split_by_device ?? true}
           onCheckedChange={(checked) => set('split_by_device', checked)}
         >
-          {values.type === 'kpi' ? 'Separate value for each device' : 'Separate line for each device'}
+          {values.type === 'kpi' ? 'Separate value for each machine' : 'Separate line for each machine'}
         </CheckboxField>
       )}
     </div>

@@ -125,7 +125,7 @@ export function readChartTheme(): ChartTheme {
 /**
  * Overrides the alpha channel of a CSS colour.
  */
-export function withAlpha(color: string, alpha: number): string {
+function withAlpha(color: string, alpha: number): string {
   return toRgba(color, alpha);
 }
 
@@ -136,7 +136,8 @@ export const CHART_MOTION = {
   animation: true,
   animationDuration: 500,
   animationEasing: 'cubicOut',
-  animationDurationUpdate: 300,
+  // Live refreshes swap data in place; morphing every line each refresh reads as jitter.
+  animationDurationUpdate: 0,
   animationEasingUpdate: 'cubicOut',
 } as const;
 

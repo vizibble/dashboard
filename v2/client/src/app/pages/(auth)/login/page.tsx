@@ -8,7 +8,7 @@ import { useLogin } from '@/app/pages/(auth)/login/hooks/use-login';
 import { loginSchema, type LoginInput } from '@/app/pages/(auth)/login/schemas/login-schema';
 import { GoogleSignInButton } from '@/app/pages/(auth)/shared/components/google-sign-in-button';
 import { PasswordInput } from '@/app/pages/(auth)/shared/components/password-input';
-import { StatusBanner } from '@/app/shared/components/status-banner';
+import { StatusBanner } from '@/app/shared/components/feedback/status-banner';
 import { Spinner } from '@/app/shared/components/ui/spinner';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -46,16 +46,17 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'form'>)
 
       <GoogleSignInButton callbackURL={callbackURL} onError={setSubmitError} disabled={isSubmitting} />
 
-      <div className="relative flex items-center justify-center">
-        <div className="border-border w-full border-t" />
-        <span className="bg-background text-muted-foreground absolute px-3 text-xs tracking-wider uppercase">
-          Or continue with email
-        </span>
+      <div className="text-muted-foreground flex items-center gap-3 text-xs tracking-wider uppercase">
+        <div className="border-border flex-1 border-t" />
+        <span className="shrink-0">Or continue with email</span>
+        <div className="border-border flex-1 border-t" />
       </div>
 
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <FieldLabel htmlFor="email" required>
+            Email
+          </FieldLabel>
           <Input
             id="email"
             type="email"
@@ -74,7 +75,9 @@ export function LoginForm({ className, ...props }: React.ComponentProps<'form'>)
 
         <Field>
           <div className="flex items-center justify-between">
-            <FieldLabel htmlFor="password">Password</FieldLabel>
+            <FieldLabel htmlFor="password" required>
+              Password
+            </FieldLabel>
             <Link
               to="/forgot-password"
               className="text-muted-foreground hover:text-foreground text-xs underline-offset-4 transition-colors hover:underline"

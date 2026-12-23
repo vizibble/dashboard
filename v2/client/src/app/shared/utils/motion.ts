@@ -16,7 +16,7 @@ export const ease = {
   outBack: [0.34, 1.3, 0.64, 1],
 } as const;
 
-export const duration = {
+const duration = {
   instant: 0.1,
   fast: 0.15,
   normal: 0.2,

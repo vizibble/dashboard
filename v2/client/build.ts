@@ -10,6 +10,8 @@ const entrypoints = [...new Bun.Glob('src/**/*.html').scanSync()];
 const result = await Bun.build({
   entrypoints,
   outdir,
+  // Absolute asset URLs, so images still load on nested routes such as /organisation/setup.
+  publicPath: '/',
   plugins: [tailwind],
   loader: {
     '.png': 'file',

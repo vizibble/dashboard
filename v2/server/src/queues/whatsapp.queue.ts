@@ -11,6 +11,8 @@ export type InboundMessageJob = {
   from: string;
   type: string;
   text: string | null;
+  /** Set for voice notes. */
+  mediaId?: string;
   receivedAt: string;
 };
 

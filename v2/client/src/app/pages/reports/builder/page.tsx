@@ -16,14 +16,14 @@ function NewReport() {
 function ExistingReport({ reportId }: { reportId: string }) {
   const { organisation } = useOrganisationContext();
 
-  const { data: report, isPending, isError, refetch } = useFetchReport(organisation.id, reportId);
+  const { data: report, isPending, isError, error, refetch } = useFetchReport(organisation.id, reportId);
 
   if (isPending) {
     return <LoadingState label="Loading report" variant="fullscreen" />;
   }
 
   if (isError || !report) {
-    return <DetailNotFound entity="Report" back={BACK} onRetry={() => void refetch()} />;
+    return <DetailNotFound error={error} entity="Report" back={BACK} onRetry={() => void refetch()} />;
   }
 
   // Keyed by id so opening another report starts from its saved state.

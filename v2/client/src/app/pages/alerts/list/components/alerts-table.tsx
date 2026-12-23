@@ -10,13 +10,13 @@ import { describeAlertCondition } from '@vizibble/shared/alerts';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { useAlertDialogs, useAlertQuickActions } from '@/app/pages/alerts/shared/hooks/use-alert-actions';
-import { FREQUENCY_LABELS, SEVERITY_LABELS } from '@/app/pages/alerts/shared/lib/labels';
+import { FREQUENCY_LABELS } from '@/app/pages/alerts/shared/lib/labels';
 import type { AlertSummary } from '@/app/pages/alerts/shared/types';
-import { DataTable, type DataTableColumn } from '@/app/shared/components/data-table';
 import { Indicator } from '@/app/shared/components/layout/page-header';
-import { RowActions } from '@/app/shared/components/row-actions';
-import { formatDate } from '@/app/shared/utils/format-date';
+import { DataTable, type DataTableColumn } from '@/app/shared/components/table/data-table';
+import { RowActions } from '@/app/shared/components/table/row-actions';
 import { pluralise } from '@/app/shared/utils/pluralise';
+import { formatDate } from '@/app/shared/utils/time/format-date';
 
 function StatusCell({ alert }: { alert: AlertSummary }) {
   if (!alert.enabled) {
@@ -52,16 +52,6 @@ export function AlertsTable({ alerts }: { alerts: AlertSummary[] }) {
             {describeAlertCondition(alert, { label: alert.metric_key, unit: null })}
           </span>
         </div>
-      ),
-    },
-    {
-      id: 'severity',
-      header: 'Severity',
-      className: 'hidden sm:table-cell',
-      cell: (alert) => (
-        <Indicator tone={alert.severity === 'critical' ? 'red' : 'orange'}>
-          {SEVERITY_LABELS[alert.severity]}
-        </Indicator>
       ),
     },
     {

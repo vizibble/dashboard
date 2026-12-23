@@ -8,7 +8,7 @@ import { buildPath, routes } from '@vizibble/shared/routes';
 import { z } from 'zod';
 
 import type { AlertInput } from '@/app/pages/alerts/shared/types';
-import { api } from '@/app/shared/utils/api-request';
+import { api } from '@/app/shared/utils/api/api-request';
 
 export function getAlerts(organisationId: string, signal?: AbortSignal) {
   return api.get(buildPath(routes.alerts.collection, { organisationId }), alertSummarySchema.array(), {

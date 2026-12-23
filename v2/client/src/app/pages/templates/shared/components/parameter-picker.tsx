@@ -6,7 +6,7 @@ import { SelectedParameterList } from '@/app/pages/templates/shared/components/s
 import { parameterSearchContext } from '@/app/pages/templates/shared/context/parameter-search-context';
 import { useParameterSearch } from '@/app/pages/templates/shared/hooks/use-parameter-search';
 import type { TemplateParameterInput } from '@/app/pages/templates/shared/types';
-import { SearchInput } from '@/app/shared/components/search-input';
+import { SearchInput } from '@/app/shared/components/forms/search-input';
 import { cn } from '@/app/shared/utils/cn';
 
 type ParameterPickerProps = {
@@ -29,8 +29,8 @@ export function ParameterPicker({ value, onChange, disabled = false }: Parameter
           <SearchInput
             {...inputProps}
             disabled={disabled}
-            placeholder="Search readings, like pressure or temperature…"
-            aria-label="Search readings"
+            placeholder="Search, like temperature or operator…"
+            aria-label="Search fields"
             className={cn(
               'bg-background transition-all',
               isOpen && 'border-primary ring-primary/20 shadow-xs ring-2',

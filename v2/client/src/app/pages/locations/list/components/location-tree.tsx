@@ -13,7 +13,7 @@ import { Link, useNavigate } from 'react-router-dom';
 import { useLocationActions } from '@/app/pages/locations/shared/hooks/use-location-actions';
 import type { LocationTreeNode } from '@/app/pages/locations/shared/lib/build-location-tree';
 import { getLocationType } from '@/app/pages/locations/shared/lib/location-type';
-import { RowActions } from '@/app/shared/components/row-actions';
+import { RowActions } from '@/app/shared/components/table/row-actions';
 import { Button } from '@/app/shared/components/ui/button';
 
 interface LocationTreeProps {
@@ -185,7 +185,7 @@ export function LocationTree({ nodes, forceExpanded = false }: LocationTreeProps
                 tabIndex={-1}
                 onClick={() => setExpanded(location.id, !expanded)}
                 disabled={forceExpanded}
-                className="text-muted-foreground flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md disabled:cursor-default"
+                className="tap-target text-muted-foreground flex size-7 shrink-0 cursor-pointer items-center justify-center rounded-md disabled:cursor-default"
                 aria-hidden="true"
               >
                 {expanded ? (
@@ -248,7 +248,7 @@ export function LocationTree({ nodes, forceExpanded = false }: LocationTreeProps
           </div>
 
           {expanded && (
-            <ul role="group" className="border-border/60 ml-3.5 border-l pl-2 sm:ml-4 sm:pl-3">
+            <ul role="group" className="border-border/60 ml-2 border-l pl-1.5 sm:ml-4 sm:pl-3">
               {renderNodes(children, level + 1)}
             </ul>
           )}

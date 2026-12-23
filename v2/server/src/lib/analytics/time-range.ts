@@ -58,6 +58,11 @@ export type ResolvedRange = {
   previousTo: Date;
 };
 
+/** Rolling ranges ("Last 24 hours") that may start part-way through a chart interval. */
+export function isRollingRange(range: TimeRange) {
+  return RELATIVE_DURATIONS[range] !== undefined;
+}
+
 export function resolveBucketSize(
   requested: BucketSize,
   range: { from: Date; to: Date },
@@ -93,9 +98,9 @@ export async function resolveTimeRange(
   range: TimeRange,
   customFrom?: string | Date | null,
   customTo?: string | Date | null,
+  // One instant for a whole dashboard, so its widgets agree on "now".
+  now: Date = new Date(),
 ): Promise<ResolvedRange> {
-  const now = new Date();
-
   if (range === 'custom') {
     if (!customFrom || !customTo) {
       throw new ApiError(400, 'A custom range needs a start and an end');

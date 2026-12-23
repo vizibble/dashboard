@@ -1,29 +1,16 @@
-import { CheckCircleIcon, WarningCircleIcon, XCircleIcon } from '@phosphor-icons/react';
-
 import { Button } from '@/components/ui/button';
 import { Field, FieldError, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
-import { Spinner } from '@/components/ui/spinner';
 
 import { LocationInput } from '@/app/pages/(organisation)/setup/components/location-input';
 import { useCreateOrganisation } from '@/app/pages/(organisation)/setup/hooks/use-create-organisation';
-import { BrandLogo } from '@/app/shared/components/brand-logo';
-import { StatusBanner } from '@/app/shared/components/status-banner';
-import { TimezonePicker } from '@/app/shared/components/timezone-picker';
-import type { ChangeEvent } from 'react';
+import { StatusBanner } from '@/app/shared/components/feedback/status-banner';
+import { TimezonePicker } from '@/app/shared/components/forms/timezone-picker';
+import { BrandLogo } from '@/app/shared/components/layout/brand-logo';
 import orgSetupBanner from '../../../../assets/images/org-setup-banner.webp';
 
 export function OrganisationSetupPage() {
-  const {
-    form,
-    error,
-    isSubmitting,
-    slugAvailability,
-    handleNameChange,
-    handleSlugChange,
-    onSubmit,
-    clearError,
-  } = useCreateOrganisation();
+  const { form, error, isSubmitting, onSubmit, clearError } = useCreateOrganisation();
 
   const {
     register,
@@ -37,7 +24,7 @@ export function OrganisationSetupPage() {
   const timezone = watch('timezone');
 
   return (
-    <main className="bg-background min-h-svh">
+    <main className="bg-app min-h-svh">
       <header className="mb-8 flex p-6 md:p-10">
         <BrandLogo />
       </header>
@@ -76,8 +63,8 @@ export function OrganisationSetupPage() {
           >
             <FieldGroup>
               <Field>
-                <FieldLabel htmlFor="organisation-name">
-                  Organisation name <span className="text-destructive">*</span>
+                <FieldLabel htmlFor="organisation-name" required>
+                  Organisation name
                 </FieldLabel>
                 <Input
                   id="organisation-name"
@@ -86,16 +73,14 @@ export function OrganisationSetupPage() {
                   maxLength={100}
                   disabled={isSubmitting}
                   aria-invalid={Boolean(errors.name)}
-                  {...register('name', {
-                    onChange: (event: ChangeEvent<HTMLInputElement>) => handleNameChange(event.target.value),
-                  })}
+                  {...register('name')}
                 />
                 <FieldError>{errors.name?.message}</FieldError>
               </Field>
 
               <Field>
-                <FieldLabel htmlFor="org-location">
-                  Location <span className="text-destructive">*</span>
+                <FieldLabel htmlFor="org-location" required>
+                  Location
                 </FieldLabel>
                 <LocationInput
                   id="org-location"
@@ -118,91 +103,16 @@ export function OrganisationSetupPage() {
                   id="org-timezone"
                   value={timezone}
                   disabled={isSubmitting}
-                  aria-describedby="org-timezone-help"
                   onChange={(value) =>
                     setValue('timezone', value, { shouldValidate: true, shouldDirty: true })
                   }
                 />
-                <p id="org-timezone-help" className="text-muted-foreground text-xs">
-                  Dashboards use it for “today”, “this week” and chart times. You can change it later in
-                  Settings.
-                </p>
                 <FieldError>{errors.timezone?.message}</FieldError>
-              </Field>
-
-              <Field>
-                <div className="flex items-center justify-between gap-3">
-                  <FieldLabel htmlFor="organisation-slug">
-                    Organisation URL <span className="text-destructive">*</span>
-                  </FieldLabel>
-
-                  <div
-                    id="slug-availability"
-                    role="status"
-                    aria-live="polite"
-                    className="flex items-center gap-1.5 text-xs"
-                  >
-                    {slugAvailability === 'checking' && (
-                      <>
-                        <Spinner />
-                        <span className="text-muted-foreground">Checking</span>
-                      </>
-                    )}
-                    {slugAvailability === 'available' && (
-                      <>
-                        <CheckCircleIcon className="size-3.5 text-emerald-600" />
-                        <span className="text-emerald-600">Available</span>
-                      </>
-                    )}
-                    {slugAvailability === 'taken' && (
-                      <>
-                        <XCircleIcon className="text-destructive size-3.5" />
-                        <span className="text-destructive">Already taken</span>
-                      </>
-                    )}
-                    {slugAvailability === 'error' && (
-                      <>
-                        <WarningCircleIcon className="text-muted-foreground size-3.5" />
-                        <span className="text-muted-foreground">Check failed</span>
-                      </>
-                    )}
-                  </div>
-                </div>
-
-                <div className="border-input focus-within:ring-ring flex h-11 items-center rounded-md border focus-within:ring-2 focus-within:ring-offset-2">
-                  <span className="text-muted-foreground pl-3 text-sm">/org/</span>
-                  <Input
-                    id="organisation-slug"
-                    placeholder="coca-cola"
-                    maxLength={48}
-                    disabled={isSubmitting}
-                    aria-invalid={Boolean(errors.slug) || slugAvailability === 'taken'}
-                    aria-describedby={errors.slug ? 'slug-error' : 'slug-availability'}
-                    className="h-full border-0 shadow-none focus-visible:ring-0"
-                    {...register('slug', {
-                      onChange: (event: ChangeEvent<HTMLInputElement>) =>
-                        handleSlugChange(event.target.value),
-                    })}
-                  />
-                </div>
-                <FieldError id="slug-error">{errors.slug?.message}</FieldError>
-                {slugAvailability === 'error' && (
-                  <p className="text-muted-foreground text-xs">
-                    Availability will be checked again when you submit.
-                  </p>
-                )}
               </Field>
             </FieldGroup>
 
-            <Button type="submit" className="h-11 w-full" disabled={isSubmitting}>
-              {isSubmitting ? (
-                <>
-                  <Spinner className="mr-2 size-4" />
-                  Creating...
-                </>
-              ) : (
-                'Create organisation'
-              )}
+            <Button type="submit" className="h-11 w-full" loading={isSubmitting} loadingText="Creating…">
+              Create organisation
             </Button>
           </form>
         </section>

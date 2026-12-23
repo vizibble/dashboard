@@ -3,7 +3,7 @@ import axios from 'axios';
 import { aiEnv as env } from '@/lib/config/ai-config';
 
 /** WhatsApp's limit is 4096 characters per text message. */
-export const MAX_TEXT_LENGTH = 4000;
+const MAX_TEXT_LENGTH = 4000;
 
 export class WhatsappSendError extends Error {
   constructor(
@@ -16,7 +16,7 @@ export class WhatsappSendError extends Error {
 }
 
 /** Splits at paragraph, then line, then word boundaries, so no answer is cut mid-sentence. */
-export function splitMessage(text: string, max = MAX_TEXT_LENGTH): string[] {
+function splitMessage(text: string, max = MAX_TEXT_LENGTH): string[] {
   const parts: string[] = [];
 
   let rest = text.trim();
@@ -89,13 +89,19 @@ export async function sendText(to: string, text: string): Promise<string> {
 
 /** Reply buttons the user taps instead of typing. Ids come back as button replies. */
 export async function sendApprovalButtons(to: string, body: string): Promise<string> {
+  // Button messages are capped at 1024 characters; nobody should approve changes they can't see.
+  if (body.length > 1024) {
+    await sendText(to, body);
+    body = 'Should I make these changes?';
+  }
+
   return post({
     recipient_type: 'individual',
     to,
     type: 'interactive',
     interactive: {
       type: 'button',
-      body: { text: body.slice(0, 1024) },
+      body: { text: body },
       action: {
         buttons: [
           { type: 'reply', reply: { id: 'approve', title: 'Yes, do it' } },
@@ -106,8 +112,42 @@ export async function sendApprovalButtons(to: string, body: string): Promise<str
   });
 }
 
+// Several minutes of a WhatsApp voice note; longer ones cost more to transcribe than a question needs.
+const MAX_AUDIO_BYTES = 1_000_000;
+
+/** Fetches a file the user sent: Meta gives a short-lived URL that needs the same token. */
+export async function downloadMedia(mediaId: string): Promise<Buffer> {
+  const config = env();
+
+  const headers = { authorization: `Bearer ${config.WHATSAPP_ACCESS_TOKEN}` };
+
+  const get = async (url: string) => {
+    const response = await fetch(url, { headers, signal: AbortSignal.timeout(20_000) });
+
+    if (!response.ok) {
+      throw new WhatsappSendError(
+        `WhatsApp media download failed (${response.status})`,
+        response.status === 429 || response.status >= 500,
+      );
+    }
+
+    return response;
+  };
+
+  const media = (await (await get(`${config.WHATSAPP_GRAPH_URL}/${encodeURIComponent(mediaId)}`)).json()) as {
+    url?: string;
+    file_size?: number;
+  };
+
+  if (!media.url || (media.file_size ?? 0) > MAX_AUDIO_BYTES) {
+    throw new WhatsappSendError('Voice note is missing or too long', false);
+  }
+
+  return Buffer.from(await (await get(media.url)).arrayBuffer());
+}
+
 /** Uploads a PNG to WhatsApp and returns its media id. */
-export async function uploadImage(png: Buffer): Promise<string> {
+async function uploadImage(png: Buffer): Promise<string> {
   const config = env();
 
   const form = new FormData();

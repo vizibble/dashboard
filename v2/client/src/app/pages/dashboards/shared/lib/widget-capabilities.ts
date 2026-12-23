@@ -1,6 +1,6 @@
 import { aggregationsByDataType, aggregationsByWidget, dataTypesByWidget } from '@vizibble/shared/dashboards';
 
-import type { DiscoveredMetric, WidgetType } from '@/app/pages/dashboards/shared/types';
+import type { Aggregation, DiscoveredMetric, WidgetType } from '@/app/pages/dashboards/shared/types';
 
 /** What each chart type can show, and which settings apply to it. */
 
@@ -31,8 +31,16 @@ const RANGED_TYPES: readonly WidgetType[] = [
   'bar',
 ];
 
+/** Widgets drawn from the device template's running rule, not from a chosen reading. */
+const RULE_TYPES: readonly WidgetType[] = ['oee', 'activity', 'breakdown'];
+
 /** Widgets that show the unit nowhere else: charts label their axis and value widgets their number. */
 const UNIT_IN_TITLE_TYPES: readonly WidgetType[] = ['table', 'map'];
+
+/** Whether the widget takes its data from the template's running rule. */
+export function isRuleType(type: WidgetType) {
+  return RULE_TYPES.includes(type);
+}
 
 /** Whether the widget plots values over time. */
 export function isTimeSeries(type: WidgetType) {
@@ -64,10 +72,22 @@ export function isNumericMetric(metric: Pick<DiscoveredMetric, 'data_type'> | un
   return metric?.data_type === 'number' || metric?.data_type === 'integer';
 }
 
+/**
+ * A running total (meter, counter) only makes sense as its change over a period, its latest
+ * reading or its min/max; adding or averaging the readings gives nonsense. Other readings never
+ * offer "change over period".
+ */
+export function suitsCounter(aggregation: Aggregation, isCounter: boolean) {
+  return isCounter ? aggregation !== 'sum' && aggregation !== 'avg' : aggregation !== 'increase';
+}
+
 /** Calculations the visualisation offers, narrowed to what the chosen parameter supports. */
 export function aggregationOptions(type: WidgetType, metric: DiscoveredMetric | undefined) {
   return aggregationsByWidget[type].filter(
-    (aggregation) => !metric || aggregationsByDataType[metric.data_type].includes(aggregation),
+    (aggregation) =>
+      !metric ||
+      (aggregationsByDataType[metric.data_type].includes(aggregation) &&
+        suitsCounter(aggregation, metric.is_counter)),
   );
 }
 
@@ -86,7 +106,7 @@ export function defaultMetric(metrics: DiscoveredMetric[]) {
  * parameter the devices record. With no parameters known yet, nothing is ruled out.
  */
 function canShowType(type: WidgetType, metrics: DiscoveredMetric[], metric: DiscoveredMetric | undefined) {
-  if (metrics.length === 0) {
+  if (metrics.length === 0 || isRuleType(type)) {
     return true;
   }
   if (type === 'map') {

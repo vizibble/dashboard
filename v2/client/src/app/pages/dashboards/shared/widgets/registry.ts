@@ -1,7 +1,9 @@
 import { lazy, type ComponentType } from 'react';
 
 import type { WidgetType } from '@/app/pages/dashboards/shared/types';
+import { ActivityWidget } from '@/app/pages/dashboards/shared/widgets/activity-widget';
 import { BatteryWidget } from '@/app/pages/dashboards/shared/widgets/battery-widget';
+import { BreakdownWidget } from '@/app/pages/dashboards/shared/widgets/breakdown-widget';
 import { CompassWidget } from '@/app/pages/dashboards/shared/widgets/compass-widget';
 import { DonutWidget } from '@/app/pages/dashboards/shared/widgets/donut-widget';
 import { GaugeWidget } from '@/app/pages/dashboards/shared/widgets/gauge-widget';
@@ -9,6 +11,7 @@ import { IndicatorWidget } from '@/app/pages/dashboards/shared/widgets/indicator
 import { KpiWidget } from '@/app/pages/dashboards/shared/widgets/kpi-widget';
 import { LevelWidget } from '@/app/pages/dashboards/shared/widgets/level-widget';
 import { LinearWidget } from '@/app/pages/dashboards/shared/widgets/linear-widget';
+import { OeeWidget } from '@/app/pages/dashboards/shared/widgets/oee-widget';
 import { RadialWidget } from '@/app/pages/dashboards/shared/widgets/radial-widget';
 import { StatWidget } from '@/app/pages/dashboards/shared/widgets/stat-widget';
 import { StateWidget } from '@/app/pages/dashboards/shared/widgets/state-widget';
@@ -41,4 +44,7 @@ export const WIDGET_COMPONENTS: Record<WidgetType, ComponentType<WidgetViewProps
   state: StateWidget,
   table: TableWidget,
   map: MapWidget,
+  oee: OeeWidget,
+  activity: ActivityWidget,
+  breakdown: BreakdownWidget,
 };

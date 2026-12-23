@@ -2,8 +2,12 @@ import { fromNodeHeaders } from 'better-auth/node';
 import type { Request, Response } from 'express';
 import { randomBytes, randomInt } from 'node:crypto';
 
-import { deviceStatus } from '@/controllers/analytics.controllers';
-import { OFFLINE_AFTER_SECONDS, resolveScope, runAnalyticsBatch } from '@/lib/analytics/analytics-engine';
+import {
+  deviceStatus,
+  OFFLINE_AFTER_SECONDS,
+  resolveScope,
+  runAnalyticsBatch,
+} from '@/lib/analytics/analytics-engine';
 import { resolveTimeRange } from '@/lib/analytics/time-range';
 import { auth } from '@/lib/auth/auth';
 import { env } from '@/lib/config/env';
@@ -25,8 +29,7 @@ import {
   revokeGrantQuery,
   type ReadingsCursor,
 } from '@/models/integrations.models';
-import { findMembershipQuery } from '@/models/organisation.models';
-import { findCalendarQuery } from '@/models/settings.models';
+import { findCalendarQuery, findMembershipQuery } from '@/models/organisation.models';
 import {
   chartRequestSchema,
   completeWhatsappLinkSchema,
@@ -50,7 +53,7 @@ const LINK_CODE_TTL_MS = 10 * 60 * 1000;
 const CODE_ALPHABET = 'ABCDEFGHJKMNPQRSTUVWXYZ23456789';
 
 /** Every "resource:action" the role grants, from the shared Better Auth role definitions. */
-export function permissionsOf(role: string): string[] {
+function permissionsOf(role: string): string[] {
   const granted: string[] = [];
 
   for (const [resource, actions] of Object.entries(statements)) {
@@ -71,7 +74,7 @@ function newLinkCode() {
 }
 
 /** Codes are compared case-insensitively, ignoring spaces and dashes. */
-export function normaliseLinkCode(code: string) {
+function normaliseLinkCode(code: string) {
   return code.toUpperCase().replace(/[^A-Z0-9]/g, '');
 }
 

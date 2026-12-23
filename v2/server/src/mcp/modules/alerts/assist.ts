@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { holds, round } from '@/mcp/core/math';
-import { defineTool, ToolError } from '@/mcp/mcp/define-tool';
+import { defineTool, ToolError } from '@/mcp/server/define-tool';
 import {
   describeRange,
   ensureResult,
@@ -10,7 +10,7 @@ import {
   organisationIdInput,
   resolveOrganisation,
   unitOf,
-} from '@/mcp/mcp/results';
+} from '@/mcp/server/results';
 import { alertOperators } from '@/mcp/upstream/schemas';
 
 /** Read-only helpers for designing alerts from real history. Nothing here saves or sends anything. */
@@ -60,7 +60,7 @@ const scopeFields = {
 
 function scopeOf(input: { device_ids?: string[]; location_id?: string }) {
   if (!input.device_ids?.length && !input.location_id) {
-    throw new ToolError('invalid_input', 'Name the devices or the location to test against.');
+    throw new ToolError('invalid_input', 'Name the machines or the location to test against.');
   }
 
   return {
@@ -73,7 +73,7 @@ const testAlert = defineTool({
   name: 'test_alert',
   title: 'Test an alert rule',
   description:
-    'Dry run: shows how often a rule would have fired over recent history, per device, before it is saved. Nothing is created or sent. Uses hourly values, so it shows how often the condition held in an hour, not each individual reading. Use before create_alert to avoid a rule that fires constantly or never.',
+    'Dry run: shows how often a rule would have fired over recent history, per machine, before it is saved. Nothing is created or sent. Uses hourly values, so it shows how often the condition held in an hour, not each individual reading. Use before create_alert to avoid a rule that fires constantly or never.',
   input: z
     .object({
       organisation_id: organisationIdInput,

@@ -7,17 +7,13 @@ import { getLocationPathLabel } from '@/app/pages/locations/shared/lib/get-locat
 import { locationQueries } from '@/app/pages/locations/shared/queries';
 
 export function useFetchLocations(organisationId: string) {
-  const query = useQuery(locationQueries.list(organisationId));
-
-  return query;
+  return useQuery(locationQueries.list(organisationId));
 }
 
 export function useFetchLocation(organisationId: string, locationId: string | undefined) {
   const options = locationQueries.detail(organisationId, locationId ?? '');
 
-  const query = useQuery({ ...options, queryFn: locationId ? options.queryFn : skipToken });
-
-  return query;
+  return useQuery({ ...options, queryFn: locationId ? options.queryFn : skipToken });
 }
 
 /** Look up cached locations by id, and their full "Plant / Building / Spot" path. */

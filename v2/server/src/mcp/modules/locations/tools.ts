@@ -1,14 +1,16 @@
 import { z } from 'zod';
 
-import { defineTool } from '@/mcp/mcp/define-tool';
+import { defineTool } from '@/mcp/server/define-tool';
 import {
+  boundedList,
+  listLimitInput,
   locationPaths,
   matches,
   nameInput,
   nameOf,
   organisationIdInput,
   resolveOrganisation,
-} from '@/mcp/mcp/results';
+} from '@/mcp/server/results';
 
 export const listLocations = defineTool({
   name: 'list_locations',
@@ -20,6 +22,7 @@ export const listLocations = defineTool({
       organisation_id: organisationIdInput,
       search: z.string().max(100).optional().describe('Case-insensitive part of the location name.'),
       parent_id: z.uuid().optional().describe('Only direct children of this location.'),
+      limit: listLimitInput,
     })
     .strict(),
   async run(input, ctx) {
@@ -31,18 +34,22 @@ export const listLocations = defineTool({
 
     const selected = locations
       .filter((l) => (input.parent_id ? l.parent_id === input.parent_id : true))
-      .filter((l) => matches(paths.get(l.id) ?? l.name, input.search))
-      .slice(0, 200);
+      .filter((l) => matches(paths.get(l.id) ?? l.name, input.search));
+
+    const bounded = boundedList(selected, input.limit);
 
     return {
       organisation_id: organisationId,
-      locations: selected.map((l) => ({
+      locations: bounded.items.map((l) => ({
         id: l.id,
         name: l.name,
         path: paths.get(l.id),
         parent_id: l.parent_id,
         holds_devices: !l.can_have_children,
       })),
+      returned: bounded.returned,
+      total: bounded.total,
+      truncated: bounded.truncated,
     };
   },
 });
@@ -52,7 +59,7 @@ export const createLocation = defineTool({
   title: 'Create location',
   access: 'write',
   description:
-    'Creates a site, area or line. Set can_contain_locations=true for a site/area that will hold other locations; leave it false for a place devices are installed (devices can only be placed in those).',
+    'Creates a site, area or line. Set can_contain_locations=true for a site/area that will hold other locations; leave it false for a place machines are installed (machines can only be placed in those).',
   input: z
     .object({
       organisation_id: organisationIdInput,

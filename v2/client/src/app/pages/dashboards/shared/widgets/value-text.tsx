@@ -25,14 +25,14 @@ export function ValueText({ text, unit, color, size = 'xl', className }: ValueTe
   return (
     <p
       className={cn(
-        'text-foreground flex min-w-0 items-baseline gap-1 leading-none font-semibold tracking-tight tabular-nums',
+        'text-foreground flex min-w-0 items-baseline gap-1 leading-none font-light tracking-tight tabular-nums',
         SIZES[size],
         className,
       )}
       style={color ? { color } : undefined}
     >
       <span className="truncate">{text}</span>
-      {unit && <span className="text-muted-foreground shrink-0 text-[0.42em] font-medium">{unit}</span>}
+      {unit && <span className="text-muted-foreground shrink-0 text-[0.42em] font-normal">{unit}</span>}
     </p>
   );
 }

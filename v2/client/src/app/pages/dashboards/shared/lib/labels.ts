@@ -1,4 +1,4 @@
-import type { Aggregation, BucketSize, TimeRange, WidgetType } from '@/app/pages/dashboards/shared/types';
+import type { Aggregation, BucketSize, WidgetType } from '@/app/pages/dashboards/shared/types';
 
 export const WIDGET_TYPE_LABELS: Record<WidgetType, { label: string; description: string }> = {
   kpi: {
@@ -43,7 +43,7 @@ export const WIDGET_TYPE_LABELS: Record<WidgetType, { label: string; description
   },
   linear: {
     label: 'Bar gauge',
-    description: 'A horizontal bar per device against a range, easy to compare',
+    description: 'A horizontal bar per machine against a range, easy to compare',
   },
   compass: {
     label: 'Compass',
@@ -51,14 +51,14 @@ export const WIDGET_TYPE_LABELS: Record<WidgetType, { label: string; description
   },
   donut: {
     label: 'Donut',
-    description: "Each device's share of the total",
+    description: "Each machine's share of the total",
   },
   indicator: {
-    label: 'Status',
-    description: 'An on/off or status lamp for each device',
+    label: 'Status lamp',
+    description: 'An on/off or status lamp for each machine',
   },
   state: {
-    label: 'Timeline',
+    label: 'Status timeline',
     description: 'Track machine states and status changes over time',
   },
   table: {
@@ -67,7 +67,19 @@ export const WIDGET_TYPE_LABELS: Record<WidgetType, { label: string; description
   },
   map: {
     label: 'Map',
-    description: 'View device locations on a map',
+    description: 'View machine locations on a map',
+  },
+  oee: {
+    label: 'OEE',
+    description: 'Availability, performance and quality from the running rule',
+  },
+  activity: {
+    label: 'Running timeline',
+    description: 'Running, idle and off from the running rule',
+  },
+  breakdown: {
+    label: 'By operator / item',
+    description: 'Running time and output for each operator, item or other job detail',
   },
 };
 
@@ -79,21 +91,7 @@ export const AGGREGATION_LABELS: Record<Aggregation, string> = {
   max: 'Maximum',
   sum: 'Total',
   count: 'Reading count',
-};
-
-export const TIME_RANGE_LABELS: Record<TimeRange, string> = {
-  '1h': 'Last hour',
-  '6h': 'Last 6 hours',
-  '24h': 'Last 24 hours',
-  '7d': 'Last 7 days',
-  '30d': 'Last 30 days',
-  today: 'Today',
-  yesterday: 'Yesterday',
-  this_week: 'This week',
-  this_month: 'This month',
-  current_shift: 'Current shift',
-  previous_shift: 'Previous shift',
-  custom: 'Custom date range',
+  increase: 'Change over period',
 };
 
 export const BUCKET_SIZE_LABELS: Record<BucketSize, string> = {

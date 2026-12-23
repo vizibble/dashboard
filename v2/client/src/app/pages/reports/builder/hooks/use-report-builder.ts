@@ -5,14 +5,9 @@ import { useDebouncedValue } from '@/app/shared/hooks/use-debounced-value';
 import { useLeaveGuard } from '@/app/shared/hooks/use-leave-guard';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
-import {
-  useCreateReport,
-  useSendTestReport,
-  useUpdateReport,
-} from '@/app/pages/reports/shared/hooks/use-report-mutations';
+import { useCreateReport, useUpdateReport } from '@/app/pages/reports/shared/hooks/use-report-mutations';
 import { useReportPreview } from '@/app/pages/reports/shared/hooks/use-report-queries';
 import {
-  blockIssue,
   draftIssues,
   draftReducer,
   previewInput,
@@ -22,21 +17,26 @@ import {
   type ReportDraft,
 } from '@/app/pages/reports/shared/lib/report-draft';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 const PREVIEW_DELAY_MS = 700;
 
-/** Where to put the cursor when a save is blocked by a problem in that section. */
+/** Where to put the cursor when a save is blocked, by the field that needs fixing. */
+const FIELD_FOCUS: Record<string, string> = {
+  name: 'report-name',
+  subject: 'report-subject',
+  weekdays: 'report-weekdays',
+  dashboard_id: 'report-dashboard',
+};
+
 const FOCUS_TARGET: Record<BuilderSection, string> = {
   setup: 'report-name',
-  content: 'section-content',
   schedule: 'report-frequency',
   recipients: 'recipients-to',
-  design: 'brand-color',
 };
 
 /**
- * Owns the report being edited: the draft, the open sections and block, saving, test sends and
+ * Owns the report being edited: the draft, the open sections, saving and
  * the live preview. `reportId` is undefined for a new report.
  */
 export function useReportBuilder(initialDraft: ReportDraft, reportId: string | undefined) {
@@ -50,6 +50,9 @@ export function useReportBuilder(initialDraft: ReportDraft, reportId: string | u
 
   // Sections open and close independently; any mix, including none, can be open.
   const [openSections, setOpenSections] = useState<ReadonlySet<BuilderSection>>(() => new Set(['setup']));
+
+  // Field errors show only once a save has been tried.
+  const [attempted, setAttempted] = useState(false);
 
   // The latest section brought into view on purpose (a blocked save or a preview click).
   const [revealed, setRevealed] = useState<{ section: BuilderSection; at: number } | null>(null);
@@ -82,13 +85,9 @@ export function useReportBuilder(initialDraft: ReportDraft, reportId: string | u
     setRevealed({ section, at: Date.now() });
   };
 
-  const [selectedKey, setSelectedKey] = useState<string | null>(null);
-
   const { mutateAsync: create, isPending: isCreating } = useCreateReport(organisation.id);
 
   const { mutateAsync: update, isPending: isUpdating } = useUpdateReport(organisation.id);
-
-  const { mutateAsync: sendTest, isPending: isSendingTest } = useSendTestReport(organisation.id);
 
   const isDirty = JSON.stringify(toReportInput(draft)) !== savedInput;
 
@@ -112,42 +111,36 @@ export function useReportBuilder(initialDraft: ReportDraft, reportId: string | u
   /** Opens the section with the problem and puts the cursor where it needs fixing. */
   const showIssue = (issue: DraftIssue) => {
     revealSection(issue.section);
-    if (issue.section === 'content') {
-      const incomplete = draft.blocks.find((entry) => blockIssue(entry.block) !== null);
-
-      setSelectedKey(incomplete?.key ?? null);
-    }
-    toast({ variant: 'destructive', title: "Can't save yet", description: issue.message });
-    window.requestAnimationFrame(() => document.getElementById(FOCUS_TARGET[issue.section])?.focus());
+    window.requestAnimationFrame(() =>
+      document.getElementById(FIELD_FOCUS[issue.field] ?? FOCUS_TARGET[issue.section])?.focus(),
+    );
   };
 
-  /** Saves the report, optionally changing whether it runs. Returns its id, or null. */
-  const save = async ({ enabled, quiet = false }: { enabled?: boolean; quiet?: boolean } = {}) => {
+  /** The message for a field, once a save has been tried. */
+  const errorOf = (field: string) =>
+    attempted ? issues.find((issue) => issue.field === field)?.message : undefined;
+
+  /** Saves the report. Returns its id, or null. */
+  const save = async ({ quiet = false }: { quiet?: boolean } = {}) => {
     const [issue] = issues;
 
+    setAttempted(true);
     if (issue) {
       showIssue(issue);
 
       return null;
     }
-    if (enabled !== undefined) {
-      dispatch({ type: 'patch', patch: { enabled } });
-    }
-    const values = { ...toReportInput(draft), enabled: enabled ?? draft.enabled };
+    const values = toReportInput(draft);
 
     try {
       const report = reportId ? await update({ reportId, values }) : await create(values);
 
       setSavedInput(JSON.stringify(values));
       if (!quiet) {
-        const title = values.enabled ? 'Report saved' : 'Saved as draft';
-
         toast({
           variant: 'success',
-          title,
-          description: values.enabled
-            ? undefined
-            : "It won't send automatically until you turn the schedule on.",
+          title: reportId ? 'Report saved' : 'Report created',
+          description: values.enabled ? undefined : "It won't send automatically until you resume it.",
         });
       }
       if (!reportId) {
@@ -162,62 +155,23 @@ export function useReportBuilder(initialDraft: ReportDraft, reportId: string | u
     }
   };
 
-  /** Tests use the saved report, so unsaved edits are saved first. */
-  const sendTestToMe = async () => {
-    const id = isDirty || !reportId ? await save({ quiet: true }) : reportId;
-
-    if (!id) {
-      return;
-    }
-    try {
-      await sendTest({ reportId: id });
-      toast({
-        variant: 'success',
-        title: 'Test email on its way',
-        description: 'It goes to your account email with [Test] in the subject.',
-      });
-    } catch (cause) {
-      toast({ variant: 'destructive', title: "Couldn't send test", description: getErrorMessage(cause) });
-    }
-  };
-
-  // The preview leaves incomplete blocks out, so its block numbers skip them.
-  const previewKeys = draft.blocks
-    .filter((entry) => blockIssue(entry.block) === null)
-    .map((entry) => entry.key);
-
-  const selectFromPreview = (index: number) => {
-    const key = previewKeys[index];
-
-    if (key) {
-      revealSection('content');
-      setSelectedKey(key);
-    }
-  };
-
-  const selectedBlock = draft.blocks.find((entry) => entry.key === selectedKey) ?? null;
-
   return {
     draft,
     dispatch,
     isDirty,
     issues,
+    errorOf,
     openSections,
     toggleSection,
     revealSection,
     revealed,
     save,
     isSaving: isCreating || isUpdating,
-    sendTestToMe,
-    isSendingTest,
-    selectedBlock,
-    select: setSelectedKey,
-    selectFromPreview,
-    selectedPreviewIndex: selectedKey ? previewKeys.indexOf(selectedKey) : -1,
     leaveGuard,
     preview: {
       rendered,
-      isPending: isPreviewPending,
+      // No dashboard yet means nothing to render, not a preview still loading.
+      isPending: isPreviewPending && Boolean(settledPreview.dashboard_id),
       isUpdating: isPreviewFetching || preview !== settledPreview,
       isError: isPreviewError,
       error: previewError,

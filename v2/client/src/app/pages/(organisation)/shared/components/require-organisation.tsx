@@ -6,7 +6,7 @@ import type { OrganisationContextValue, OrganisationSummary } from '@/app/pages/
 import { organisationContext } from '@/app/pages/(organisation)/context';
 import { ErrorState } from '@/app/shared/components/states/error-state';
 import { LoadingState } from '@/app/shared/components/states/loading-state';
-import { friendlyMessage, getErrorMessage, UserMessageError } from '@/app/shared/utils/error-message';
+import { friendlyMessage, getErrorMessage, UserMessageError } from '@/app/shared/utils/api/error-message';
 
 type GateState =
   | { status: 'loading' }

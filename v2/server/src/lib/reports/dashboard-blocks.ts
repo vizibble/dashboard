@@ -1,0 +1,114 @@
+import {
+  chartAggregations,
+  summaryAggregations,
+  type ReportBlock,
+  type ReportBlockSource,
+} from '@vizibble/shared/reports';
+
+import { ApiError } from '@/lib/core/http';
+import { escapeHtml } from '@/lib/email/html';
+import type { IdentifiedBlock as Block } from '@/lib/reports/report-data';
+import { findOrganisationDashboardQuery, listWidgetsQuery } from '@/models/dashboards.models';
+
+type ChartAggregation = (typeof chartAggregations)[number];
+type SummaryAggregation = (typeof summaryAggregations)[number];
+type ChartBlock = Extract<ReportBlock, { type: 'chart' }>;
+
+const CHART_TYPES = new Set(['line', 'area', 'bar']);
+
+/** Widgets that have no single-number or series form in an email. */
+const SKIPPED_TYPES = new Set(['map', 'oee', 'activity', 'state']);
+
+const isChartAggregation = (value: string | null): value is ChartAggregation =>
+  chartAggregations.includes(value as ChartAggregation);
+
+const isSummaryAggregation = (value: string | null): value is SummaryAggregation =>
+  summaryAggregations.includes(value as SummaryAggregation);
+
+/** The emailed report is the dashboard: each widget becomes the closest email block. */
+export async function dashboardBlocks(organisationId: string, dashboardId: string, message: string | null) {
+  const dashboard = await findOrganisationDashboardQuery(dashboardId, organisationId);
+
+  if (!dashboard) {
+    throw new ApiError(400, 'Choose a dashboard of this organisation');
+  }
+  const widgets = await listWidgetsQuery(dashboard.id, organisationId);
+
+  const dashboardSources: ReportBlockSource[] = [
+    {
+      device_id: dashboard.deviceId,
+      location_id: dashboard.locationId,
+      template_id: dashboard.templateId,
+      include_child_locations: true,
+    },
+  ].filter((source) => source.device_id || source.location_id || source.template_id);
+
+  const blocks: Block[] = message
+    ? [{ id: 'message', type: 'text', html: `<p>${escapeHtml(message).replace(/\n/g, '<br>')}</p>` }]
+    : [];
+
+  const skipped: string[] = [];
+
+  for (const widget of widgets) {
+    if (!widget.metricKey || SKIPPED_TYPES.has(widget.type)) {
+      skipped.push(widget.title);
+      continue;
+    }
+    const sources =
+      widget.sources.length > 0
+        ? widget.sources.map((source) => ({
+            device_id: source.deviceId,
+            location_id: source.locationId,
+            template_id: source.templateId,
+            include_child_locations: source.includeChildLocations,
+          }))
+        : dashboardSources;
+
+    const title = widget.title;
+
+    if (widget.type === 'breakdown') {
+      blocks.push({ id: widget.id, type: 'breakdown', title, sources });
+      continue;
+    }
+    if (CHART_TYPES.has(widget.type)) {
+      blocks.push({
+        id: widget.id,
+        type: 'chart',
+        title,
+        chart_type: widget.type as ChartBlock['chart_type'],
+        metric_key: widget.metricKey,
+        aggregation: isChartAggregation(widget.aggregation) ? widget.aggregation : 'avg',
+        bucket_size: widget.bucketSize as ChartBlock['bucket_size'],
+        split_by_device: widget.splitByDevice,
+        color: widget.color,
+        show_data_table: false,
+        decimals: widget.decimals,
+        sources,
+      });
+      continue;
+    }
+    const item = {
+      label: title,
+      metric_key: widget.metricKey,
+      aggregation: isSummaryAggregation(widget.aggregation) ? widget.aggregation : 'latest',
+      decimals: widget.decimals,
+      compare_previous: widget.comparePrevious,
+    };
+
+    blocks.push(
+      widget.type === 'table'
+        ? { id: widget.id, type: 'table', title, sources, items: [item] }
+        : { id: widget.id, type: 'kpi', title: null, sources, items: [item] },
+    );
+  }
+
+  if (skipped.length > 0) {
+    blocks.push({
+      id: 'skipped',
+      type: 'text',
+      html: `<p>Open the dashboard to see: ${escapeHtml(skipped.join(', '))}</p>`,
+    });
+  }
+
+  return blocks;
+}

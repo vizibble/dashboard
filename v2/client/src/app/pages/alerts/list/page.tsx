@@ -1,4 +1,4 @@
-import { BellIcon, PlusIcon } from '@phosphor-icons/react';
+import { PlusIcon } from '@phosphor-icons/react';
 import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -19,7 +19,6 @@ import { useTextFilter } from '@/app/shared/hooks/use-text-filter';
 
 const SKELETON_COLUMNS = [
   { id: 'name', header: 'Alert', skeletonClassName: 'w-40' },
-  { id: 'severity', header: 'Severity', skeletonClassName: 'w-16' },
   { id: 'frequency', header: 'Checks', skeletonClassName: 'w-28' },
   { id: 'status', header: 'Status', skeletonClassName: 'w-20' },
   { id: 'last', header: 'Last triggered', skeletonClassName: 'w-24' },
@@ -74,7 +73,6 @@ export function AlertsListPage() {
       return (
         <ListMessage>
           <EmptyState
-            icon={BellIcon}
             title="No alerts yet"
             description="Get an email when a reading crosses a limit, as it happens or every hour, day or week."
             action={can.create ? <NewAlertButton /> : undefined}

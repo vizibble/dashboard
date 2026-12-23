@@ -1,9 +1,8 @@
 /**
- * Safe arithmetic expression evaluator for widget formula fields.
+ * Safe arithmetic evaluator for calculated parameters.
  *
- * Supports the four basic operators (+, -, *, /), parentheses, numeric
- * literals, and variable references (A–Z, optionally suffixed with a single
- * digit, e.g. A, B, A1, B2).  No `eval()` is used anywhere.
+ * Supports +, -, *, /, parentheses, numbers and parameter keys as variables
+ * (e.g. `temperature * 1.8 + 32`). No `eval()` is used anywhere.
  *
  * Division by zero and any unreferenced variable both yield `null`; the caller
  * decides how to surface that (typically as "–" in the UI).
@@ -44,13 +43,11 @@ function tokenise(expr: string): Token[] {
       continue;
     }
 
-    // Variable names are always upper-case so the tokeniser never clashes with
-    // operator letters, and aliases are easy to spot at a glance.
-    if (/[A-Z]/.test(ch)) {
-      let name = ch;
+    // Variables are parameter keys: letters, digits and underscores, not starting with a digit.
+    if (/[A-Za-z_]/.test(ch)) {
+      let name = '';
 
-      i++;
-      if (/[0-9]/.test(expr[i] ?? '')) {
+      while (i < expr.length && /[A-Za-z0-9_]/.test(expr[i] ?? '')) {
         name += expr[i++];
       }
       tokens.push({ kind: 'var', value: name });
@@ -225,7 +222,9 @@ class Parser {
  * or division by zero is encountered.
  */
 export function evaluateFormula(expr: string, variables: Record<string, number | null>): number | null {
-  if (!expr.trim()) {return null;}
+  if (!expr.trim()) {
+    return null;
+  }
   try {
     return new Parser(tokenise(expr), variables).parse();
   } catch {
@@ -253,14 +252,18 @@ export function validateFormula(expr: string): {
     const tokens = tokenise(expr);
 
     for (const tok of tokens) {
-      if (tok.kind === 'var') {variables.add(tok.value);}
+      if (tok.kind === 'var') {
+        variables.add(tok.value);
+      }
     }
 
     // Parse with every referenced variable set to 1 — we only care about
     // structural validity, not the actual result.
     const testVars: Record<string, number | null> = {};
 
-    for (const v of variables) {testVars[v] = 1;}
+    for (const v of variables) {
+      testVars[v] = 1;
+    }
 
     new Parser(tokens, testVars).parse();
 

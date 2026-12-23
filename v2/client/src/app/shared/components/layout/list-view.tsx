@@ -1,6 +1,6 @@
 import type * as React from 'react';
 
-import { SearchInput } from '@/app/shared/components/search-input';
+import { SearchInput } from '@/app/shared/components/forms/search-input';
 import { EmptySearchResult } from '@/app/shared/components/states/empty-state';
 import { Spinner } from '@/app/shared/components/ui/spinner';
 import { cn } from '@/app/shared/utils/cn';
@@ -19,14 +19,14 @@ type ListViewProps = {
 };
 
 /**
- * ERPNext-style list view: filter bar, rows, and a count footer in one bordered panel.
+ * List panel: filter bar, rows, and a count footer on one surface.
  * Put a <ListTable>, a <ListMessage> or any custom rows inside.
  */
 export function ListView({ search, filters, count, isRefetching, children, className }: ListViewProps) {
   return (
-    <section className={cn('bg-card relative overflow-hidden rounded-lg border', className)}>
+    <section className={cn('surface relative overflow-hidden', className)}>
       {(search || filters || isRefetching) && (
-        <div className="flex flex-wrap items-center justify-between gap-3 border-b p-3">
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3 pb-1">
           <div className="flex flex-wrap items-center gap-2">
             {search && (
               <SearchInput
@@ -37,7 +37,7 @@ export function ListView({ search, filters, count, isRefetching, children, class
                 onClear={() => search.onChange('')}
                 placeholder={search.placeholder ?? 'Search…'}
                 aria-label={search.placeholder ?? 'Search'}
-                className="bg-muted/60 border-transparent shadow-none"
+                className="bg-card/80 border-transparent shadow-none"
               />
             )}
             {filters}
@@ -52,7 +52,7 @@ export function ListView({ search, filters, count, isRefetching, children, class
       )}
       {children}
       {count && count.total > 0 && (
-        <footer className="text-muted-foreground flex items-center justify-between border-t px-4 py-3 text-xs">
+        <footer className="text-muted-foreground flex items-center justify-between px-5 pt-1 pb-4 text-xs">
           <span>
             {count.shown === count.total
               ? `${count.total} ${count.total === 1 ? 'item' : 'items'}`

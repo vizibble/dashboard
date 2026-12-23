@@ -20,3 +20,26 @@ export function recordDuration(name: string, durationMs: number) {
   }
   histograms.set(name, current);
 }
+
+export function statsSnapshot() {
+  return {
+    counters: Object.fromEntries([...counters.entries()].map(([name, value]) => [name, value.count])),
+    histograms: Object.fromEntries(
+      [...histograms.entries()].map(([name, values]) => [
+        name,
+        {
+          count: values.length,
+          max: values.length ? Math.max(...values) : 0,
+          average: values.length
+            ? Math.round(values.reduce((total, value) => total + value, 0) / values.length)
+            : 0,
+        },
+      ]),
+    ),
+  };
+}
+
+export function resetStats() {
+  counters.clear();
+  histograms.clear();
+}

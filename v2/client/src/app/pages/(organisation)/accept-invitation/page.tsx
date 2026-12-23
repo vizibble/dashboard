@@ -1,5 +1,6 @@
 import { Link, useSearchParams } from 'react-router-dom';
 
+import { useSession } from '@/app/pages/(auth)/shared/hooks/use-session';
 import { useAcceptInvitation } from '@/app/pages/(organisation)/accept-invitation/hooks/use-accept-invitation';
 import { ErrorState } from '@/app/shared/components/states/error-state';
 import { LoadingState } from '@/app/shared/components/states/loading-state';
@@ -12,6 +13,8 @@ export function AcceptInvitation() {
 
   const { state } = useAcceptInvitation(invitationId);
 
+  const session = useSession();
+
   if (state.status === 'checking') {
     return <LoadingState label="Checking your sign-in status…" variant="fullscreen" />;
   }
@@ -19,7 +22,22 @@ export function AcceptInvitation() {
     return <LoadingState label="Accepting your invitation…" variant="inline" />;
   }
   if (state.status === 'error') {
-    return <ErrorState message={state.message} title="Couldn't accept the invitation" variant="inline" />;
+    const signedIn = session.status === 'signed-in';
+
+    return (
+      <ErrorState
+        message={state.message}
+        title="Couldn't accept the invitation"
+        variant="inline"
+        action={
+          <Button asChild>
+            <Link to={signedIn ? '/dashboard' : '/login'}>
+              {signedIn ? 'Go to dashboard' : 'Go to login'}
+            </Link>
+          </Button>
+        }
+      />
+    );
   }
 
   if (state.status === 'authentication-required') {

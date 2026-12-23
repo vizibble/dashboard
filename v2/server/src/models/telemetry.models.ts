@@ -1,4 +1,4 @@
-import { and, asc, desc, eq, gte, lte, sql } from 'drizzle-orm';
+import { and, asc, desc, eq, gte, isNull, lt, lte, or, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
 import { device, telemetry } from '@/db/schema';
@@ -15,10 +15,16 @@ export async function insertReadingsQuery(
       .values(readings.map((reading) => ({ ...reading, deviceId })))
       .onConflictDoNothing();
     // Arrival time, not reading time: backfilled readings must not make a device look online.
+    // At most once a minute (offline means 10 minutes silent), so chatty devices don't rewrite their row every batch.
     await tx
       .update(device)
       .set({ lastSeenAt: sql`now()` })
-      .where(eq(device.id, deviceId));
+      .where(
+        and(
+          eq(device.id, deviceId),
+          or(isNull(device.lastSeenAt), lt(device.lastSeenAt, sql`now() - interval '1 minute'`)),
+        ),
+      );
   });
 }
 

@@ -13,13 +13,42 @@ export const routes = {
     item: '/templates/:organisationId/:templateId',
     parameters: '/templates/:organisationId/:templateId/parameters',
   },
-  metricDefinitions: {
-    collection: '/metric-definitions/:organisationId',
+  /** The catalogue templates pick parameters from: built-in ones plus the organisation's own. */
+  parameters: {
+    collection: '/parameters/:organisationId',
+    item: '/parameters/:organisationId/:parameterId',
   },
   devices: {
     collection: '/devices/:organisationId',
     item: '/devices/:organisationId/:deviceId',
     rotateKey: '/devices/:organisationId/:deviceId/rotate-key',
+  },
+  /** Running / idle / off, stops and OEE of one device. */
+  activity: {
+    device: '/devices/:organisationId/:deviceId/activity',
+  },
+  context: {
+    device: '/devices/:organisationId/:deviceId/context',
+  },
+  /** A job on a device; its values are the device's context from its start. */
+  jobCards: {
+    collection: '/job-cards/:organisationId',
+    item: '/job-cards/:organisationId/:jobCardId',
+    rejects: '/job-cards/:organisationId/:jobCardId/rejects',
+    reject: '/job-cards/:organisationId/:jobCardId/rejects/:rejectId',
+  },
+  /** Pick lists (operator, item…) for text job details. */
+  lists: {
+    collection: '/lists/:organisationId',
+    item: '/lists/:organisationId/:optionId',
+  },
+  stopReasons: {
+    collection: '/stop-reasons/:organisationId',
+    item: '/stop-reasons/:organisationId/:reasonId',
+  },
+  stops: {
+    device: '/devices/:organisationId/:deviceId/stops',
+    item: '/stops/:organisationId/:stopId',
   },
   telemetry: {
     ingest: '/telemetry',
@@ -64,6 +93,11 @@ export const routes = {
   settings: {
     item: '/settings/:organisationId',
   },
+  media: {
+    avatar: '/media/avatar',
+    organisationLogo: '/media/organisations/:organisationId/logo',
+    reportImage: '/media/organisations/:organisationId/report-image',
+  },
   /** Signed-in user managing their AI connections (session auth). */
   integrations: {
     overview: '/integrations',
@@ -82,6 +116,11 @@ export const routes = {
     location: '/integrations/v1/organisations/:organisationId/locations/:locationId',
     devices: '/integrations/v1/organisations/:organisationId/devices',
     device: '/integrations/v1/organisations/:organisationId/devices/:deviceId',
+    activity: '/integrations/v1/organisations/:organisationId/devices/:deviceId/activity',
+    deviceContext: '/integrations/v1/organisations/:organisationId/devices/:deviceId/context',
+    stopReasons: '/integrations/v1/organisations/:organisationId/stop-reasons',
+    lists: '/integrations/v1/organisations/:organisationId/lists',
+    deviceStops: '/integrations/v1/organisations/:organisationId/devices/:deviceId/stops',
     metrics: '/integrations/v1/organisations/:organisationId/metrics',
     analytics: '/integrations/v1/organisations/:organisationId/analytics',
     readings: '/integrations/v1/organisations/:organisationId/telemetry/readings',
@@ -90,7 +129,7 @@ export const routes = {
     templates: '/integrations/v1/organisations/:organisationId/templates',
     template: '/integrations/v1/organisations/:organisationId/templates/:templateId',
     templateParameters: '/integrations/v1/organisations/:organisationId/templates/:templateId/parameters',
-    metricDefinitions: '/integrations/v1/organisations/:organisationId/metric-definitions',
+    parameters: '/integrations/v1/organisations/:organisationId/parameters',
     dashboardWidgets: '/integrations/v1/organisations/:organisationId/dashboards/:dashboardId/widgets',
     dashboardWidget:
       '/integrations/v1/organisations/:organisationId/dashboards/:dashboardId/widgets/:widgetId',
@@ -101,6 +140,9 @@ export const routes = {
     reportEnabled: '/integrations/v1/organisations/:organisationId/reports/:reportId/enabled',
     reportSend: '/integrations/v1/organisations/:organisationId/reports/:reportId/send',
     reportRuns: '/integrations/v1/organisations/:organisationId/reports/:reportId/runs',
+    jobCards: '/integrations/v1/organisations/:organisationId/job-cards',
+    jobCard: '/integrations/v1/organisations/:organisationId/job-cards/:jobCardId',
+    jobCardRejects: '/integrations/v1/organisations/:organisationId/job-cards/:jobCardId/rejects',
     alerts: '/integrations/v1/organisations/:organisationId/alerts',
     alert: '/integrations/v1/organisations/:organisationId/alerts/:alertId',
     alertEnabled: '/integrations/v1/organisations/:organisationId/alerts/:alertId/enabled',

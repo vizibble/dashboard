@@ -14,9 +14,9 @@ import { useReportDialogs, useReportQuickActions } from '@/app/pages/reports/sha
 import { useReportTimezone } from '@/app/pages/reports/shared/hooks/use-report-timezone';
 import { describeSchedule, formatInTimezone, RUN_STATUS } from '@/app/pages/reports/shared/lib/labels';
 import type { ReportSummary } from '@/app/pages/reports/shared/types';
-import { DataTable, type DataTableColumn } from '@/app/shared/components/data-table';
 import { Indicator } from '@/app/shared/components/layout/page-header';
-import { RowActions } from '@/app/shared/components/row-actions';
+import { DataTable, type DataTableColumn } from '@/app/shared/components/table/data-table';
+import { RowActions } from '@/app/shared/components/table/row-actions';
 
 function RecipientsCell({ report }: { report: ReportSummary }) {
   const [first, ...rest] = report.recipients;
@@ -132,7 +132,7 @@ export function ReportsTable({ reports }: { reports: ReportSummary[] }) {
             },
             can.update && { label: 'Send test', icon: <FlaskIcon />, onClick: () => openTest(report.id) },
             {
-              label: 'Delivery history',
+              label: 'History',
               icon: <ClockCounterClockwiseIcon />,
               onClick: () => openHistory(report.id),
             },

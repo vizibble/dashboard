@@ -1,5 +1,6 @@
 import { queryOptions } from '@tanstack/react-query';
 
+import { getDashboards } from '@/app/pages/dashboards/shared/api';
 import { getReport, getReportRuns, getReports, previewReport } from '@/app/pages/reports/shared/api';
 import type { ReportInput } from '@/app/pages/reports/shared/types';
 
@@ -20,6 +21,12 @@ export const reportQueries = {
     queryOptions({
       queryKey: [...reportQueries.all(organisationId), 'runs', reportId] as const,
       queryFn: ({ signal }) => getReportRuns(organisationId, reportId, signal),
+    }),
+  /** Every dashboard the user can see, to pick the one a report emails. */
+  dashboards: (organisationId: string) =>
+    queryOptions({
+      queryKey: [...reportQueries.all(organisationId), 'dashboards'] as const,
+      queryFn: ({ signal }) => getDashboards(organisationId, {}, signal),
     }),
   /** Renders live data, so an unchanged draft reuses its result for a minute. */
   preview: (organisationId: string, values: ReportInput) =>

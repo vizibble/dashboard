@@ -15,7 +15,8 @@ export const metricKeySchema = z
 
 export const timestampSchema = z.iso.datetime();
 
-export const aggregations = ['latest', 'raw', 'avg', 'min', 'max', 'sum', 'count'] as const;
+/** `increase` is "change over period": what a running total (meter, stroke counter) went up by. */
+export const aggregations = ['latest', 'raw', 'avg', 'min', 'max', 'sum', 'count', 'increase'] as const;
 
 export const numericMetricValueSchema = z
   .number()

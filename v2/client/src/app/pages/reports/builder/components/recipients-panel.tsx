@@ -2,8 +2,8 @@ import { MAX_REPORT_RECIPIENTS, type RecipientKind } from '@vizibble/shared/repo
 import { useState } from 'react';
 
 import { useFetchMembers } from '@/app/pages/(organisation)/members/hooks/use-member-queries';
-import { EmailChipsField } from '@/app/pages/reports/builder/components/fields/email-chips-field';
 import type { ReportBuilder } from '@/app/pages/reports/builder/hooks/use-report-builder';
+import { EmailChipsField } from '@/app/shared/components/builder/email-chips-field';
 import { Button } from '@/app/shared/components/ui/button';
 
 type Recipients = ReportBuilder['draft']['recipients'];
@@ -12,9 +12,9 @@ const FIELD_LABELS: Record<RecipientKind, string> = { to: 'To', cc: 'Cc', bcc: '
 
 const SUGGESTIONS_ID = 'report-recipient-suggestions';
 
-type RecipientsPanelProps = Pick<ReportBuilder, 'draft' | 'dispatch'>;
+type RecipientsPanelProps = Pick<ReportBuilder, 'draft' | 'dispatch' | 'errorOf'>;
 
-export function RecipientsPanel({ draft, dispatch }: RecipientsPanelProps) {
+export function RecipientsPanel({ draft, dispatch, errorOf }: RecipientsPanelProps) {
   const { data: members = [] } = useFetchMembers();
 
   const has = (kind: RecipientKind) => draft.recipients.some((recipient) => recipient.kind === kind);
@@ -37,6 +37,7 @@ export function RecipientsPanel({ draft, dispatch }: RecipientsPanelProps) {
       id={`recipients-${kind}`}
       label={FIELD_LABELS[kind]}
       required={kind === 'to'}
+      error={kind === 'to' ? errorOf('recipients') : undefined}
       value={emailsOf(kind)}
       taken={
         new Set(

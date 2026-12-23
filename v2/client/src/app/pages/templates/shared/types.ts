@@ -1,12 +1,12 @@
 export type {
-  CreateMetricDefinitionInput,
-  CreateTemplateInput,
+  CreateParameterInput,
   CreateTemplateValues,
   MetricDataType,
-  MetricDefinition,
+  Parameter,
   Template,
   TemplateParameter,
   TemplateParameterInput,
   TemplateSummary,
+  UpdateParameterInput,
   UpdateTemplateInput,
 } from '@vizibble/shared/templates';

@@ -12,9 +12,9 @@ import {
 } from '@vizibble/shared/reports';
 import type { Request, Response } from 'express';
 
-import { resolveScope } from '@/lib/analytics/analytics-engine';
 import { can } from '@/lib/auth/permissions';
 import { ApiError, body, parse, sendData, textParam, uuidParam } from '@/lib/core/http';
+import { dashboardBlocks } from '@/lib/reports/dashboard-blocks';
 import { renderReport } from '@/lib/reports/render-report';
 import {
   enqueueReportRun,
@@ -23,6 +23,7 @@ import {
   syncReportSchedule,
 } from '@/lib/reports/report-schedule';
 import { currentUserId } from '@/middleware/require-user';
+import { findCalendarQuery, findUserEmailQuery } from '@/models/organisation.models';
 import {
   findReportQuery,
   insertReportQuery,
@@ -36,8 +37,6 @@ import {
   type ReportWithSchedule,
   type RunRow,
 } from '@/models/reports.models';
-import { findCalendarQuery } from '@/models/settings.models';
-import { findUserEmailQuery } from '@/models/users.models';
 
 function organisationParam(req: Request) {
   return textParam(req.params.organisationId, 'organisation id');
@@ -89,12 +88,8 @@ function presentSummary(
 function presentDetail(row: ReportDetailRow, canEdit: boolean, timezone: string) {
   return {
     ...presentSummary(row, canEdit, timezone),
-    emailTitle: row.emailTitle,
-    previewText: row.previewText,
-    senderName: row.senderName,
-    brandColor: row.brandColor,
-    footerText: row.footerText,
-    blocks: row.blocks,
+    dashboardId: row.dashboardId,
+    message: row.message,
   };
 }
 
@@ -126,30 +121,23 @@ async function reportOrThrow(req: Request) {
   return row;
 }
 
-/** Every device, location and template a block reads from must belong to the organisation. */
-async function assertSourcesInOrganisation(organisationId: string, input: ParsedReportInput) {
-  const sources = input.blocks.flatMap((block) => ('sources' in block ? block.sources : []));
-
-  if (sources.length === 0) {
-    return;
-  }
-  const ids = (key: 'device_id' | 'location_id' | 'template_id') => [
-    ...new Set(sources.map((source) => source[key]).filter((id): id is string => !!id)),
-  ];
-
-  await resolveScope(organisationId, {
-    device_ids: ids('device_id'),
-    location_ids: ids('location_id'),
-    template_ids: ids('template_id'),
-    include_child_locations: true,
-  });
+/** The dashboard must belong to the organisation; rendering checks it. */
+function assertDashboard(organisationId: string, input: ParsedReportInput) {
+  return dashboardBlocks(organisationId, input.dashboard_id, null);
 }
 
 async function syncSchedule(id: string, organisationId: string) {
   const row = await findReportQuery(id, organisationId);
 
-  if (row) {
+  if (!row) {
+    return;
+  }
+  // The report is already saved: failing here would invite a second, duplicate save. The worker
+  // re-syncs all schedules when it starts.
+  try {
     await syncReportSchedule(row, await organisationTimezone(organisationId));
+  } catch (error) {
+    console.error(`[reports] could not schedule report ${id}`, error);
   }
 }
 
@@ -186,7 +174,7 @@ export async function createReportController(req: Request, res: Response) {
 
   const input = parse(saveReportSchema, body(req));
 
-  await assertSourcesInOrganisation(organisationId, input);
+  await assertDashboard(organisationId, input);
   const id = await insertReportQuery(organisationId, currentUserId(req), input);
 
   await syncSchedule(id, organisationId);
@@ -201,7 +189,7 @@ export async function updateReportController(req: Request, res: Response) {
 
   const input = parse(saveReportSchema, body(req));
 
-  await assertSourcesInOrganisation(organisationId, input);
+  await assertDashboard(organisationId, input);
   await replaceReportQuery(current.id, organisationId, input);
   await syncSchedule(current.id, organisationId);
 
@@ -209,8 +197,8 @@ export async function updateReportController(req: Request, res: Response) {
 }
 
 /**
- * Changes a report's schedule, period, wording or blocks while keeping its recipients and
- * branding exactly as saved. Used by AI channels, which may never alter who receives a report.
+ * Changes a report's schedule, period, wording or dashboard while keeping its recipients
+ * exactly as saved. Used by AI channels, which may never alter who receives a report.
  */
 export async function patchReportController(req: Request, res: Response) {
   const organisationId = organisationParam(req);
@@ -228,17 +216,13 @@ export async function patchReportController(req: Request, res: Response) {
     weekdays: current.weekdays,
     day_of_month: current.dayOfMonth,
     period: current.period,
-    email_title: current.emailTitle,
-    preview_text: current.previewText,
-    sender_name: current.senderName,
-    brand_color: current.brandColor,
-    footer_text: current.footerText,
+    dashboard_id: current.dashboardId,
+    message: current.message,
     recipients: current.recipients,
-    blocks: current.blocks.map(({ id: _id, ...block }) => block),
     ...changes,
   });
 
-  await assertSourcesInOrganisation(organisationId, input);
+  await assertDashboard(organisationId, input);
   await replaceReportQuery(current.id, organisationId, input);
   await syncSchedule(current.id, organisationId);
 
@@ -277,13 +261,9 @@ export async function duplicateReportController(req: Request, res: Response) {
     weekdays: source.weekdays,
     day_of_month: source.dayOfMonth,
     period: source.period,
-    email_title: source.emailTitle,
-    preview_text: source.previewText,
-    sender_name: source.senderName,
-    brand_color: source.brandColor,
-    footer_text: source.footerText,
+    dashboard_id: source.dashboardId,
+    message: source.message,
     recipients: source.recipients,
-    blocks: source.blocks.map(({ id: _id, ...block }) => block),
   });
 
   const id = await insertReportQuery(organisationId, currentUserId(req), input);
@@ -366,19 +346,16 @@ export async function previewReportController(req: Request, res: Response) {
 
   const input = parse(reportInputSchema, body(req));
 
-  await assertSourcesInOrganisation(organisationId, input);
+  await assertDashboard(organisationId, input);
   const rendered = await renderReport(
     organisationId,
     {
       id: null,
       name: input.name,
       subject: input.subject,
-      emailTitle: input.email_title,
-      previewText: input.preview_text,
+      message: input.message,
       period: input.period,
-      brandColor: input.brand_color,
-      footerText: input.footer_text,
-      blocks: input.blocks.map((block, index) => ({ ...block, id: `preview-${index}` })),
+      dashboardId: input.dashboard_id,
     },
     { preview: true },
   );

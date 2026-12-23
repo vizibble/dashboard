@@ -8,6 +8,7 @@ import ReactGridLayout, {
   type Layout,
 } from 'react-grid-layout';
 
+import { TABLET_BELOW_PX } from '@/app/pages/dashboards/shared/hooks/use-narrow-screen';
 import {
   byPosition,
   GAP_PX,
@@ -23,8 +24,6 @@ import {
 const STACK_BELOW_PX = 600;
 
 /** Narrower than this (tablets), a 6-column view-only grid derived from the saved layout. */
-const TABLET_BELOW_PX = 1000;
-
 /** Matches the database limit on widget height. */
 const MAX_HEIGHT = 8;
 

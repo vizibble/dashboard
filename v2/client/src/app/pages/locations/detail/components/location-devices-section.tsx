@@ -9,7 +9,7 @@ const getTemplateName = (device: Device) => device.template_name;
 export function LocationDevicesSection({ locationId }: { locationId: string }) {
   const { organisation } = useOrganisationContext();
 
-  const { can } = useDeviceActions();
+  const { can, openCreate } = useDeviceActions();
 
   const {
     data: devices = [],
@@ -28,10 +28,10 @@ export function LocationDevicesSection({ locationId }: { locationId: string }) {
       onRetry={() => void refetch()}
       getSubtitle={getTemplateName}
       empty={{
-        title: 'No devices in this spot',
-        description: 'Devices installed here will appear in this list.',
+        title: 'No machines in this spot',
+        description: 'Machines installed here will appear in this list.',
       }}
-      createHref={can.create ? `/devices?action=create&id=${encodeURIComponent(locationId)}` : undefined}
+      onCreate={can.create ? () => openCreate(locationId) : undefined}
     />
   );
 }

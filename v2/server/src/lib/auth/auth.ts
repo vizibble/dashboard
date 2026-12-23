@@ -14,13 +14,11 @@ import {
   sendResetPasswordEmail,
   sendVerificationEmail,
 } from '@/lib/email/email';
-import { updateSettingsQuery } from '@/models/settings.models';
+import { updateSettingsQuery } from '@/models/organisation.models';
+import { timezoneSchema } from '@vizibble/shared/organisation';
 import { ac, roles } from '@vizibble/shared/permissions';
-import { timezoneSchema } from '@vizibble/shared/settings';
 
 const ONE_HOUR = 60 * 60;
-
-const PRODUCTION_TRUSTED_PROXIES = ['127.0.0.1/32', '10.0.0.0/8', '172.16.0.0/12', '192.168.0.0/16'];
 
 /** Scopes an AI client may hold through Vera. Changing data is a separate, explicit consent. */
 export const AI_READ_SCOPE = 'vizibble:read';
@@ -66,7 +64,7 @@ export const auth = betterAuth({
   baseURL: env.BETTER_AUTH_URL,
   basePath: '/api/v2/auth',
   secret: env.BETTER_AUTH_SECRET,
-  trustedOrigins: [env.FRONTEND_URL],
+  trustedOrigins: [env.FRONTEND_URL, 'vizibble://'],
 
   // Social sign-in providers
   socialProviders:
@@ -125,9 +123,9 @@ export const auth = betterAuth({
 
   advanced: {
     ipAddress: {
+      // Caddy overwrites these with the single client IP and the API is only reachable through Caddy,
+      // so no trustedProxies: that list would discard clients on private addresses as if they were proxies.
       ipAddressHeaders: ['x-real-ip', 'x-forwarded-for'],
-      // In production behind Docker Caddy / reverse proxy, loopback & docker subnets are trusted
-      trustedProxies: env.isProduction ? PRODUCTION_TRUSTED_PROXIES : undefined,
     },
   },
 

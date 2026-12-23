@@ -11,9 +11,7 @@ type WidgetPreviewProps = Pick<WidgetEditor, 'values' | 'preview'>;
  * The widget at the size it will have on the dashboard, drawn with sample readings.
  * It narrows to fit the panel; its height stays true to the grid rows.
  */
-export function WidgetPreview({ values, preview }: WidgetPreviewProps) {
-  const { result } = preview;
-
+export function WidgetPreview({ values, preview: result }: WidgetPreviewProps) {
   const presentation = toPresentation(values);
 
   const showUnit = showsUnitInTitle(values.type) && values.show_unit !== false;
@@ -33,7 +31,13 @@ export function WidgetPreview({ values, preview }: WidgetPreviewProps) {
           className="max-h-112 max-w-full shadow-sm"
           style={{ width: size.width, height: size.height }}
         >
-          <WidgetBody presentation={presentation} result={result} isLoading={false} isError={false} />
+          <WidgetBody
+            presentation={presentation}
+            result={result}
+            isLoading={false}
+            isError={false}
+            noActivity="Shows your machines' own data once added."
+          />
         </WidgetFrame>
       </div>
     </section>

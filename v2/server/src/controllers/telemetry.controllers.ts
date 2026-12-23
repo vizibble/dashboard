@@ -1,13 +1,24 @@
 import type { Request, Response } from 'express';
-import { createHash } from 'node:crypto';
 
 import { enqueueInstantAlertCheck } from '@/lib/alerts/alert-schedule';
+import { setDeviceContext } from '@/lib/context/set-context';
 import { ApiError, body, parse, sendData, textParam } from '@/lib/core/http';
+import { hashKey } from '@/lib/core/keys';
 import { notifyTelemetry } from '@/lib/dashboards/dashboards-realtime';
-import { findDeviceByKeyHashQuery } from '@/models/devices.models';
+import { latestInputs, routeReadings, withCalculated } from '@/lib/telemetry/route-readings';
+import {
+  findDeviceByKeyHashQuery,
+  listDeviceInputsQuery,
+  touchDeviceInputsQuery,
+} from '@/models/devices.models';
 import { insertReadingsQuery, listOrganisationTelemetryQuery } from '@/models/telemetry.models';
-import { listMetricsQuery } from '@/models/templates.models';
-import { ingestTelemetrySchema, telemetryQuerySchema } from '@vizibble/shared/telemetry';
+import { listTemplateParametersOfKindQuery } from '@/models/templates.models';
+import {
+  ingestTelemetryResultSchema,
+  ingestTelemetrySchema,
+  telemetryQuerySchema,
+  telemetryReadingSchema,
+} from '@vizibble/shared/telemetry';
 
 export async function ingestTelemetryController(req: Request, res: Response) {
   const values = parse(ingestTelemetrySchema, body(req));
@@ -17,82 +28,64 @@ export async function ingestTelemetryController(req: Request, res: Response) {
   if (!deviceKey || deviceKey.length > 256) {
     throw new ApiError(401, 'Valid x-device-key header required');
   }
-  const keyHash = createHash('sha256').update(deviceKey).digest('hex');
 
-  const device = await findDeviceByKeyHashQuery(keyHash);
+  const device = await findDeviceByKeyHashQuery(hashKey(deviceKey));
 
   if (!device) {
-    throw new ApiError(401, 'Invalid device key');
+    throw new ApiError(401, 'Invalid machine key');
   }
 
-  const metrics = await listMetricsQuery(device.templateVersionId);
+  // The key belongs to one device, so only that device's template is needed for type checks.
+  const [metrics, calculated] = await Promise.all([
+    listTemplateParametersOfKindQuery(device.templateId, 'reading'),
+    listTemplateParametersOfKindQuery(device.templateId, 'calculated'),
+  ]);
 
-  const metricsByKey = new Map(metrics.map((metric) => [metric.key, metric]));
+  const metricTypes = new Map([
+    [device.id, new Map(metrics.map((metric) => [metric.key, metric.data_type]))],
+  ]);
 
-  for (const reading of values.readings) {
-    const readingType = 'value_type' in reading ? reading.value_type : 'number';
+  const { byDevice, skipped, problems } = routeReadings(values.readings, {
+    deviceId: device.id,
+    metricTypes,
+  });
 
-    const metric = metricsByKey.get(reading.metric_key);
-
-    if (!metric) {
-      throw new ApiError(400, `Metric "${reading.metric_key}" is not a parameter of this device's template`);
-    }
-    const expectedValueType =
-      metric.dataType === 'number' || metric.dataType === 'integer' ? 'number' : metric.dataType;
-
-    if (readingType !== expectedValueType) {
-      throw new ApiError(400, `Metric "${reading.metric_key}" requires a ${expectedValueType} value`);
-    }
-    if (
-      metric.dataType === 'integer' &&
-      readingType === 'number' &&
-      'value_numeric' in reading &&
-      !Number.isInteger(reading.value_numeric)
-    ) {
-      throw new ApiError(400, `Metric "${reading.metric_key}" requires an integer value`);
-    }
+  // Unusable readings are accepted and dropped: refusing them would block the device's offline backlog.
+  for (const [deviceId, rows] of byDevice) {
+    await insertReadingsQuery(deviceId, withCalculated(rows, calculated));
+    notifyTelemetry(device.organizationId, deviceId);
   }
+  const known = (await listDeviceInputsQuery(device.id)).map((input) => input.name);
 
-  await insertReadingsQuery(
-    device.id,
-    values.readings.map((reading) => {
-      const base = {
-        metricKey: reading.metric_key,
-        timestamp: new Date(reading.timestamp),
-      };
-
-      if ('value_numeric' in reading) {
-        return {
-          ...base,
-          valueNumeric: String(reading.value_numeric),
-          valueText: null,
-          valueBoolean: null,
-        };
-      }
-      if ('value_text' in reading) {
-        return {
-          ...base,
-          valueNumeric: null,
-          valueText: reading.value_text,
-          valueBoolean: null,
-        };
-      }
-
-      return {
-        ...base,
-        valueNumeric: null,
-        valueText: null,
-        valueBoolean: reading.value_boolean,
-      };
-    }),
+  await touchDeviceInputsQuery(
+    latestInputs(values.readings, problems, known).map((input) => ({
+      ...input,
+      organizationId: device.organizationId,
+      deviceId: device.id,
+    })),
   );
-  notifyTelemetry(device.organizationId, device.id);
   // Readings are stored either way; an unavailable queue must not fail ingestion.
   enqueueInstantAlertCheck(device.organizationId).catch((error: unknown) =>
     console.error('[alerts] could not queue an instant check', error),
   );
 
-  return sendData(res, { accepted: values.readings.length }, 202);
+  // Context changes (operator, grade…) sent with the readings; `timestamp` defaults to now.
+  const context = await setDeviceContext(
+    device,
+    values.context.map((change) => ({
+      key: change.key,
+      value: change.value,
+      at: change.timestamp ? new Date(change.timestamp) : new Date(),
+    })),
+    { source: 'device', userId: null },
+  );
+
+  return sendData(
+    res,
+    { accepted: values.readings.length - skipped, skipped, skipped_context: context.skipped },
+    202,
+    ingestTelemetryResultSchema,
+  );
 }
 
 export async function listTelemetryController(req: Request, res: Response) {
@@ -108,5 +101,5 @@ export async function listTelemetryController(req: Request, res: Response) {
     limit: query.limit,
   });
 
-  return sendData(res, rows);
+  return sendData(res, rows, 200, telemetryReadingSchema.array());
 }

@@ -1,12 +1,11 @@
 import { z } from 'zod';
 
-import { defineTool, type ToolContext } from '@/mcp/mcp/define-tool';
-import { idInput, metricKeyInput, organisationIdInput, resolveOrganisation } from '@/mcp/mcp/results';
+import { defineTool, type ToolContext } from '@/mcp/server/define-tool';
+import { idInput, metricKeyInput, organisationIdInput, resolveOrganisation } from '@/mcp/server/results';
 import {
   alertCalculations,
   alertFrequencies,
   alertOperators,
-  alertSeverities,
   defaultCalculation,
   type AlertDetail,
 } from '@/mcp/upstream/schemas';
@@ -59,7 +58,7 @@ const listAlerts = defineTool({
   name: 'list_alerts',
   title: 'List alerts',
   description:
-    'Lists the alert rules in the organisation: condition, severity, whether each is enabled, how many devices are firing now and when it last triggered.',
+    'Lists the alert rules in the organisation: condition, whether each is enabled, how many machines are firing now and when it last triggered.',
   input: z.object({ organisation_id: organisationIdInput }).strict(),
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
@@ -70,7 +69,6 @@ const listAlerts = defineTool({
       alerts: alerts.map((a) => ({
         id: a.id,
         name: a.name,
-        severity: a.severity,
         enabled: a.enabled,
         condition: conditionText(a),
         firing_now: a.firing_count,
@@ -101,7 +99,7 @@ const getAlert = defineTool({
   name: 'get_alert',
   title: 'Alert details',
   description:
-    'Describes one alert rule: condition, what it watches (devices, locations, templates, or every device), recipients and whether it also emails on recovery.',
+    'Describes one alert rule: condition, what it watches (machines, locations, templates, or every machine), recipients and whether it also emails on recovery.',
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -116,10 +114,9 @@ const getAlert = defineTool({
     return {
       id: a.id,
       name: a.name,
-      severity: a.severity,
       enabled: a.enabled,
       condition: conditionText(a),
-      watches: a.sources.length ? a.sources.map(watchedSource) : 'every device in the organisation',
+      watches: a.sources.length ? a.sources.map(watchedSource) : 'every machine in the organisation',
       recipients: a.recipients,
       firing_now: a.firing_count,
     };
@@ -130,7 +127,7 @@ const listAlertEvents = defineTool({
   name: 'list_alert_events',
   title: 'Alert history',
   description:
-    "Recent triggered and resolved events of one alert (newest first): which device, the value and when. Use for 'when did this last fire' or 'which device keeps triggering it'.",
+    "Recent triggered and resolved events of one alert (newest first): which machine, the value and when. Use for 'when did this last fire' or 'which machine keeps triggering it'.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -181,7 +178,7 @@ const createAlert = defineTool({
   title: 'Create alert',
   access: 'write',
   description:
-    "Creates an alert, e.g. 'tell me when temperature goes above 8'. Needs metric_key, operator and threshold in the metric's own unit (check it with list_device_metrics). frequency says when it is checked: 'instant' (default) on every new reading, or 'hourly', 'daily' or 'weekly' on each finished period. calculation says what is compared: 'latest' for instant alerts; for the others avg (default), min, max or sum of the period. Devices are emailed when they start and stop meeting the condition. It emails ONLY the user asking (other recipients must be added in the Vizibble dashboard). Omit all of device_ids, location_ids and template_ids to watch every device. Resolve names to ids first.",
+    "Creates an alert, e.g. 'tell me when temperature goes above 8'. Needs metric_key, operator and threshold in the metric's own unit (check it with list_device_metrics). frequency says when it is checked: 'instant' (default) on every new reading, or 'hourly', 'daily' or 'weekly' on each finished period. calculation says what is compared: 'latest' for instant alerts; for the others avg (default), min, max or sum of the period. Machines are emailed when they start and stop meeting the condition. It emails ONLY the user asking (other recipients must be added in the Vizibble dashboard). Omit all of device_ids, location_ids and template_ids to watch every machine. Resolve names to ids first.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -191,7 +188,6 @@ const createAlert = defineTool({
       threshold: z.number().finite(),
       frequency: z.enum(alertFrequencies).default('instant'),
       calculation: z.enum(alertCalculations).optional(),
-      severity: z.enum(alertSeverities).default('warning'),
       ...watchFields,
     })
     .strict()
@@ -208,7 +204,7 @@ const createAlert = defineTool({
 
     const calculation = input.calculation ?? defaultCalculation(input.frequency);
 
-    return `Create ${input.severity} alert "${input.name}": ${conditionText({ ...input, calculation })}, emailed to you (${me.user.email}).`;
+    return `Create alert "${input.name}": ${conditionText({ ...input, calculation })}, emailed to you (${me.user.email}).`;
   },
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
@@ -217,7 +213,6 @@ const createAlert = defineTool({
 
     const alert = await ctx.api.createAlert(ctx.delegation, organisationId, {
       name: input.name,
-      severity: input.severity,
       metric_key: input.metric_key,
       operator: input.operator,
       threshold: input.threshold,
@@ -243,7 +238,7 @@ const updateAlert = defineTool({
   title: 'Edit alert',
   access: 'write',
   description:
-    "Changes an existing alert's name, condition (parameter, limit, how often it is checked, what is compared), severity or what it watches. Send only what changes. Changing frequency without calculation resets calculation to its default (latest for instant, avg otherwise). Recipients never change here (use the Vizibble dashboard). Sending any of device_ids, location_ids or template_ids REPLACES everything the alert watches, so include all that should stay; send none to leave it unchanged. Resolve names to ids first.",
+    "Changes an existing alert's name, condition (parameter, limit, how often it is checked, what is compared) or what it watches. Send only what changes. Changing frequency without calculation resets calculation to its default (latest for instant, avg otherwise). Recipients never change here (use the Vizibble dashboard). Sending any of device_ids, location_ids or template_ids REPLACES everything the alert watches, so include all that should stay; send none to leave it unchanged. Resolve names to ids first.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -254,7 +249,6 @@ const updateAlert = defineTool({
       threshold: z.number().finite().optional(),
       frequency: z.enum(alertFrequencies).optional(),
       calculation: z.enum(alertCalculations).optional(),
-      severity: z.enum(alertSeverities).optional(),
       ...watchFields,
     })
     .strict()
@@ -266,7 +260,6 @@ const updateAlert = defineTool({
         v.threshold !== undefined ||
         v.frequency ||
         v.calculation ||
-        v.severity ||
         hasWatch(v),
       { message: 'Say what to change.' },
     ),
@@ -283,7 +276,6 @@ const updateAlert = defineTool({
         input.frequency ||
         input.calculation) &&
         'change the condition',
-      input.severity && `set severity to ${input.severity}`,
       hasWatch(input) && 'change what it watches',
     ].filter(Boolean);
 

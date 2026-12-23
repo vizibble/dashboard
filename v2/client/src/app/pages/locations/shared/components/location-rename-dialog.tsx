@@ -1,5 +1,5 @@
 import { zodResolver } from '@hookform/resolvers/zod';
-import { useEffect } from 'react';
+import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
@@ -18,9 +18,8 @@ import {
 } from '@/app/shared/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/app/shared/components/ui/field';
 import { Input } from '@/app/shared/components/ui/input';
-import { Spinner } from '@/app/shared/components/ui/spinner';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 export function LocationRenameDialog() {
   const { organisation } = useOrganisationContext();
@@ -31,31 +30,29 @@ export function LocationRenameDialog() {
 
   const isOpen = action === 'rename' && Boolean(location);
 
+  const formValues = useMemo<LocationRenameValues>(() => ({ name: location?.name ?? '' }), [location?.name]);
+
   const {
     register,
     handleSubmit,
-    reset,
+    setError,
     formState: { errors, isDirty },
   } = useForm<LocationRenameValues>({
     resolver: zodResolver(renameLocationSchema),
-    defaultValues: { name: '' },
+    values: formValues,
   });
-
-  useEffect(() => {
-    if (location) {
-      reset({ name: location.name });
-    }
-  }, [location, reset]);
 
   const onSubmit = async (values: LocationRenameValues) => {
     if (!location) {
       return;
     }
+    if (!isDirty) {
+      closeDialog();
+
+      return;
+    }
     try {
-      const updated = await mutateAsync({
-        locationId: location.id,
-        values,
-      });
+      const updated = await mutateAsync({ locationId: location.id, values });
 
       closeDialog();
       toast({
@@ -64,54 +61,44 @@ export function LocationRenameDialog() {
         description: `"${updated.name}" has been renamed successfully.`,
       });
     } catch (cause: unknown) {
-      toast({
-        variant: 'destructive',
-        title: "Couldn't rename location",
-        description: getErrorMessage(cause),
-      });
+      setError('root', { message: getErrorMessage(cause, "Couldn't rename location.") });
     }
   };
 
   return (
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isRenaming && closeDialog()}>
-      <DialogContent className="gap-0 overflow-hidden p-0 sm:max-w-md">
-        <DialogHeader className="border-b px-6 py-5">
-          <DialogTitle className="flex items-center gap-2">Rename location</DialogTitle>
+      <DialogContent>
+        <DialogHeader>
+          <DialogTitle>Rename location</DialogTitle>
         </DialogHeader>
-        <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} noValidate>
-          <div className="px-6 py-5">
-            <Field>
-              <FieldLabel htmlFor="location-rename" required>
-                Location name
-              </FieldLabel>
-              <Input
-                id="location-rename"
-                // eslint-disable-next-line jsx-a11y/no-autofocus -- the dialog exists for this one field.
-                autoFocus
-                maxLength={160}
-                placeholder={
-                  location?.can_have_children ? 'e.g. Main Plant, Building A' : 'e.g. Assembly Line 2'
-                }
-                aria-invalid={Boolean(errors.name)}
-                disabled={isRenaming}
-                {...register('name')}
-              />
-              <FieldError>{errors.name?.message}</FieldError>
-            </Field>
-          </div>
-          <DialogFooter className="border-t px-6 py-4">
+        <form onSubmit={(event) => void handleSubmit(onSubmit)(event)} className="space-y-4" noValidate>
+          <Field>
+            <FieldLabel htmlFor="location-rename" required>
+              Location name
+            </FieldLabel>
+            <Input
+              id="location-rename"
+              // eslint-disable-next-line jsx-a11y/no-autofocus -- the dialog exists for this one field.
+              autoFocus
+              maxLength={160}
+              placeholder={
+                location?.can_have_children ? 'e.g. Main Plant, Building A' : 'e.g. Assembly Line 2'
+              }
+              aria-invalid={Boolean(errors.name)}
+              disabled={isRenaming}
+              {...register('name')}
+            />
+            <FieldError>{errors.name?.message}</FieldError>
+          </Field>
+
+          <FieldError>{errors.root?.message}</FieldError>
+
+          <DialogFooter>
             <Button type="button" variant="ghost" disabled={isRenaming} onClick={closeDialog}>
               Cancel
             </Button>
-            <Button type="submit" disabled={isRenaming || !isDirty}>
-              {isRenaming ? (
-                <>
-                  <Spinner className="size-4" />
-                  Saving...
-                </>
-              ) : (
-                'Save changes'
-              )}
+            <Button type="submit" loading={isRenaming} loadingText="Saving…">
+              Rename location
             </Button>
           </DialogFooter>
         </form>

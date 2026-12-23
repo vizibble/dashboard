@@ -1,10 +1,9 @@
 import { timeRanges } from '@vizibble/shared/dashboards';
 
-import { DateTimeField } from '@/app/pages/dashboards/shared/components/fields/form-fields';
 import { useDashboardWorkspace } from '@/app/pages/dashboards/shared/hooks/use-dashboard-workspace';
 import { availableTimeRanges } from '@/app/pages/dashboards/shared/lib/dashboard-filters';
-import { TIME_RANGE_LABELS } from '@/app/pages/dashboards/shared/lib/labels';
 import { useHasShifts } from '@/app/pages/settings/shared/hooks/use-has-shifts';
+import { DateTimeField } from '@/app/shared/components/forms/date-time-field';
 import {
   Select,
   SelectContent,
@@ -13,6 +12,7 @@ import {
   SelectValue,
 } from '@/app/shared/components/ui/select';
 import { isOneOf } from '@/app/shared/utils/is-one-of';
+import { TIME_RANGE_LABELS } from '@/app/shared/utils/time/time-ranges';
 
 /**
  * The dashboard's time range. Which devices each widget reads is set on the dashboard and in
@@ -33,7 +33,7 @@ export function DashboardFilterBar() {
         value={filters.timeRange}
         onValueChange={(value) => isOneOf(timeRanges, value) && onChange({ ...filters, timeRange: value })}
       >
-        <SelectTrigger size="sm" className="w-40" aria-label="Time range">
+        <SelectTrigger size="sm" className="w-40 max-sm:w-full" aria-label="Time range">
           <SelectValue />
         </SelectTrigger>
         <SelectContent>

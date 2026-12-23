@@ -3,7 +3,7 @@ import notFoundImg from '../../../assets/images/not-found.webp';
 
 export function NotFound() {
   return (
-    <main className="flex min-h-screen w-full items-center justify-center px-6 py-12 lg:px-12">
+    <main className="bg-app flex min-h-dvh w-full items-center justify-center px-6 py-12 lg:px-12">
       <div className="mx-auto flex w-full max-w-5xl flex-col items-center justify-center gap-8 lg:flex-row lg:gap-16">
         <section className="flex flex-1 flex-col items-center text-center lg:items-start lg:text-left">
           <p className="text-muted-foreground/40 text-7xl font-bold tracking-wider md:text-8xl lg:text-9xl">

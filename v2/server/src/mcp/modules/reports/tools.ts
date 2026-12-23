@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
-import { defineTool, ToolError, type ToolContext } from '@/mcp/mcp/define-tool';
-import { idInput, metricKeyInput, organisationIdInput, resolveOrganisation } from '@/mcp/mcp/results';
+import { defineTool, type ToolContext } from '@/mcp/server/define-tool';
+import { idInput, organisationIdInput, resolveOrganisation } from '@/mcp/server/results';
 import {
   defaultReportPeriod,
   reportFrequencies,
@@ -13,7 +13,7 @@ import {
  * Scheduled email reports. Reads are open to anyone with report access. Reports created
  * here are emailed only to the person asking: the main server enforces that, so a model
  * steered by hostile text still cannot send data to another inbox. Edits go through a
- * patch that keeps the saved recipients and branding untouched.
+ * patch that keeps the saved recipients untouched.
  */
 
 const WEEKDAYS = ['Sun', 'Mon', 'Tue', 'Wed', 'Thu', 'Fri', 'Sat'];
@@ -39,34 +39,6 @@ async function reportName(ctx: ToolContext, organisationId: string, reportId: st
     return (await ctx.api.report(ctx.delegation, organisationId, reportId)).name;
   } catch {
     return 'this report';
-  }
-}
-
-type SavedBlock = Awaited<ReturnType<ToolContext['api']['report']>>['blocks'][number];
-
-/** What a block shows, in words: its title and the metrics it reads (never raw settings). */
-function describeBlock(block: SavedBlock) {
-  switch (block.type) {
-    case 'heading':
-      return { type: block.type, title: block.text };
-    case 'kpi':
-    case 'table':
-      return {
-        type: block.type,
-        title: block.title,
-        metrics: block.items.map((i) => `${i.aggregation} of ${i.metric_key}`),
-      };
-    case 'chart':
-      return {
-        type: block.type,
-        title: block.title,
-        metrics: [`${block.aggregation} of ${block.metric_key}`],
-      };
-    default:
-      return {
-        type: block.type,
-        title: 'title' in block ? (block.title ?? null) : null,
-      };
   }
 }
 
@@ -104,7 +76,7 @@ const getReport = defineTool({
   name: 'get_report',
   title: 'Report details',
   description:
-    'Describes one report: schedule, period, recipients and what each block shows (metrics and calculations). It does not return the data itself; use the telemetry tools for values.',
+    'Describes one report: schedule, period, recipients, the dashboard it emails and its message. It does not return the data itself; use the telemetry tools for values.',
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -125,119 +97,24 @@ const getReport = defineTool({
       covers: r.period,
       recipients: r.recipients.map((x) => x.email),
       next_send: r.next_run_at?.toISOString() ?? null,
-      blocks: r.blocks.map(describeBlock),
+      dashboard_id: r.dashboard_id,
+      message: r.message,
     };
   },
 });
 
-const sourceFields = {
-  device_ids: z.array(z.uuid()).max(20).optional(),
-  location_ids: z
-    .array(z.uuid())
-    .max(10)
-    .optional()
-    .describe('Includes sub-locations. Omit both for every device.'),
-};
+const dashboardInput = idInput('Dashboard').describe(
+  'The dashboard the email shows. Use list_dashboards to find it.',
+);
 
-const metricItem = z
-  .object({
-    metric_key: metricKeyInput,
-    aggregation: z.enum(['latest', 'avg', 'min', 'max', 'sum', 'count']),
-    label: z.string().trim().max(60).optional(),
-  })
-  .strict();
-
-const title = z.string().trim().max(120).optional();
-
-const blockInput = z.discriminatedUnion('type', [
-  z
-    .object({
-      type: z.literal('heading'),
-      text: z.string().trim().min(1).max(200),
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('kpi'),
-      title,
-      ...sourceFields,
-      items: z.array(metricItem).min(1).max(4),
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('chart'),
-      title,
-      chart_type: z.enum(['line', 'area', 'bar']).default('line'),
-      metric_key: metricKeyInput,
-      aggregation: z.enum(['avg', 'min', 'max', 'sum', 'count']).default('avg'),
-      ...sourceFields,
-    })
-    .strict(),
-  z
-    .object({
-      type: z.literal('table'),
-      title,
-      ...sourceFields,
-      items: z.array(metricItem).min(1).max(4).describe('One column per metric, one row per device.'),
-    })
-    .strict(),
-  z.object({ type: z.literal('device_status'), title, ...sourceFields }).strict(),
-]);
-
-type BlockInput = z.infer<typeof blockInput>;
-
-function sourcesOf(input: { device_ids?: string[]; location_ids?: string[] }) {
-  return [
-    ...(input.device_ids ?? []).map((device_id) => ({ device_id })),
-    ...(input.location_ids ?? []).map((location_id) => ({
-      location_id,
-      include_child_locations: true,
-    })),
-  ];
-}
-
-function toMainBlock(block: BlockInput) {
-  switch (block.type) {
-    case 'heading':
-      return { type: 'heading', text: block.text };
-    case 'kpi':
-    case 'table':
-      return {
-        type: block.type,
-        title: block.title ?? null,
-        sources: sourcesOf(block),
-        items: block.items.map((item) => ({
-          metric_key: item.metric_key,
-          aggregation: item.aggregation,
-          label: item.label ?? null,
-          compare_previous: true,
-        })),
-      };
-    case 'chart':
-      return {
-        type: 'chart',
-        title: block.title ?? null,
-        chart_type: block.chart_type,
-        metric_key: block.metric_key,
-        aggregation: block.aggregation,
-        sources: sourcesOf(block),
-      };
-    case 'device_status':
-      return {
-        type: 'device_status',
-        title: block.title ?? null,
-        sources: sourcesOf(block),
-      };
-  }
-}
+const messageInput = z.string().trim().max(2000).describe('Optional note shown above the dashboard.');
 
 const createReport = defineTool({
   name: 'create_report',
   title: 'Create report',
   access: 'write',
   description:
-    "Creates a scheduled email report made of headings, KPI cards, charts, tables and device-status blocks. It is emailed ONLY to the user asking (other recipients must be added in the Vizibble dashboard). Choose the period to suit the schedule if the user doesn't say: daily → yesterday, weekly → previous_week, monthly → previous_month. Resolve device and location names to ids first.",
+    "Creates a scheduled email report that emails one dashboard's widgets for the period. It is emailed ONLY to the user asking (other recipients must be added in the Vizibble dashboard). Choose the period to suit the schedule if the user doesn't say: daily → yesterday, weekly → previous_week, monthly → previous_month. Resolve the dashboard name to its id first.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -255,7 +132,8 @@ const createReport = defineTool({
       day_of_month: z.number().int().min(1).max(28).optional().describe('Monthly only.'),
       period: z.enum(reportPeriods).optional(),
       subject: z.string().trim().max(200).optional().describe('Defaults to the name and period.'),
-      blocks: z.array(blockInput).min(1).max(20),
+      dashboard_id: dashboardInput,
+      message: messageInput.optional(),
     })
     .strict()
     .refine((v) => v.frequency !== 'weekly' || (v.weekdays?.length ?? 0) > 0, {
@@ -272,7 +150,7 @@ const createReport = defineTool({
       send_time: input.send_time,
       weekdays: input.weekdays ?? [],
       day_of_month: input.day_of_month ?? null,
-    })} report "${input.name}" with ${input.blocks.length} block(s), emailed to you (${me.user.email}).`;
+    })} report "${input.name}", emailed to you (${me.user.email}).`;
   },
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
@@ -282,14 +160,14 @@ const createReport = defineTool({
     const report = await ctx.api.createReport(ctx.delegation, organisationId, {
       name: input.name,
       subject: input.subject ?? `${input.name}: {{period}}`,
-      email_title: input.name,
       frequency: input.frequency,
       send_time: input.send_time,
       weekdays: input.weekdays ?? [],
       day_of_month: input.day_of_month ?? null,
       period: input.period ?? defaultReportPeriod[input.frequency],
       recipients: [{ email: me.user.email, kind: 'to' }],
-      blocks: input.blocks.map(toMainBlock),
+      dashboard_id: input.dashboard_id,
+      message: input.message ?? null,
     });
 
     return {
@@ -304,14 +182,12 @@ const createReport = defineTool({
   },
 });
 
-const SAFE_BLOCKS = new Set(['heading', 'kpi', 'chart', 'table', 'device_status', 'divider', 'spacer']);
-
 const updateReport = defineTool({
   name: 'update_report',
   title: 'Edit report',
   access: 'write',
   description:
-    "Changes an existing report's name, subject, schedule, period or blocks. Send only what changes. Recipients never change here (use the Vizibble dashboard). Sending blocks REPLACES all of the report's blocks, so call get_report first and include every block to keep. Resolve device and location names to ids first.",
+    "Changes an existing report's name, subject, schedule, period, dashboard or message. Send only what changes. Recipients never change here (use the Vizibble dashboard).",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -331,7 +207,8 @@ const updateReport = defineTool({
         .describe('Weekly only: 0 = Sunday … 6 = Saturday.'),
       day_of_month: z.number().int().min(1).max(28).optional(),
       period: z.enum(reportPeriods).optional(),
-      blocks: z.array(blockInput).min(1).max(20).optional(),
+      dashboard_id: dashboardInput.optional(),
+      message: messageInput.nullable().optional(),
     })
     .strict()
     .refine(
@@ -343,7 +220,8 @@ const updateReport = defineTool({
         v.weekdays ||
         v.day_of_month !== undefined ||
         v.period ||
-        v.blocks,
+        v.dashboard_id ||
+        v.message !== undefined,
       { message: 'Say what to change.' },
     ),
   async describe(input, ctx) {
@@ -357,7 +235,8 @@ const updateReport = defineTool({
       (input.frequency || input.send_time || input.weekdays || input.day_of_month !== undefined) &&
         'change the schedule',
       input.period && `cover ${input.period}`,
-      input.blocks && `replace its blocks with ${input.blocks.length} new one(s)`,
+      input.dashboard_id && 'email another dashboard',
+      input.message !== undefined && 'change the message',
     ].filter(Boolean);
 
     return `Edit report "${name}": ${parts.join(', ')}. Its recipients stay the same.`;
@@ -365,23 +244,8 @@ const updateReport = defineTool({
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
 
-    const { organisation_id: _org, report_id, blocks, ...rest } = input;
+    const { organisation_id: _org, report_id, ...changes } = input;
 
-    if (blocks) {
-      const current = await ctx.api.report(ctx.delegation, organisationId, report_id);
-
-      if (current.blocks.some((b) => !SAFE_BLOCKS.has(b.type))) {
-        throw new ToolError(
-          'invalid_input',
-          "This report has blocks that can only be edited in the Vizibble dashboard, so its blocks can't be replaced here. Other settings can still be changed.",
-        );
-      }
-    }
-    const changes: Record<string, unknown> = { ...rest };
-
-    if (blocks) {
-      changes.blocks = blocks.map(toMainBlock);
-    }
     const report = await ctx.api.updateReport(ctx.delegation, organisationId, report_id, changes);
 
     return {

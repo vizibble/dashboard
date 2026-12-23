@@ -7,7 +7,7 @@ export function ErrorPanel({
   ...props
 }: Omit<ErrorStateProps, 'variant'> & { className?: string }) {
   return (
-    <div className={cn('bg-card flex min-h-60 items-center justify-center rounded-lg border p-8', className)}>
+    <div className={cn('surface flex min-h-60 items-center justify-center p-8', className)}>
       <ErrorState variant="inline" {...props} />
     </div>
   );

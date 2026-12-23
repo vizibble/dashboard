@@ -8,16 +8,22 @@ import express from 'express';
 
 import { auth } from '@/lib/auth/auth';
 import { env } from '@/lib/config/env';
+import { LOCAL_IMAGE_STORAGE_DIR } from '@/lib/media/object-storage';
 import { errorHandler } from '@/middleware/error-handler';
 
+import { activityRouter } from '@/routes/activity.routes';
 import { alertsRouter } from '@/routes/alerts.routes';
 import { analyticsRouter } from '@/routes/analytics.routes';
+import { contextRouter } from '@/routes/context.routes';
 import { dashboardsRouter } from '@/routes/dashboards.routes';
 import { devicesRouter } from '@/routes/devices.routes';
 import { integrationsRouter } from '@/routes/integrations.routes';
+import { jobCardsRouter } from '@/routes/job-cards.routes';
+import { listsRouter } from '@/routes/lists.routes';
 import { locationsRouter } from '@/routes/locations.routes';
+import { mediaRouter } from '@/routes/media.routes';
+import { organisationRouter } from '@/routes/organisation.routes';
 import { reportsRouter } from '@/routes/reports.routes';
-import { settingsRouter } from '@/routes/settings.routes';
 import { telemetryRouter } from '@/routes/telemetry.routes';
 import { templatesRouter } from '@/routes/templates.routes';
 import { whatsappRouter } from '@/routes/whatsapp.routes';
@@ -54,8 +60,7 @@ if (env.AI_INTEGRATIONS.enabled) {
   app.use(OAUTH_CORS_PATHS, cors({ origin: true, credentials: false }));
 }
 
-// WhatsApp webhook (Meta calls it, not a browser), so it sits before the dashboard's CORS rules
-// and before any JSON parsing.
+// WhatsApp webhook is called by Meta not a browser, so it sits before the dashboard's CORS rules and before any JSON parsing.
 if (env.AI_INTEGRATIONS.whatsapp.enabled) {
   app.use(whatsappRouter);
 }
@@ -66,7 +71,7 @@ if (env.AI_INTEGRATIONS.enabled) {
 
   const { vizibble } = await import('@/mcp/upstream/client');
 
-  const { internalMcpRouter, mcpRouter } = await import('@/mcp/mcp/transport');
+  const { internalMcpRouter, mcpRouter } = await import('@/mcp/server/transport');
 
   const mcpDeps = {
     tools: modules.flatMap((module) => module.tools),
@@ -82,12 +87,24 @@ if (env.AI_INTEGRATIONS.enabled) {
 
 app.use(
   cors({
-    origin: process.env.FRONTEND_URL,
+    origin: [env.FRONTEND_URL, 'vizibble://'],
     credentials: true,
     methods: ['GET', 'POST', 'PUT', 'PATCH', 'DELETE', 'OPTIONS'],
-    allowedHeaders: ['Content-Type', 'Authorization'],
+    allowedHeaders: ['Content-Type', 'Authorization', 'Cookie'],
   }),
 );
+
+if (env.IMAGE_STORAGE_DRIVER === 'local') {
+  app.use(
+    '/uploads',
+    express.static(LOCAL_IMAGE_STORAGE_DIR, {
+      maxAge: '1y',
+      immutable: true,
+      index: false,
+      dotfiles: 'deny',
+    }),
+  );
+}
 
 // OAuth authorization server
 if (env.AI_INTEGRATIONS.enabled) {
@@ -130,11 +147,16 @@ apiV2Router.use(express.json({ limit: '256kb' }));
 apiV2Router.use(locationsRouter);
 apiV2Router.use(templatesRouter);
 apiV2Router.use(devicesRouter);
+apiV2Router.use(activityRouter);
+apiV2Router.use(contextRouter);
+apiV2Router.use(jobCardsRouter);
+apiV2Router.use(listsRouter);
 apiV2Router.use(dashboardsRouter);
 apiV2Router.use(analyticsRouter);
 apiV2Router.use(alertsRouter);
 apiV2Router.use(reportsRouter);
-apiV2Router.use(settingsRouter);
+apiV2Router.use(organisationRouter);
+apiV2Router.use(mediaRouter);
 apiV2Router.use(telemetryRouter);
 apiV2Router.use(integrationsRouter);
 

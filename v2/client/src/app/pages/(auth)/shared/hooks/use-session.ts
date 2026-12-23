@@ -1,5 +1,5 @@
 import { authClient } from '@/app/pages/(auth)/client';
-import { friendlyMessage } from '@/app/shared/utils/error-message';
+import { friendlyMessage } from '@/app/shared/utils/api/error-message';
 
 type SessionState =
   | { status: 'loading' }

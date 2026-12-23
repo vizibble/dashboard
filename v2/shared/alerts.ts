@@ -12,8 +12,6 @@ export const alertCalculations = ['latest', 'avg', 'min', 'max', 'sum'] as const
 
 export const alertOperators = ['above', 'at_or_above', 'below', 'at_or_below'] as const;
 
-export const alertSeverities = ['warning', 'critical'] as const;
-
 export const alertStatuses = ['ok', 'firing'] as const;
 
 export const alertEventKinds = ['triggered', 'resolved'] as const;
@@ -21,7 +19,6 @@ export const alertEventKinds = ['triggered', 'resolved'] as const;
 export type AlertFrequency = (typeof alertFrequencies)[number];
 export type AlertCalculation = (typeof alertCalculations)[number];
 export type AlertOperator = (typeof alertOperators)[number];
-export type AlertSeverity = (typeof alertSeverities)[number];
 export type AlertEventKind = (typeof alertEventKinds)[number];
 
 export const MAX_ALERT_RECIPIENTS = 50;
@@ -56,7 +53,7 @@ const sourceSchema = z
   })
   .strict()
   .refine((value) => [value.device_id, value.location_id, value.template_id].filter(Boolean).length === 1, {
-    message: 'Each source is exactly one device, location or template',
+    message: 'Each source is exactly one machine, location or template',
   });
 
 const recipientsSchema = z
@@ -68,7 +65,6 @@ const recipientsSchema = z
 
 const ruleFields = {
   name: nameSchema,
-  severity: z.enum(alertSeverities),
   enabled: z.boolean(),
   /** Empty = every device in the organisation. */
   sources: z.array(sourceSchema).max(50),
@@ -93,7 +89,6 @@ export const alertInputSchema = refineRule(
   z
     .object({
       ...ruleFields,
-      severity: ruleFields.severity.default('warning'),
       enabled: ruleFields.enabled.default(true),
       sources: ruleFields.sources.default([]),
       operator: ruleFields.operator.default('above'),
@@ -141,7 +136,6 @@ export const alertEventSchema = z.object({
 export const alertSummarySchema = z.object({
   id: z.string(),
   name: z.string(),
-  severity: z.enum(alertSeverities),
   enabled: z.boolean(),
   metric_key: z.string(),
   operator: z.enum(alertOperators),

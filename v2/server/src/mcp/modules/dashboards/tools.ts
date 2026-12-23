@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-import { defineTool, ToolError } from '@/mcp/mcp/define-tool';
+import { defineTool, ToolError } from '@/mcp/server/define-tool';
 import {
   idInput,
   metricKeyInput,
@@ -9,8 +9,8 @@ import {
   organisationIdInput,
   resolveOrganisation,
   timeRangeInput,
-} from '@/mcp/mcp/results';
-import { dashboardScopes, widgetTypes, type WidgetType } from '@/mcp/upstream/schemas';
+} from '@/mcp/server/results';
+import { dashboardScopes, widgetTypes, type WidgetInput, type WidgetType } from '@/mcp/upstream/schemas';
 
 export const listDashboards = defineTool({
   name: 'list_dashboards',
@@ -60,7 +60,7 @@ export const createDashboard = defineTool({
   title: 'Create dashboard',
   access: 'write',
   description:
-    "Creates a dashboard for the whole organisation, one location, one device, or every device of one template. Shared with the organisation unless visibility is 'private'. Add charts with add_dashboard_widget.",
+    "Creates a dashboard for the whole organisation, one location, one machine, or every machine of one template. Shared with the organisation unless visibility is 'private'. Add charts with add_dashboard_widget.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -81,7 +81,7 @@ export const createDashboard = defineTool({
         (v.scope === 'template') === Boolean(v.template_id),
       {
         message:
-          'A location dashboard needs location_id, a device dashboard device_id, a template dashboard template_id; an organisation dashboard needs none.',
+          'A location dashboard needs location_id, a machine dashboard device_id, a template dashboard template_id; an organisation dashboard needs none.',
       },
     ),
   describe(input) {
@@ -157,10 +157,14 @@ const widgetFields = {
   type: z
     .enum(widgetTypes)
     .describe(
-      'One value: kpi, stat, gauge, radial, thermometer, level, battery, linear, compass, donut, indicator. Over time: line, area, bar. On/off: state. Per-device latest values: table.',
+      'Single value: kpi, stat (Trend), gauge, radial (Progress ring), thermometer, level (Tank level), battery, linear (Bar gauge), compass, donut, indicator (Status lamp). Over time: line, area, bar, state (Status timeline). Also table and map. oee, activity (Running timeline) and breakdown (By operator / item) need a running rule on the machine template.',
     ),
   metric_key: metricKeyInput,
-  aggregation: z.enum(['latest', 'raw', 'avg', 'min', 'max', 'sum', 'count']),
+  aggregation: z
+    .enum(['latest', 'raw', 'avg', 'min', 'max', 'sum', 'count', 'increase'])
+    .describe(
+      "'increase' is change over period, only for counter metrics. sum and avg are not allowed on counter metrics.",
+    ),
   time_range: timeRangeInput.optional().describe("Omit to follow the dashboard's range."),
   device_ids: z.array(z.uuid()).max(20).optional(),
   location_ids: z
@@ -168,7 +172,7 @@ const widgetFields = {
     .max(10)
     .optional()
     .describe("Includes sub-locations. Omit all sources to follow the dashboard's scope."),
-  template_ids: z.array(z.uuid()).max(10).optional().describe('Every device of these templates.'),
+  template_ids: z.array(z.uuid()).max(10).optional().describe('Every machine of these templates.'),
 };
 
 function widgetBody(input: {
@@ -185,7 +189,7 @@ function widgetBody(input: {
     title: input.title,
     type: input.type as WidgetType,
     metric_key: input.metric_key,
-    aggregation: input.aggregation as 'latest',
+    aggregation: input.aggregation as WidgetInput['aggregation'],
     time_range: input.time_range ?? null,
     sources: [
       ...(input.device_ids ?? []).map((device_id) => ({ device_id })),

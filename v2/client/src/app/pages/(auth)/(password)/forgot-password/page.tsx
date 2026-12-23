@@ -9,7 +9,7 @@ import {
   type ForgotPasswordInput,
 } from '@/app/pages/(auth)/(password)/forgot-password/schemas/forgot-password-schema';
 import { AuthNotice } from '@/app/pages/(auth)/shared/components/auth-notice';
-import { StatusBanner } from '@/app/shared/components/status-banner';
+import { StatusBanner } from '@/app/shared/components/feedback/status-banner';
 import { Spinner } from '@/app/shared/components/ui/spinner';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
@@ -66,7 +66,9 @@ export function ForgotPasswordPage() {
 
       <FieldGroup>
         <Field>
-          <FieldLabel htmlFor="email">Email</FieldLabel>
+          <FieldLabel htmlFor="email" required>
+            Email
+          </FieldLabel>
           <Input
             id="email"
             type="email"

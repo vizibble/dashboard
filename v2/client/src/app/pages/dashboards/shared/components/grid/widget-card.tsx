@@ -46,7 +46,7 @@ function DataNote({ result }: { result: AnalyticsResult | undefined }) {
   const lines = result.missing.map((item) => `${item.device_name} ${MISSING_REASON_LABELS[item.reason]}`);
 
   if (result.truncated) {
-    lines.push('Only part of the data is shown. Narrow the devices or time range to see all of it.');
+    lines.push('Only part of the data is shown. Narrow the machines or time range to see all of it.');
   }
 
   return (
@@ -83,14 +83,15 @@ type WidgetCardProps = {
   result: AnalyticsResult | undefined;
   isLoading: boolean;
   isError: boolean;
+  noActivity?: string;
   /** Edit mode: dashed outline, drag grip and size controls. */
-  editing: boolean;
+  editing?: boolean;
   /** Edit, duplicate and remove are offered only to people who can edit the dashboard. */
-  canEdit: boolean;
-  onEdit: () => void;
-  onDuplicate: () => void;
-  onDelete: () => void;
-  onResize: (size: { width?: number; height?: number }) => void;
+  canEdit?: boolean;
+  onEdit?: () => void;
+  onDuplicate?: () => void;
+  onDelete?: () => void;
+  onResize?: (size: { width?: number; height?: number }) => void;
 };
 
 export function WidgetCard({
@@ -98,8 +99,9 @@ export function WidgetCard({
   result,
   isLoading,
   isError,
-  editing,
-  canEdit,
+  noActivity,
+  editing = false,
+  canEdit = false,
   onEdit,
   onDuplicate,
   onDelete,
@@ -138,7 +140,13 @@ export function WidgetCard({
         </>
       }
     >
-      <WidgetBody presentation={widget} result={result} isLoading={isLoading} isError={isError} />
+      <WidgetBody
+        presentation={widget}
+        result={result}
+        isLoading={isLoading}
+        isError={isError}
+        noActivity={noActivity}
+      />
     </WidgetFrame>
   );
 }
@@ -221,7 +229,7 @@ function SizeMenu({ widget, onResize }: Pick<WidgetCardProps, 'widget' | 'onResi
         <DropdownMenuLabel>Width</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={String(widget.width)}
-          onValueChange={(value) => onResize({ width: Number(value) })}
+          onValueChange={(value) => onResize?.({ width: Number(value) })}
         >
           {WIDTH_OPTIONS.map((option) => (
             <DropdownMenuRadioItem key={option.value} value={String(option.value)}>
@@ -233,7 +241,7 @@ function SizeMenu({ widget, onResize }: Pick<WidgetCardProps, 'widget' | 'onResi
         <DropdownMenuLabel>Height</DropdownMenuLabel>
         <DropdownMenuRadioGroup
           value={String(widget.height)}
-          onValueChange={(value) => onResize({ height: Number(value) })}
+          onValueChange={(value) => onResize?.({ height: Number(value) })}
         >
           {HEIGHT_OPTIONS.map((option) => (
             <DropdownMenuRadioItem key={option.value} value={String(option.value)}>

@@ -22,6 +22,7 @@ const payloadSchema = z.object({
                   timestamp: z.string(),
                   type: z.string(),
                   text: z.object({ body: z.string() }).optional(),
+                  audio: z.object({ id: z.string() }).optional(),
                   interactive: z
                     .object({
                       button_reply: z.object({ id: z.string() }).optional(),
@@ -73,6 +74,7 @@ export function parseWebhook(body: unknown, phoneNumberId?: string): ParsedWebho
           from: m.from,
           type: isText ? 'text' : m.type,
           text: tappedText ?? (m.type === 'text' ? (m.text?.body ?? null) : null),
+          mediaId: m.audio?.id,
           receivedAt: new Date(Number(m.timestamp) * 1000).toISOString(),
         });
       }

@@ -33,9 +33,11 @@ import {
   type AlertRuleDetail,
   type AlertRuleRow,
 } from '@/models/alerts.models';
-import { findOrganisationNameQuery } from '@/models/organisation.models';
-import { findCalendarQuery } from '@/models/settings.models';
-import { findUserEmailQuery } from '@/models/users.models';
+import {
+  findCalendarQuery,
+  findOrganisationBrandingQuery,
+  findUserEmailQuery,
+} from '@/models/organisation.models';
 
 function organisationParam(req: Request) {
   return textParam(req.params.organisationId, 'organisation id');
@@ -50,7 +52,6 @@ function presentSummary(
   return {
     id: rule.id,
     name: rule.name,
-    severity: rule.severity,
     enabled: rule.enabled,
     metricKey: rule.metricKey,
     operator: rule.operator,
@@ -143,7 +144,6 @@ type CheckableRule = EvaluatedRule & Parameters<typeof emailRuleOf>[0];
 function asRule(input: ParsedAlertInput): CheckableRule {
   return {
     name: input.name,
-    severity: input.severity,
     metricKey: input.metric_key,
     operator: input.operator,
     threshold: String(input.threshold),
@@ -157,7 +157,6 @@ function asRule(input: ParsedAlertInput): CheckableRule {
 function asInput(rule: AlertRuleDetail) {
   return {
     name: rule.name,
-    severity: rule.severity,
     enabled: rule.enabled,
     sources: rule.sources,
     metric_key: rule.metricKey,
@@ -175,9 +174,12 @@ function asInput(rule: AlertRuleDetail) {
 async function sampleEmail(
   organisationId: string,
   rule: CheckableRule,
-  options: { test?: boolean; alertId?: string } = {},
+  options: { test?: boolean; preview?: boolean; alertId?: string } = {},
 ) {
-  const calendar = await findCalendarQuery(organisationId);
+  const [calendar, organisation] = await Promise.all([
+    findCalendarQuery(organisationId),
+    findOrganisationBrandingQuery(organisationId),
+  ]);
 
   // A periodic alert is shown with its latest finished period, as the real check would judge it.
   const period =
@@ -203,9 +205,12 @@ async function sampleEmail(
     devices: shown.map((check) => ({ name: check.deviceName, value: check.value })),
     checkedAt: new Date(),
     period,
-    organisationName: await findOrganisationNameQuery(organisationId),
+    organisationName: organisation.name,
+    organisationLogo: organisation.logo,
+    organisationEmailLogo: organisation.emailLogo,
     timezone: calendar.timezone,
     alertUrl: alertUrl(options.alertId ?? ''),
+    preview: options.preview,
     test: options.test,
   });
 
@@ -306,7 +311,7 @@ export async function previewAlertController(req: Request, res: Response) {
   const input = parse(alertInputSchema, body(req));
 
   await assertSourcesInOrganisation(organisationId, input);
-  const { email, checks } = await sampleEmail(organisationId, asRule(input));
+  const { email, checks } = await sampleEmail(organisationId, asRule(input), { preview: true });
 
   return sendData(
     res,
@@ -347,6 +352,7 @@ export async function testAlertController(req: Request, res: Response) {
       subject: email.subject,
       html: email.html,
       text: email.text,
+      manageUrl: alertUrl(rule.id),
       attachments: [],
     });
   } catch (error) {

@@ -1,22 +1,8 @@
 import type { Permissions } from '@vizibble/shared/permissions';
-import type { ReactNode } from 'react';
 import { Outlet } from 'react-router-dom';
 
 import { usePermission } from '@/app/pages/(organisation)/shared/hooks/use-permission';
 import { ErrorState } from '@/app/shared/components/states/error-state';
-
-/** Renders children only when the member holds the permissions. */
-export function Can({
-  permissions,
-  children,
-  fallback = null,
-}: {
-  permissions: Permissions;
-  children: ReactNode;
-  fallback?: ReactNode;
-}) {
-  return usePermission(permissions) ? children : fallback;
-}
 
 /** Route guard. The API still rejects the underlying requests on its own. */
 export function RequirePermission({ permissions }: { permissions: Permissions }) {

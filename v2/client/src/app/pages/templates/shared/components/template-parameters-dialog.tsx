@@ -34,15 +34,15 @@ export function TemplateParametersDialog() {
         }
       }}
     >
-      <DialogContent className="max-h-[90vh] overflow-visible sm:max-w-xl">
+      <DialogContent className="sm:max-w-xl">
         <DialogHeader>
-          <DialogTitle>Edit template readings</DialogTitle>
+          <DialogTitle>Edit fields</DialogTitle>
         </DialogHeader>
 
         {isLoading ? (
           <div className="text-muted-foreground flex items-center justify-center gap-2 py-12 text-sm">
             <Spinner />
-            Loading parameters…
+            Loading fields…
           </div>
         ) : (
           <>
@@ -50,8 +50,8 @@ export function TemplateParametersDialog() {
 
             {removedCount > 0 && template.device_count > 0 && (
               <p className="text-muted-foreground rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
-                Removing {pluralise(removedCount, 'parameter')} will stop associated devices from accepting
-                those readings. Historical readings will remain available.
+                Removing {pluralise(removedCount, 'field')} will stop associated machines from accepting those
+                values. Past values will remain available.
               </p>
             )}
           </>
@@ -71,7 +71,7 @@ export function TemplateParametersDialog() {
             loadingText="Saving…"
             onClick={() => void save()}
           >
-            Save changes
+            Save fields
           </Button>
         </DialogFooter>
       </DialogContent>

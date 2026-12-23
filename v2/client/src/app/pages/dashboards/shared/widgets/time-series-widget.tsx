@@ -8,9 +8,13 @@ import {
   chartTooltip,
   type ChartTheme,
 } from '@/app/pages/dashboards/shared/lib/chart-theme';
-import { formatTimestamp, formatValue } from '@/app/pages/dashboards/shared/lib/format';
+import { formatValue } from '@/app/pages/dashboards/shared/lib/format';
 import { EChart } from '@/app/pages/dashboards/shared/widgets/echart';
 import type { WidgetViewProps } from '@/app/pages/dashboards/shared/widgets/types';
+import { formatTimestamp } from '@/app/shared/utils/time/format-date';
+
+/** Touch screens have no hover, so the zoom reset stays visible. */
+const COARSE_POINTER = matchMedia('(pointer: coarse)').matches;
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
@@ -30,7 +34,7 @@ function getSeriesName(
     return `Series ${index + 1}`;
   }
 
-  return metricLabel || 'All devices';
+  return metricLabel || 'All machines';
 }
 
 function getSeriesColor(
@@ -93,7 +97,7 @@ export function TimeSeriesWidget({ presentation, result }: WidgetViewProps) {
         color: theme.series,
 
         toolbox: {
-          show: active,
+          show: false,
           right: 0,
           top: 0,
           itemSize: 13,
@@ -126,8 +130,11 @@ export function TimeSeriesWidget({ presentation, result }: WidgetViewProps) {
             type: 'inside',
             xAxisIndex: 0,
             filterMode: 'none',
-            zoomOnMouseWheel: false,
-            moveOnMouseMove: false,
+            // Ctrl+scroll to zoom, drag to pan; the toolbox resets.
+            zoomOnMouseWheel: 'ctrl',
+            // On touch a drag must scroll the page, not pan the chart.
+            moveOnMouseMove: !matchMedia('(pointer: coarse)').matches,
+            moveOnMouseWheel: false,
           },
         ],
 
@@ -281,7 +288,7 @@ export function TimeSeriesWidget({ presentation, result }: WidgetViewProps) {
         }),
       };
     },
-    [presentation, result, active],
+    [presentation, result],
   );
 
   const handleBlur = useCallback((event: React.FocusEvent<HTMLDivElement>) => {
@@ -300,7 +307,7 @@ export function TimeSeriesWidget({ presentation, result }: WidgetViewProps) {
       onFocusCapture={() => setActive(true)}
       onBlurCapture={handleBlur}
     >
-      <EChart option={option} label={`${presentation.title} chart`} />
+      <EChart option={option} toolbox={active || COARSE_POINTER} label={`${presentation.title} chart`} />
     </div>
   );
 }

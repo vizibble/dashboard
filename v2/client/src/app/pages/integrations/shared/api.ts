@@ -1,7 +1,7 @@
 import { integrationsOverviewSchema, whatsappLinkCodeSchema } from '@vizibble/shared/integrations';
 import { buildPath, routes } from '@vizibble/shared/routes';
 
-import { api } from '@/app/shared/utils/api-request';
+import { api } from '@/app/shared/utils/api/api-request';
 
 export function getIntegrations(signal?: AbortSignal) {
   return api.get(routes.integrations.overview, integrationsOverviewSchema, { signal });

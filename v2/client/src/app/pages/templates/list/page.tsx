@@ -6,11 +6,10 @@ import { TemplateDialogs } from '@/app/pages/templates/shared/components/templat
 import { useTemplateActions } from '@/app/pages/templates/shared/hooks/use-template-actions';
 import { useFetchTemplates } from '@/app/pages/templates/shared/hooks/use-template-queries';
 import type { TemplateSummary } from '@/app/pages/templates/shared/types';
-import { ListMessage, ListNoMatch, ListView } from '@/app/shared/components/layout/list-view';
+import { ListStates } from '@/app/shared/components/layout/list-states';
+import { ListView } from '@/app/shared/components/layout/list-view';
 import { PageContainer } from '@/app/shared/components/layout/page-container';
 import { PageHeader } from '@/app/shared/components/layout/page-header';
-import { EmptyState } from '@/app/shared/components/states/empty-state';
-import { ErrorState } from '@/app/shared/components/states/error-state';
 import { TableSkeleton } from '@/app/shared/components/states/table-skeleton';
 import { Button } from '@/app/shared/components/ui/button';
 import { useTextFilter } from '@/app/shared/hooks/use-text-filter';
@@ -42,61 +41,16 @@ export function TemplatesListPage() {
     {
       id: 'actions',
       header: <span className="sr-only">Actions</span>,
-      className: 'w-24 text-right',
+      className: 'w-14 text-right',
       skeletonClassName: 'w-6 ml-auto',
     },
   ];
-
-  const content = getContent();
-
-  function getContent() {
-    if (isLoading) {
-      return <TableSkeleton columns={templateSkeletonColumns} rowCount={5} />;
-    }
-
-    if (isError) {
-      return (
-        <ListMessage>
-          <ErrorState
-            title="Could not load templates"
-            message="Couldn't load your templates. Check your connection and try again."
-            onRetry={() => void refetch()}
-            isRetrying={isFetching}
-          />
-        </ListMessage>
-      );
-    }
-
-    if (templates.length === 0) {
-      return (
-        <ListMessage>
-          <EmptyState
-            title="No templates yet"
-            description="Templates define the readings a type of device sends."
-            action={
-              can.create ? (
-                <Button onClick={openCreate}>
-                  <PlusIcon /> Create template
-                </Button>
-              ) : undefined
-            }
-          />
-        </ListMessage>
-      );
-    }
-
-    if (visibleTemplates.length === 0) {
-      return <ListNoMatch query={search} onClear={() => setSearch('')} />;
-    }
-
-    return <TemplatesTable templates={visibleTemplates} />;
-  }
 
   return (
     <PageContainer>
       <PageHeader
         title="Templates"
-        description="Device types and the readings they send."
+        description="One template for each type of machine."
         actions={
           can.create && (
             <Button size="sm" onClick={openCreate}>
@@ -114,7 +68,29 @@ export function TemplatesListPage() {
         count={{ shown: visibleTemplates.length, total: templates.length }}
         isRefetching={!isLoading && isFetching}
       >
-        {content}
+        <ListStates
+          noun="templates"
+          isLoading={isLoading}
+          isError={isError}
+          isFetching={isFetching}
+          onRetry={() => void refetch()}
+          skeleton={<TableSkeleton columns={templateSkeletonColumns} rowCount={5} />}
+          total={templates.length}
+          shown={visibleTemplates.length}
+          query={search}
+          onClearQuery={() => setSearch('')}
+          empty={{
+            title: 'No templates yet',
+            description: 'A template lists what a type of machine sends and what your team fills in.',
+            action: can.create && (
+              <Button onClick={openCreate}>
+                <PlusIcon /> Create template
+              </Button>
+            ),
+          }}
+        >
+          <TemplatesTable templates={visibleTemplates} />
+        </ListStates>
       </ListView>
       <TemplateDialogs />
     </PageContainer>

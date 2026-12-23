@@ -5,8 +5,7 @@ import {
 } from '@/app/pages/dashboards/shared/hooks/use-dashboard-mutations';
 import { useFetchShareLink } from '@/app/pages/dashboards/shared/hooks/use-dashboard-queries';
 import { expiryFrom } from '@/app/pages/dashboards/shared/lib/share-link';
-import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { toast, toastError } from '@/app/shared/hooks/use-toast';
 
 /** Create, replace or turn off a dashboard's public link. */
 export function useShareLink(dashboardId: string) {
@@ -31,11 +30,7 @@ export function useShareLink(dashboardId: string) {
         description: link ? 'The previous link no longer works.' : undefined,
       });
     } catch (cause: unknown) {
-      toast({
-        variant: 'destructive',
-        title: "Couldn't create the link",
-        description: getErrorMessage(cause, "Couldn't complete the operation."),
-      });
+      toastError("Couldn't create the link", cause);
     }
   };
 
@@ -44,11 +39,7 @@ export function useShareLink(dashboardId: string) {
       await remove();
       toast({ variant: 'success', title: 'Link turned off' });
     } catch (cause: unknown) {
-      toast({
-        variant: 'destructive',
-        title: "Couldn't turn off the link",
-        description: getErrorMessage(cause, "Couldn't complete the operation."),
-      });
+      toastError("Couldn't turn off the link", cause);
     }
   };
 

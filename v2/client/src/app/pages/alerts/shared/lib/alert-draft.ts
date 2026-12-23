@@ -6,14 +6,12 @@ import type {
   AlertFrequency,
   AlertInput,
   AlertOperator,
-  AlertSeverity,
   AlertSource,
 } from '@/app/pages/alerts/shared/types';
 
 /** An alert being edited. The limit stays text while typing so "-" or "1." aren't rejected. */
 export type AlertDraft = {
   name: string;
-  severity: AlertSeverity;
   enabled: boolean;
   sources: AlertSource[];
   metric_key: string;
@@ -28,7 +26,6 @@ export type AlertDraft = {
 export function emptyAlertDraft(): AlertDraft {
   return {
     name: '',
-    severity: 'warning',
     enabled: true,
     sources: [],
     metric_key: '',
@@ -44,7 +41,6 @@ export function emptyAlertDraft(): AlertDraft {
 export function draftFromAlert(alert: AlertDetail): AlertDraft {
   return {
     name: alert.name,
-    severity: alert.severity,
     enabled: alert.enabled,
     sources: alert.sources,
     metric_key: alert.metric_key,
@@ -75,7 +71,6 @@ function numberOf(value: string) {
 export function toAlertInput(draft: AlertDraft): AlertInput {
   return {
     name: draft.name,
-    severity: draft.severity,
     enabled: draft.enabled,
     sources: draft.sources,
     metric_key: draft.metric_key,
@@ -109,30 +104,29 @@ export function previewInput(draft: AlertDraft, suggestedName: string): AlertInp
 }
 
 /** The builder's sections, in order. Every field belongs to exactly one. */
-export const ALERT_SECTIONS = ['details', 'condition', 'recipients'] as const;
+export const ALERT_SECTIONS = ['condition', 'recipients'] as const;
 
 /** A section of the alert builder. */
 export type AlertSection = (typeof ALERT_SECTIONS)[number];
 
 const SECTION_OF_FIELD: Record<string, AlertSection> = {
-  name: 'details',
-  severity: 'details',
-  enabled: 'details',
+  name: 'condition',
+  enabled: 'condition',
   recipients: 'recipients',
 };
 
 /** A problem that blocks saving, tied to the section where it is fixed. */
-export type AlertIssue = { section: AlertSection; message: string };
+export type AlertIssue = { section: AlertSection; field: string; message: string };
 
 /** Everything that blocks saving, in section order. */
 export function alertIssues(draft: AlertDraft): AlertIssue[] {
   const issues: AlertIssue[] = [];
 
   if (!draft.metric_key) {
-    issues.push({ section: 'condition', message: 'Choose a reading' });
+    issues.push({ section: 'condition', field: 'metric_key', message: 'Choose a reading' });
   }
   if (numberOf(draft.threshold) === null) {
-    issues.push({ section: 'condition', message: 'Enter a limit' });
+    issues.push({ section: 'condition', field: 'threshold', message: 'Enter a limit' });
   }
   const result = saveAlertSchema.safeParse({ ...toAlertInput(draft), name: draft.name.trim() || 'Alert' });
 
@@ -141,7 +135,7 @@ export function alertIssues(draft: AlertDraft): AlertIssue[] {
       const field = String(issue.path[0] ?? '');
 
       if (field !== 'metric_key' && field !== 'threshold') {
-        issues.push({ section: SECTION_OF_FIELD[field] ?? 'condition', message: issue.message });
+        issues.push({ section: SECTION_OF_FIELD[field] ?? 'condition', field, message: issue.message });
       }
     }
   }

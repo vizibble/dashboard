@@ -1,4 +1,4 @@
-import { EnvelopeSimpleIcon, PlusIcon } from '@phosphor-icons/react';
+import { PlusIcon } from '@phosphor-icons/react';
 import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 
@@ -81,9 +81,8 @@ export function ReportsListPage() {
       return (
         <ListMessage>
           <EmptyState
-            icon={EnvelopeSimpleIcon}
             title="No reports yet"
-            description="Email key numbers, charts and device status to your team every day, week or month."
+            description="Email key numbers, charts and machine status to your team every day, week or month."
             action={can.create ? <NewReportButton /> : undefined}
           />
         </ListMessage>

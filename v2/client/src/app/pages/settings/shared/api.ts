@@ -1,7 +1,10 @@
+import {
+  organisationSettingsSchema,
+  type UpdateOrganisationSettingsInput,
+} from '@vizibble/shared/organisation';
 import { buildPath, routes } from '@vizibble/shared/routes';
-import { organisationSettingsSchema, type UpdateOrganisationSettingsInput } from '@vizibble/shared/settings';
 
-import { api } from '@/app/shared/utils/api-request';
+import { api } from '@/app/shared/utils/api/api-request';
 
 export function getSettings(organisationId: string, signal?: AbortSignal) {
   return api.get(buildPath(routes.settings.item, { organisationId }), organisationSettingsSchema, { signal });

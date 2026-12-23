@@ -1,12 +1,8 @@
 export type {
   AnalyticsQuery,
   AnalyticsResult,
-  DeviceStatus,
-  DeviceStatusList,
   DiscoveredMetric,
   MetricInfo,
-  MissingDevice,
-  Series,
   SummaryValue,
 } from '@vizibble/shared/analytics';
 
@@ -17,8 +13,6 @@ export type {
   CreateShareLinkInput,
   Dashboard,
   DashboardDetail,
-  DashboardScope,
-  MetricDataType,
   PublicDashboardQuery,
   ShareLink,
   TimeRange,

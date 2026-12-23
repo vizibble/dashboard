@@ -6,6 +6,7 @@ import {
 } from '@vizibble/shared/analytics';
 import type { ReportBlock, ReportBlockSource } from '@vizibble/shared/reports';
 
+import { deviceActivity } from '@/lib/activity/device-activity';
 import { OFFLINE_AFTER_SECONDS, resolveScope, runAnalyticsBatch } from '@/lib/analytics/analytics-engine';
 import type { Calendar } from '@/lib/analytics/time-range';
 import { ApiError } from '@/lib/core/http';
@@ -22,9 +23,77 @@ export type DeviceStatusData = {
 export type ReportData = {
   results: Map<string, AnalyticsResult[]>;
   deviceStatus: Map<string, DeviceStatusData>;
+  breakdowns: Map<string, BreakdownData>;
 };
 
-type IdentifiedBlock = ReportBlock & { id: string };
+/** A dashboard's "By operator / item" widget; only dashboard emails have it, not the report contract. */
+type BreakdownBlock = { id: string; type: 'breakdown'; title: string; sources: ReportBlockSource[] };
+
+export type IdentifiedBlock = (ReportBlock & { id: string }) | BreakdownBlock;
+
+type BreakdownData = {
+  error: string | null;
+  groups: {
+    label: string;
+    rows: { value: string; running: number; produced: number | null; rejected: number }[];
+  }[];
+};
+
+async function breakdownFor(
+  calendar: Calendar,
+  block: BreakdownBlock,
+  window: ReportWindow,
+): Promise<BreakdownData> {
+  try {
+    const { devices } = await resolveScope(calendar.organisationId, scopeLists(block.sources));
+
+    const keys = new Map<
+      string,
+      { label: string; rows: Map<string, BreakdownData['groups'][0]['rows'][0]> }
+    >();
+
+    // One machine at a time: a report can cover many, each a month of minutes.
+    for (const device of devices) {
+      const activity = await deviceActivity(calendar.organisationId, device.id, window, calendar.timezone);
+
+      for (const { key, label, value, running, produced, rejected } of activity.has_rule
+        ? activity.by_context
+        : []) {
+        const group = keys.get(key) ?? { label, rows: new Map() };
+
+        const row = group.rows.get(value) ?? { value, running: 0, produced: null, rejected: 0 };
+
+        row.running += running;
+        row.rejected += rejected;
+        if (produced !== null) {
+          row.produced = (row.produced ?? 0) + produced;
+        }
+        group.rows.set(value, row);
+        keys.set(key, group);
+      }
+    }
+
+    // Item and operator first, like the widget.
+    const rank = (key: string) => (key === 'item' ? 0 : key === 'operator' ? 1 : 2);
+
+    return {
+      error: null,
+      groups: [...keys]
+        .sort(([a], [b]) => rank(a) - rank(b))
+        .map(([, group]) => ({
+          label: group.label,
+          rows: [...group.rows.values()].sort(
+            (a, b) => (b.produced ?? 0) - (a.produced ?? 0) || b.running - a.running,
+          ),
+        })),
+    };
+  } catch (error) {
+    return {
+      error: error instanceof ApiError ? error.message : "This table isn't available right now.",
+      groups: [],
+    };
+  }
+}
 
 function blockQueries(block: IdentifiedBlock, window: ReportWindow): ParsedAnalyticsQuery[] {
   const base = {
@@ -99,7 +168,7 @@ async function deviceStatusFor(
     };
   } catch (error) {
     return {
-      error: error instanceof ApiError ? error.message : "Device status isn't available right now.",
+      error: error instanceof ApiError ? error.message : "Machine status isn't available right now.",
       devices: [],
     };
   }
@@ -125,12 +194,17 @@ export async function fetchReportData(
     (block): block is Extract<IdentifiedBlock, { type: 'device_status' }> => block.type === 'device_status',
   );
 
-  const [results, statuses] = await Promise.all([
+  const breakdownBlocks = blocks.filter((block): block is BreakdownBlock => block.type === 'breakdown');
+
+  const [results, statuses, breakdowns] = await Promise.all([
     queries.length > 0 ? runAnalyticsBatch(calendar, queries) : Promise.resolve([]),
     Promise.all(
       statusBlocks.map(
         async (block) => [block.id, await deviceStatusFor(calendar.organisationId, block)] as const,
       ),
+    ),
+    Promise.all(
+      breakdownBlocks.map(async (block) => [block.id, await breakdownFor(calendar, block, window)] as const),
     ),
   ]);
 
@@ -151,5 +225,6 @@ export async function fetchReportData(
   return {
     results: byBlock,
     deviceStatus: new Map(statuses),
+    breakdowns: new Map(breakdowns),
   };
 }

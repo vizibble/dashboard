@@ -12,14 +12,14 @@ const BACK = { to: '/alerts', label: 'Alerts' };
 function ExistingAlert({ alertId }: { alertId: string }) {
   const { organisation } = useOrganisationContext();
 
-  const { data: alert, isPending, isError, refetch } = useFetchAlert(organisation.id, alertId);
+  const { data: alert, isPending, isError, error, refetch } = useFetchAlert(organisation.id, alertId);
 
   if (isPending) {
     return <LoadingState label="Loading alert" variant="fullscreen" />;
   }
 
   if (isError || !alert) {
-    return <DetailNotFound entity="Alert" back={BACK} onRetry={() => void refetch()} />;
+    return <DetailNotFound error={error} entity="Alert" back={BACK} onRetry={() => void refetch()} />;
   }
 
   // Keyed by id so opening another alert starts from its saved state.

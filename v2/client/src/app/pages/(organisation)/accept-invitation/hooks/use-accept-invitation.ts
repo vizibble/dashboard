@@ -2,7 +2,7 @@ import { useEffect, useState } from 'react';
 import { useNavigate } from 'react-router-dom';
 
 import { authClient } from '@/app/pages/(auth)/client';
-import { friendlyMessage, getErrorMessage } from '@/app/shared/utils/error-message';
+import { friendlyMessage, getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 type InvitationState =
   | { status: 'checking' }

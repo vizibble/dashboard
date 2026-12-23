@@ -1,0 +1,1 @@
+ALTER TABLE "stop_reasons" ADD COLUMN "planned" boolean DEFAULT false NOT NULL;

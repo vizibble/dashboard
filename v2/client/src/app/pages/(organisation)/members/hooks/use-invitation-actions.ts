@@ -5,7 +5,7 @@ import {
 import type { Invitation } from '@/app/pages/(organisation)/members/types';
 import { primaryRole } from '@/app/pages/(organisation)/shared/lib/roles';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 /** Resend and cancel workflows for pending invitations. */
 export function useInvitationActions() {

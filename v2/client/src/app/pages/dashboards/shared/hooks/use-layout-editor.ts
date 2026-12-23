@@ -10,8 +10,7 @@ import {
   type LayoutItem,
 } from '@/app/pages/dashboards/shared/lib/dashboard-layout';
 import type { DashboardDetail } from '@/app/pages/dashboards/shared/types';
-import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { toast, toastError } from '@/app/shared/hooks/use-toast';
 
 /**
  * Edit mode for one dashboard: move and resize widgets on the grid (drag, or the size
@@ -65,11 +64,7 @@ export function useLayoutEditor(dashboard: DashboardDetail | undefined) {
       toast({ variant: 'success', title: 'Layout saved' });
       cancel();
     } catch (cause: unknown) {
-      toast({
-        variant: 'destructive',
-        title: "Couldn't save layout",
-        description: getErrorMessage(cause),
-      });
+      toastError("Couldn't save layout", cause);
     }
   };
 

@@ -5,8 +5,8 @@ import {
   dashboard,
   dashboardShareLink,
   dashboardWidget,
-  dashboardWidgetSource,
   dashboardWidgetThreshold,
+  target,
 } from '@/db/schema';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
@@ -57,6 +57,11 @@ export function listDashboardsQuery(
     conditions.push(eq(dashboard.templateId, filters.templateId));
   }
 
+  // A deleted template takes its dashboards with it, as the delete dialog says.
+  conditions.push(
+    sql`not exists (select 1 from device_templates t where t.id = ${dashboard.templateId} and t.deleted_at is not null)`,
+  );
+
   return db
     .select()
     .from(dashboard)
@@ -69,6 +74,17 @@ export async function findDashboardQuery(id: string, organisationId: string, use
     .select()
     .from(dashboard)
     .where(and(eq(dashboard.id, id), eq(dashboard.organizationId, organisationId), visibleTo(userId)))
+    .limit(1);
+
+  return row;
+}
+
+/** Any dashboard of the organisation, whoever can see it; for reports. */
+export async function findOrganisationDashboardQuery(id: string, organisationId: string) {
+  const [row] = await db
+    .select()
+    .from(dashboard)
+    .where(and(eq(dashboard.id, id), eq(dashboard.organizationId, organisationId)))
     .limit(1);
 
   return row;
@@ -155,7 +171,7 @@ export async function listWidgetsQuery(dashboardId: string, organisationId: stri
   const ids = widgets.map((widget) => widget.id);
 
   const [sources, thresholds] = await Promise.all([
-    db.select().from(dashboardWidgetSource).where(inArray(dashboardWidgetSource.widgetId, ids)),
+    db.select().from(target).where(inArray(target.widgetId, ids)),
     db
       .select()
       .from(dashboardWidgetThreshold)
@@ -166,12 +182,12 @@ export async function listWidgetsQuery(dashboardId: string, organisationId: stri
   const sourcesBy = new Map<string, typeof sources>();
 
   for (const source of sources) {
-    const list = sourcesBy.get(source.widgetId);
+    const list = sourcesBy.get(source.widgetId!);
 
     if (list) {
       list.push(source);
     } else {
-      sourcesBy.set(source.widgetId, [source]);
+      sourcesBy.set(source.widgetId!, [source]);
     }
   }
   const thresholdsBy = new Map<string, typeof thresholds>();
@@ -217,9 +233,9 @@ async function replaceWidgetChildren(
   thresholds: ThresholdValues[] | undefined,
 ) {
   if (sources) {
-    await tx.delete(dashboardWidgetSource).where(eq(dashboardWidgetSource.widgetId, widgetId));
+    await tx.delete(target).where(eq(target.widgetId, widgetId));
     if (sources.length > 0) {
-      await tx.insert(dashboardWidgetSource).values(
+      await tx.insert(target).values(
         sources.map((source) => ({
           ...source,
           id: crypto.randomUUID(),

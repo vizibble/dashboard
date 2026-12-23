@@ -3,18 +3,20 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { analyticsQueries, dashboardQueries } from '@/app/pages/dashboards/shared/queries';
 import { deviceQueries } from '@/app/pages/devices/shared/queries';
 import {
-  createMetricDefinition,
+  createParameter,
   createTemplate,
   deleteTemplate,
   replaceTemplateParameters,
+  updateParameter,
   updateTemplate,
 } from '@/app/pages/templates/shared/api';
 import { templateQueries } from '@/app/pages/templates/shared/queries';
 import type {
-  CreateMetricDefinitionInput,
+  CreateParameterInput,
   CreateTemplateValues,
   Template,
   TemplateParameterInput,
+  UpdateParameterInput,
   UpdateTemplateInput,
 } from '@/app/pages/templates/shared/types';
 
@@ -97,12 +99,23 @@ export function useDeleteTemplate(organisationId: string) {
   });
 }
 
-/** Adds a custom parameter to the organisation's catalogue. */
-export function useCreateMetricDefinition(organisationId: string) {
+/** Changes one of the organisation's own fields, everywhere it is used. */
+export function useUpdateParameter(organisationId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (values: CreateMetricDefinitionInput) => createMetricDefinition(organisationId, values),
+    mutationFn: ({ id, values }: { id: string; values: UpdateParameterInput }) =>
+      updateParameter(organisationId, id, values),
+    onSuccess: () => queryClient.invalidateQueries({ queryKey: templateQueries.all(organisationId) }),
+  });
+}
+
+/** Adds a custom parameter to the organisation's catalogue. */
+export function useCreateParameter(organisationId: string) {
+  const queryClient = useQueryClient();
+
+  return useMutation({
+    mutationFn: (values: CreateParameterInput) => createParameter(organisationId, values),
     onSuccess: async (definition) => {
       // Show the new parameter in the picker right away, then confirm with the server.
       queryClient.setQueryData(templateQueries.catalogue(organisationId).queryKey, (current) =>

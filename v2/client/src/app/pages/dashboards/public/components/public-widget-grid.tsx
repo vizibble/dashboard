@@ -9,8 +9,6 @@ type PublicWidgetGridProps = {
   isError: boolean;
 };
 
-const noop = () => undefined;
-
 /** The dashboard grid without edit mode: same cards and placement as for members. */
 export function PublicWidgetGrid({ widgets, resultById, isLoading, isError }: PublicWidgetGridProps) {
   return (
@@ -23,12 +21,7 @@ export function PublicWidgetGrid({ widgets, resultById, isLoading, isError }: Pu
           result={resultById.get(widget.id)}
           isLoading={isLoading}
           isError={isError}
-          editing={false}
-          canEdit={false}
-          onEdit={noop}
-          onDuplicate={noop}
-          onDelete={noop}
-          onResize={noop}
+          noActivity="Sign in to see this."
         />
       )}
     />

@@ -1,17 +1,25 @@
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
-import { VariableInput } from '@/app/pages/reports/builder/components/fields/variable-input';
+import { VariableInput } from '@/app/pages/reports/builder/components/variable-input';
 import type { ReportBuilder } from '@/app/pages/reports/builder/hooks/use-report-builder';
-import { Field, FieldLabel } from '@/app/shared/components/ui/field';
+import { useReportDashboards } from '@/app/pages/reports/shared/hooks/use-report-queries';
+import { Field, FieldError, FieldLabel } from '@/app/shared/components/ui/field';
 import { Input } from '@/app/shared/components/ui/input';
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from '@/app/shared/components/ui/select';
+import { Textarea } from '@/app/shared/components/ui/textarea';
 
-type SetupPanelProps = Pick<ReportBuilder, 'draft' | 'dispatch'> & {
-  /** The period the latest preview covered, used to show resolved variables. */
-  periodLabel: string | undefined;
-};
+type SetupPanelProps = Pick<ReportBuilder, 'draft' | 'dispatch' | 'errorOf'>;
 
-/** What the report is called and how it shows up in the inbox: name, title, subject, sender. */
-export function SetupPanel({ draft, dispatch }: SetupPanelProps) {
+/** What the report is called, which dashboard it emails and an optional note. */
+export function SetupPanel({ draft, dispatch, errorOf }: SetupPanelProps) {
   const { organisation } = useOrganisationContext();
+
+  const { data: dashboards = [], isPending } = useReportDashboards(organisation.id);
 
   const patch = (values: Partial<typeof draft>) => dispatch({ type: 'patch', patch: values });
 
@@ -27,22 +35,32 @@ export function SetupPanel({ draft, dispatch }: SetupPanelProps) {
           maxLength={160}
           placeholder="Daily summary"
           onChange={(event) => patch({ name: event.target.value })}
-          aria-invalid={!draft.name.trim() || undefined}
+          aria-invalid={Boolean(errorOf('name')) || undefined}
         />
+        <FieldError>{errorOf('name')}</FieldError>
       </Field>
 
       <Field>
-        <FieldLabel htmlFor="email-title" required>
-          Email title
+        <FieldLabel htmlFor="report-dashboard" required>
+          Dashboard
         </FieldLabel>
-        <VariableInput
-          id="email-title"
-          value={draft.email_title}
-          maxLength={160}
-          placeholder="The heading readers see in the email"
-          onChange={(value) => patch({ email_title: value })}
-          aria-invalid={!draft.email_title.trim() || undefined}
-        />
+        <Select value={draft.dashboard_id} onValueChange={(dashboard_id) => patch({ dashboard_id })}>
+          <SelectTrigger
+            id="report-dashboard"
+            className="w-full"
+            aria-invalid={Boolean(errorOf('dashboard_id')) || undefined}
+          >
+            <SelectValue placeholder={isPending ? 'Loading dashboards' : 'Choose a dashboard'} />
+          </SelectTrigger>
+          <SelectContent>
+            {dashboards.map((dashboard) => (
+              <SelectItem key={dashboard.id} value={dashboard.id}>
+                {dashboard.name}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+        <FieldError>{errorOf('dashboard_id')}</FieldError>
       </Field>
 
       <Field>
@@ -54,29 +72,19 @@ export function SetupPanel({ draft, dispatch }: SetupPanelProps) {
           value={draft.subject}
           maxLength={200}
           onChange={(subject) => patch({ subject })}
-          aria-invalid={!draft.subject.trim() || undefined}
+          aria-invalid={Boolean(errorOf('subject')) || undefined}
         />
+        <FieldError>{errorOf('subject')}</FieldError>
       </Field>
 
       <Field>
-        <FieldLabel htmlFor="preview-text">Preview text</FieldLabel>
-        <VariableInput
-          id="preview-text"
-          value={draft.preview_text ?? ''}
-          maxLength={150}
-          placeholder="Shown after the subject in most inboxes"
-          onChange={(value) => patch({ preview_text: value || null })}
-        />
-      </Field>
-
-      <Field>
-        <FieldLabel htmlFor="sender-name">Sender name</FieldLabel>
-        <Input
-          id="sender-name"
-          value={draft.sender_name ?? ''}
-          maxLength={80}
-          placeholder={`${organisation.name} reports`}
-          onChange={(event) => patch({ sender_name: event.target.value || null })}
+        <FieldLabel htmlFor="report-message">Message</FieldLabel>
+        <Textarea
+          id="report-message"
+          rows={3}
+          maxLength={2000}
+          value={draft.message ?? ''}
+          onChange={(event) => patch({ message: event.target.value || null })}
         />
       </Field>
     </div>

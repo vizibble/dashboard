@@ -273,7 +273,7 @@ function plainText(lines: string[]): string {
   return [...lines, '', 'The Vizibble Team'].join('\n');
 }
 
-export function renderEmail(job: TemplateEmailJob): RenderedEmail {
+function renderEmail(job: TemplateEmailJob): RenderedEmail {
   switch (job.type) {
     case 'verify-email': {
       const footnote =
@@ -338,17 +338,17 @@ export function renderEmail(job: TemplateEmailJob): RenderedEmail {
         text: plainText([
           greeting(job.name),
           '',
-          "Your password was just changed, and you've been signed out on all devices.",
+          "Your password was just changed, and you've been signed out on all machines.",
           '',
           `If you didn't make this change, reset your password now: ${job.resetUrl}`,
         ]),
         html: layout({
-          preheader: "You've been signed out on all devices.",
+          preheader: "You've been signed out on all machines.",
           kicker: 'Security alert',
           heading: 'Your password was changed',
           paragraphs: [
             escapeHtml(greeting(job.name)),
-            "Your password was just changed, and you've been signed out on all devices.",
+            "Your password was just changed, and you've been signed out on all machines.",
             "If you didn't make this change, reset your password now.",
           ],
           action: { label: 'Reset password', url: job.resetUrl },
@@ -441,6 +441,8 @@ export type ComposedMessage = {
   subject: string;
   html: string;
   text: string;
+  /** Where recipients manage or leave this email: sent as List-Unsubscribe, which inbox providers expect. */
+  manageUrl: string;
   /** Chart PNGs, referenced from the HTML as cid: images so no client has to fetch them. */
   attachments: { cid: string; filename: string; contentType: string; content: Buffer }[];
 };
@@ -461,6 +463,9 @@ export async function sendComposedMessage(message: ComposedMessage): Promise<voi
     subject: message.subject,
     text: message.text,
     html: message.html,
+    list: { unsubscribe: message.manageUrl },
+    // Marks it as machine-sent so out-of-office replies don't bounce back to the sender.
+    headers: { 'Auto-Submitted': 'auto-generated', 'X-Auto-Response-Suppress': 'OOF, AutoReply' },
     attachments: message.attachments.map((attachment) => ({
       ...attachment,
       contentDisposition: 'inline' as const,

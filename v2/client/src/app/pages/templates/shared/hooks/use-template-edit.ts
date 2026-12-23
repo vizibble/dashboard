@@ -1,30 +1,19 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMemo } from 'react';
 import { useForm } from 'react-hook-form';
-import { z } from 'zod';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useTemplateActions } from '@/app/pages/templates/shared/hooks/use-template-actions';
 import { useUpdateTemplate } from '@/app/pages/templates/shared/hooks/use-template-mutations';
 import { useFetchTemplates } from '@/app/pages/templates/shared/hooks/use-template-queries';
+import {
+  emptyTemplateDetails,
+  templateDetailsSchema,
+  toTemplateDetails,
+  type TemplateDetailsValues,
+} from '@/app/pages/templates/shared/lib/template-form';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
-
-const detailsSchema = z.object({
-  name: z.string().min(1, 'Give the template a name.').max(160),
-  description: z.string().max(2000).optional(),
-});
-
-const emptyDetails: EditFormValues = { name: '', description: '' };
-
-type EditFormValues = z.infer<typeof detailsSchema>;
-
-function toTemplateDetails(values: EditFormValues) {
-  return {
-    name: values.name.trim(),
-    description: values.description?.trim() || null,
-  };
-}
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 /** Edit-template dialog form and submission for the template chosen in the page actions. */
 export function useTemplateEdit() {
@@ -40,19 +29,22 @@ export function useTemplateEdit() {
 
   const isOpen = Boolean(template);
 
-  const formValues = useMemo<EditFormValues>(
-    () => (isOpen ? { name: template?.name ?? '', description: template?.description ?? '' } : emptyDetails),
+  const formValues = useMemo<TemplateDetailsValues>(
+    () =>
+      isOpen
+        ? { name: template?.name ?? '', description: template?.description ?? '' }
+        : emptyTemplateDetails,
     [isOpen, template?.name, template?.description],
   );
 
-  const form = useForm<EditFormValues>({
-    resolver: zodResolver(detailsSchema),
+  const form = useForm<TemplateDetailsValues>({
+    resolver: zodResolver(templateDetailsSchema),
     values: formValues,
   });
 
   const { setError } = form;
 
-  const submit = async (values: EditFormValues) => {
+  const submit = async (values: TemplateDetailsValues) => {
     if (!template) {
       return;
     }
@@ -64,7 +56,7 @@ export function useTemplateEdit() {
       });
 
       closeDialog();
-      toast({ variant: 'success', title: 'Template updated' });
+      toast({ variant: 'success', title: 'Template saved' });
     } catch (cause: unknown) {
       setError('root', {
         message: getErrorMessage(cause, "Couldn't save template."),

@@ -8,7 +8,6 @@ import { useMemberAccess } from '@/app/pages/(organisation)/members/hooks/use-me
 import { useFetchMembers } from '@/app/pages/(organisation)/members/hooks/use-member-queries';
 import { countOwners, filterMembers } from '@/app/pages/(organisation)/members/lib/members';
 import { ListView } from '@/app/shared/components/layout/list-view';
-import { PageContainer } from '@/app/shared/components/layout/page-container';
 import { PageHeader } from '@/app/shared/components/layout/page-header';
 import { Button } from '@/app/shared/components/ui/button';
 
@@ -24,7 +23,7 @@ export function MembersPage() {
   const visibleMembers = useMemo(() => filterMembers(members, search), [members, search]);
 
   return (
-    <PageContainer>
+    <>
       <PageHeader
         title="Members"
         description="People in your organisation and what they can access."
@@ -59,6 +58,6 @@ export function MembersPage() {
       </div>
 
       <InviteMemberDialog open={inviting} onClose={() => setInviting(false)} roles={grantableRoles} />
-    </PageContainer>
+    </>
   );
 }

@@ -3,6 +3,7 @@ import { AnimatePresence, motion } from 'motion/react';
 import { Dialog as DialogPrimitive } from 'radix-ui';
 import * as React from 'react';
 
+import { Button } from '@/app/shared/components/ui/button';
 import { useOpenState } from '@/app/shared/hooks/use-open-state';
 import { cn } from '@/app/shared/utils/cn';
 import { transition } from '@/app/shared/utils/motion';
@@ -53,21 +54,47 @@ function DialogContent({
   className,
   children,
   showClose = true,
+  onEscapeKeyDown,
+  onOpenAutoFocus,
   ...props
 }: React.ComponentProps<typeof DialogPrimitive.Content> & {
   showClose?: boolean;
 }) {
   const open = React.useContext(DialogOpenContext);
 
+  // Escape and X ask first once something has been typed. Cancel is a clear choice, so it doesn't.
+  const typed = React.useRef(false);
+
+  const [asking, setAsking] = React.useState(false);
+
   return (
     <AnimatePresence>
       {open && (
         <DialogPrimitive.Portal forceMount data-slot="dialog-portal">
           <DialogOverlay />
-          <DialogPrimitive.Content data-slot="dialog-content" forceMount asChild {...props}>
+          {/* A stray tap outside must not throw away what was typed; Cancel, X and Escape close. */}
+          <DialogPrimitive.Content
+            data-slot="dialog-content"
+            forceMount
+            asChild
+            onInteractOutside={(event) => event.preventDefault()}
+            onOpenAutoFocus={(event) => {
+              typed.current = false;
+              setAsking(false);
+              onOpenAutoFocus?.(event);
+            }}
+            onEscapeKeyDown={(event) => {
+              onEscapeKeyDown?.(event);
+              if (!event.defaultPrevented && typed.current) {
+                event.preventDefault();
+                setAsking((value) => !value);
+              }
+            }}
+            {...props}
+          >
             <motion.div
               className={cn(
-                'bg-background fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] gap-4 overflow-y-auto overscroll-contain rounded-2xl border p-6 shadow-xl sm:max-w-lg translate-[-50%]',
+                'bg-background fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-[-50%] gap-4 overflow-y-auto overscroll-contain rounded-2xl border p-6 shadow-xl sm:max-w-lg',
                 className,
               )}
               initial={{ opacity: 0, y: 8, scale: 0.96 }}
@@ -83,10 +110,37 @@ function DialogContent({
                 scale: 0.96,
                 transition: transition.exit,
               }}
+              onInput={() => {
+                typed.current = true;
+              }}
             >
               {children}
+              {asking && (
+                <div
+                  role="alert"
+                  className="bg-background sticky -bottom-6 z-10 -mx-6 -mb-6 flex flex-wrap items-center justify-end gap-2 border-t p-4"
+                >
+                  <p className="mr-auto text-sm font-medium">Discard what you typed?</p>
+                  <Button type="button" variant="ghost" size="sm" onClick={() => setAsking(false)}>
+                    Keep editing
+                  </Button>
+                  <DialogPrimitive.Close asChild>
+                    <Button type="button" variant="destructive" size="sm">
+                      Discard
+                    </Button>
+                  </DialogPrimitive.Close>
+                </div>
+              )}
               {showClose && (
-                <DialogPrimitive.Close className="text-muted-foreground hover:text-foreground hover:bg-accent/50 focus-visible:ring-ring/50 transition-interactive press tap-target absolute top-3 right-3 flex size-8 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-[3px] disabled:pointer-events-none">
+                <DialogPrimitive.Close
+                  onClick={(event) => {
+                    if (typed.current) {
+                      event.preventDefault();
+                      setAsking(true);
+                    }
+                  }}
+                  className="text-muted-foreground hover:text-foreground hover:bg-accent/50 focus-visible:ring-ring/50 transition-interactive press tap-target absolute top-3 right-3 flex size-8 cursor-pointer items-center justify-center rounded-full outline-none focus-visible:ring-[3px] disabled:pointer-events-none"
+                >
                   <XIcon className="size-4" />
                   <span className="sr-only">Close</span>
                 </DialogPrimitive.Close>

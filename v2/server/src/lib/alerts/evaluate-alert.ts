@@ -69,7 +69,7 @@ export async function evaluateAlert(
     return [
       {
         deviceId: entry.device_id,
-        deviceName: entry.device_name ?? 'Device',
+        deviceName: entry.device_name ?? 'Machine',
         value,
         meets: value !== null && meetsCondition(value, operator, limit),
       },

@@ -2,45 +2,32 @@ import {
   alertCalculations,
   alertFrequencies,
   alertOperators,
-  alertSeverities,
   MAX_ALERT_RECIPIENTS,
 } from '@vizibble/shared/alerts';
 
 import { useFetchMembers } from '@/app/pages/(organisation)/members/hooks/use-member-queries';
-import { EmailChipsField } from '@/app/pages/alerts/builder/components/fields/email-chips-field';
-import { MetricSelect } from '@/app/pages/alerts/builder/components/fields/metric-select';
-import { SourcesField } from '@/app/pages/alerts/builder/components/fields/sources-field';
+import { SourcesField } from '@/app/pages/alerts/builder/components/sources-field';
 import type { AlertBuilder } from '@/app/pages/alerts/builder/hooks/use-alert-builder';
 import { useAlertMetrics } from '@/app/pages/alerts/builder/hooks/use-alert-metrics';
-import {
-  CALCULATION_LABELS,
-  FREQUENCY_LABELS,
-  OPERATOR_LABELS,
-  SEVERITY_LABELS,
-} from '@/app/pages/alerts/shared/lib/labels';
+import { CALCULATION_LABELS, FREQUENCY_LABELS, OPERATOR_LABELS } from '@/app/pages/alerts/shared/lib/labels';
 import type { AlertFrequency } from '@/app/pages/alerts/shared/types';
-import { Field, FieldLabel } from '@/app/shared/components/ui/field';
+import { ActiveSwitch } from '@/app/shared/components/builder/active-switch';
+import { EmailChipsField } from '@/app/shared/components/builder/email-chips-field';
+import { MetricSelect } from '@/app/shared/components/builder/metric-select';
+import { SegmentedControl } from '@/app/shared/components/builder/segmented-control';
+import { Field, FieldError, FieldLabel } from '@/app/shared/components/ui/field';
 import { Input } from '@/app/shared/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/app/shared/components/ui/select';
-import { isOneOf } from '@/app/shared/utils/is-one-of';
 
 type PanelProps = Pick<AlertBuilder, 'draft' | 'patch'>;
 
-/** Choices for a select from a constant list and its labels. */
-function OptionSelect<T extends string>({
+/** A few exclusive choices from a constant list and its labels. */
+function OptionRadios<T extends string>({
   id,
   label,
   value,
   options,
   labels,
   onChange,
-  required,
 }: {
   id: string;
   label: string;
@@ -48,51 +35,12 @@ function OptionSelect<T extends string>({
   options: readonly T[];
   labels: Record<T, string>;
   onChange: (value: T) => void;
-  required?: boolean;
 }) {
   return (
     <Field>
-      <FieldLabel htmlFor={id} required={required}>
-        {label}
-      </FieldLabel>
-      <Select value={value} onValueChange={(next) => isOneOf(options, next) && onChange(next)}>
-        <SelectTrigger id={id} className="w-full">
-          <SelectValue />
-        </SelectTrigger>
-        <SelectContent>
-          {options.map((option) => (
-            <SelectItem key={option} value={option}>
-              {labels[option]}
-            </SelectItem>
-          ))}
-        </SelectContent>
-      </Select>
+      <FieldLabel id={id}>{label}</FieldLabel>
+      <SegmentedControl labelledBy={id} value={value} options={options} labels={labels} onChange={onChange} />
     </Field>
-  );
-}
-
-export function DetailsPanel({ draft, patch, suggestedName }: PanelProps & { suggestedName: string }) {
-  return (
-    <div className="flex flex-col gap-4">
-      <Field>
-        <FieldLabel htmlFor="alert-name">Alert name</FieldLabel>
-        <Input
-          id="alert-name"
-          value={draft.name}
-          maxLength={160}
-          placeholder={suggestedName || 'Oven too hot'}
-          onChange={(event) => patch({ name: event.target.value })}
-        />
-      </Field>
-      <OptionSelect
-        id="alert-severity"
-        label="Severity"
-        value={draft.severity}
-        options={alertSeverities}
-        labels={SEVERITY_LABELS}
-        onChange={(severity) => patch({ severity })}
-      />
-    </div>
   );
 }
 
@@ -100,7 +48,13 @@ export function ConditionPanel({
   draft,
   patch,
   setFrequency,
-}: PanelProps & { setFrequency: (frequency: AlertFrequency) => void }) {
+  suggestedName,
+  errorOf,
+}: PanelProps & {
+  setFrequency: (frequency: AlertFrequency) => void;
+  suggestedName: string;
+  errorOf: AlertBuilder['errorOf'];
+}) {
   const { data: metrics = [], isLoading } = useAlertMetrics(draft.sources);
 
   const metric = metrics.find((candidate) => candidate.key === draft.metric_key);
@@ -116,11 +70,12 @@ export function ConditionPanel({
         metrics={metrics}
         isLoading={isLoading}
         numericOnly
+        error={errorOf('metric_key')}
         onChange={(chosen) => patch({ metric_key: chosen.key })}
       />
-      <OptionSelect
+      <OptionRadios
         id="alert-operator"
-        label="Is"
+        label="Alert when"
         value={draft.operator}
         options={alertOperators}
         labels={OPERATOR_LABELS}
@@ -138,34 +93,55 @@ export function ConditionPanel({
           placeholder="80"
           value={draft.threshold}
           onChange={(event) => patch({ threshold: event.target.value })}
-          aria-invalid={draft.threshold.trim() === '' || undefined}
+          aria-invalid={Boolean(errorOf('threshold')) || undefined}
         />
+        <FieldError>{errorOf('threshold')}</FieldError>
       </Field>
-      <OptionSelect
+      <OptionRadios
         id="alert-frequency"
-        label="Check"
+        label="How often"
         value={draft.frequency}
         options={alertFrequencies}
         labels={FREQUENCY_LABELS}
         onChange={setFrequency}
       />
       {draft.frequency !== 'instant' && (
-        <OptionSelect
+        <OptionRadios
           id="alert-calculation"
-          label="Using"
+          label="Compare"
           value={draft.calculation}
           options={alertCalculations.filter((calculation) => calculation !== 'latest')}
           labels={CALCULATION_LABELS}
           onChange={(calculation) => patch({ calculation })}
         />
       )}
+      <Field>
+        <FieldLabel htmlFor="alert-name">Alert name</FieldLabel>
+        <Input
+          id="alert-name"
+          value={draft.name}
+          maxLength={160}
+          placeholder={suggestedName || 'Oven too hot'}
+          onChange={(event) => patch({ name: event.target.value })}
+        />
+      </Field>
+      <ActiveSwitch
+        enabled={draft.enabled}
+        onChange={(enabled) => patch({ enabled })}
+        activeText="Checks the reading and emails when the limit is crossed."
+        pausedText="Nothing is checked or sent while paused."
+      />
     </div>
   );
 }
 
 const SUGGESTIONS_ID = 'alert-recipient-suggestions';
 
-export function RecipientsPanel({ draft, patch }: PanelProps) {
+export function RecipientsPanel({
+  draft,
+  patch,
+  errorOf,
+}: PanelProps & { errorOf: AlertBuilder['errorOf'] }) {
   const { data: members = [] } = useFetchMembers();
 
   const suggestions = members.filter((member) => !draft.recipients.includes(member.user.email.toLowerCase()));
@@ -182,6 +158,7 @@ export function RecipientsPanel({ draft, patch }: PanelProps) {
         id="alert-recipients"
         label="Send to"
         required
+        error={errorOf('recipients')}
         value={draft.recipients}
         max={MAX_ALERT_RECIPIENTS}
         suggestionsId={SUGGESTIONS_ID}

@@ -6,7 +6,8 @@
       "server",
       "client",
       "shared",
-      "infra"
+      "infra",
+      "mobile"
     ],
     "catalog": {
       "better-auth": "^1.7.20",
@@ -17,7 +18,9 @@
   },
   "scripts": {
     "build": "bun --filter '@vizibble/client' build",
+    "mobile": "bun --filter '@vizibble/mobile' start",
     "typecheck": "bun --filter '*' typecheck",
+    "test": "bun --filter '@vizibble/server' test",
     "lint": "bun --filter '*' lint",
     "lint:fix": "bun --filter '*' lint:fix",
     "format": "bun --filter '*' format",

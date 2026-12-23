@@ -13,14 +13,16 @@ import {
   useDashboardWorkspace,
   type DashboardWorkspaceState,
 } from '@/app/pages/dashboards/shared/hooks/use-dashboard-workspace';
+import { useNarrowScreen } from '@/app/pages/dashboards/shared/hooks/use-narrow-screen';
 import { PageHeader, PageMenu, type PageMenuItem } from '@/app/shared/components/layout/page-header';
 import { Button } from '@/app/shared/components/ui/button';
-import { Spinner } from '@/app/shared/components/ui/spinner';
 
-const EDITING_HINT = 'Drag to move, drag a corner to resize, then save.';
+const DRAG_HINT = 'Drag to move, drag a corner to resize, then save.';
+
+const MENU_HINT = "Use each widget's menu to resize, then save.";
 
 type DashboardHeadingProps = {
-  /** `page` owns the sticky page header; `section` sits under an existing record page. */
+  /** `page` owns the page header; `section` sits under an existing record page. */
   variant: 'page' | 'section';
   /** Shown until a dashboard is open. */
   title: string;
@@ -38,12 +40,14 @@ export function DashboardHeading({ variant, title, description }: DashboardHeadi
 
   const menu = dashboardMenu({ dashboard, layout, dialogs, fullscreen });
 
+  const editingHint = useNarrowScreen() ? MENU_HINT : DRAG_HINT;
+
   if (variant === 'page') {
     return (
       <PageHeader
         title={name}
         titleContent={hasDashboards ? <DashboardSwitcher name={name} /> : undefined}
-        description={layout.editing ? EDITING_HINT : (dashboard?.description ?? description)}
+        description={layout.editing ? editingHint : (dashboard?.description ?? description)}
         actions={
           hasDashboards ? (
             <DashboardActions />
@@ -62,12 +66,12 @@ export function DashboardHeading({ variant, title, description }: DashboardHeadi
   }
 
   return (
-    <div className="flex flex-wrap items-center justify-between gap-3 border-t pt-6">
+    <div className="flex flex-wrap items-center justify-between gap-3 pt-4">
       <div className="min-w-0">
         <h2 className="truncate text-base font-semibold">
           {hasDashboards ? <DashboardSwitcher name={name} /> : name}
         </h2>
-        {layout.editing && <p className="text-muted-foreground text-xs">{EDITING_HINT}</p>}
+        {layout.editing && <p className="text-muted-foreground text-xs">{editingHint}</p>}
       </div>
       {hasDashboards && (
         <div className="flex flex-wrap items-center gap-2">
@@ -116,15 +120,14 @@ function DashboardActions() {
   if (layout.editing) {
     return (
       <>
-        <Button variant="outline" size="sm" onClick={dialogs.addWidget} aria-label="Add widget">
+        <Button variant="outline" size="sm" onClick={dialogs.addWidget}>
           <PlusIcon aria-hidden="true" />
           Add widget
         </Button>
         <Button variant="ghost" size="sm" onClick={layout.cancel} disabled={layout.isSaving}>
           Cancel
         </Button>
-        <Button size="sm" onClick={() => void layout.save()} disabled={layout.isSaving}>
-          {layout.isSaving && <Spinner aria-hidden="true" />}
+        <Button size="sm" onClick={() => void layout.save()} loading={layout.isSaving}>
           Save
         </Button>
       </>
@@ -136,7 +139,13 @@ function DashboardActions() {
   }
 
   return (
-    <Button variant="outline" size="sm" onClick={layout.start} aria-label="Edit dashboard">
+    <Button
+      variant="outline"
+      size="sm"
+      onClick={layout.start}
+      aria-label="Edit dashboard"
+      className="max-md:hidden"
+    >
       <PencilSimpleIcon aria-hidden="true" />
       Edit
     </Button>

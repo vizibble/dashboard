@@ -1,5 +1,5 @@
-import { API_BASE_URL } from '@/app/shared/utils/config';
-import { friendlyMessage, UserMessageError } from '@/app/shared/utils/error-message';
+import { API_BASE_URL } from '@/app/shared/utils/api/config';
+import { friendlyMessage, UserMessageError } from '@/app/shared/utils/api/error-message';
 import { oauthProviderClient } from '@better-auth/oauth-provider/client';
 import { ac, roles } from '@vizibble/shared/permissions';
 import { organizationClient } from 'better-auth/client/plugins';

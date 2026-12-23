@@ -39,6 +39,9 @@ const LIVE_REFETCH_MS: Partial<Record<TimeRange, number>> = {
 
 const DEFAULT_LIVE_REFETCH_MS = 15_000;
 
+/** Slowest the live refetch ever gets: the default window times this. */
+const MAX_LIVE_REFETCH_FACTOR = 8;
+
 /** Refetches the dashboard's data when new readings arrive, throttled to one refetch per window. */
 function useThrottledRefetch(organisationId: string, windowMs: number) {
   const queryClient = useQueryClient();
@@ -86,11 +89,27 @@ export function useDashboardResults(
     );
   }, [dashboard, filters]);
 
-  const liveRange = filters ? isLiveRange(filters.timeRange) : false;
+  // Each widget's effective period (its own, else the dashboard's) decides whether it is live, and
+  // the fastest live one sets the refresh pace. A "Last hour" widget on a "Yesterday" dashboard
+  // still updates; a pinned "Yesterday" widget doesn't make a live dashboard refetch faster.
+  const liveRanges = useMemo(
+    () =>
+      filters && dashboard
+        ? dashboard.widgets
+            .map((widget) => widget.time_range ?? filters.timeRange)
+            .filter((range) => isLiveRange(range))
+        : [],
+    [dashboard, filters],
+  );
+
+  const liveRange = liveRanges.length > 0;
 
   const refetch = useThrottledRefetch(
     organisation.id,
-    (filters && LIVE_REFETCH_MS[filters.timeRange]) ?? DEFAULT_LIVE_REFETCH_MS,
+    Math.min(
+      DEFAULT_LIVE_REFETCH_MS * MAX_LIVE_REFETCH_FACTOR,
+      ...liveRanges.map((range) => LIVE_REFETCH_MS[range] ?? DEFAULT_LIVE_REFETCH_MS),
+    ),
   );
 
   const deviceIds = useRef<Set<string>>(new Set());

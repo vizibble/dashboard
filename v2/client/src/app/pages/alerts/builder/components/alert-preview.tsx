@@ -1,16 +1,13 @@
-import { BellIcon } from '@phosphor-icons/react';
-
 import type { AlertBuilder } from '@/app/pages/alerts/builder/hooks/use-alert-builder';
 import { Indicator } from '@/app/shared/components/layout/page-header';
 import { EmptyState } from '@/app/shared/components/states/empty-state';
 import { ErrorState } from '@/app/shared/components/states/error-state';
 import { Skeleton } from '@/app/shared/components/ui/skeleton';
 import { Spinner } from '@/app/shared/components/ui/spinner';
-import { ApiClientError } from '@/app/shared/utils/api-request';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { ApiClientError } from '@/app/shared/utils/api/api-request';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 import { pluralise } from '@/app/shared/utils/pluralise';
-
-const valueFormat = new Intl.NumberFormat(undefined, { maximumFractionDigits: 2 });
+import { formatDecimal } from '@/app/shared/utils/time/format-date';
 
 const MAX_LISTED = 6;
 
@@ -20,7 +17,7 @@ function RightNow({ devices }: { devices: NonNullable<AlertBuilder['check']['res
   const listed = [...meeting, ...devices.filter((device) => !device.meets_condition)].slice(0, MAX_LISTED);
 
   return (
-    <section aria-label="Right now" className="bg-card flex flex-col gap-3 rounded-lg border p-4">
+    <section aria-label="Right now" className="surface flex flex-col gap-3 p-4">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <h3 className="text-sm font-semibold">Right now</h3>
         {meeting.length > 0 ? (
@@ -30,7 +27,7 @@ function RightNow({ devices }: { devices: NonNullable<AlertBuilder['check']['res
         )}
       </div>
       {devices.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No devices send this reading yet.</p>
+        <p className="text-muted-foreground text-sm">No machines send this reading yet.</p>
       ) : (
         <ul className="divide-y text-sm">
           {listed.map((device) => (
@@ -43,7 +40,7 @@ function RightNow({ devices }: { devices: NonNullable<AlertBuilder['check']['res
                     : 'text-muted-foreground'
                 }
               >
-                {device.value === null ? 'No data' : valueFormat.format(device.value)}
+                {device.value === null ? 'No data' : formatDecimal(device.value)}
               </span>
             </li>
           ))}
@@ -64,9 +61,8 @@ export function AlertPreview({ check }: Pick<AlertBuilder, 'check'>) {
     return (
       <div className="bg-muted/50 flex flex-1 items-center justify-center rounded-lg border p-6">
         <EmptyState
-          icon={BellIcon}
           title="Your alert email will appear here"
-          description="Pick a reading and a limit to preview which devices would alert."
+          description="Pick a reading and a limit to preview which machines would alert."
         />
       </div>
     );
@@ -105,12 +101,12 @@ export function AlertPreview({ check }: Pick<AlertBuilder, 'check'>) {
               srcDoc={result.html}
               // The email only displays here; it can't run scripts or reach the app.
               sandbox=""
-              className="max-w-160 rounded-md bg-white shadow-sm size-full"
+              className="size-full max-w-160 rounded-md bg-white shadow-sm"
             />
           </div>
         </>
       ) : (
-        <Skeleton className="rounded-lg size-full" />
+        <Skeleton className="size-full rounded-lg" />
       )}
     </section>
   );

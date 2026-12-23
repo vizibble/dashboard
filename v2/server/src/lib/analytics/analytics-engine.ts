@@ -9,6 +9,7 @@ import type {
 import { aggregationsByDataType, type MetricDataType } from '@vizibble/shared/dashboards';
 
 import {
+  isRollingRange,
   resolveBucketSize,
   resolveTimeRange,
   type Calendar,
@@ -43,6 +44,14 @@ const MAX_SCOPE_DEVICES = 100;
 const MAX_RAW_ROWS = 5000;
 
 export const OFFLINE_AFTER_SECONDS = 600;
+
+export function deviceStatus(lastSeenAt: Date | null, now: number) {
+  if (!lastSeenAt) {
+    return 'never';
+  }
+
+  return now - lastSeenAt.getTime() <= OFFLINE_AFTER_SECONDS * 1000 ? 'online' : 'offline';
+}
 const SLOW_QUERY_MS = 500;
 
 type Scope = ParsedAnalyticsQuery['scope'];
@@ -57,7 +66,7 @@ export async function resolveScope(organisationId: string, scope: Scope) {
   ]);
 
   if (deviceIds.length !== new Set(scope.device_ids).size) {
-    throw new ApiError(400, 'One or more devices were not found');
+    throw new ApiError(400, 'One or more machines were not found');
   }
   if (locationIds.length !== new Set(scope.location_ids).size) {
     throw new ApiError(400, 'One or more locations were not found');
@@ -83,8 +92,7 @@ function numericFamily(dataType: string) {
 }
 
 /**
- * Picks one definition for the metric across devices on different templates or template
- * versions. Devices whose parameter has an incompatible type are reported, not mixed in.
+ * Picks one definition for the metric across devices on different templates. Devices whose parameter has an incompatible type are reported, not mixed in.
  */
 function pickMetric(
   devices: ScopeDevice[],
@@ -100,13 +108,11 @@ function pickMetric(
 
   const family = (row: ResolvedMetric) => (numericFamily(row.dataType) ? 'numeric' : row.dataType);
 
-  // Prefer the type most devices currently use.
+  // Prefer the type most devices use.
   const votes = new Map<string, number>();
 
   for (const row of resolved) {
-    const weight = row.inCurrentVersion ? 2 : 1;
-
-    votes.set(family(row), (votes.get(family(row)) ?? 0) + weight);
+    votes.set(family(row), (votes.get(family(row)) ?? 0) + 1);
   }
   const winner = [...votes.entries()].sort((a, b) => b[1] - a[1])[0]?.[0];
 
@@ -139,10 +145,7 @@ function pickMetric(
     if (row.dataType === 'number') {
       anyNumber = true;
     }
-    // Newest template configuration wins for label and unit.
-    if (!reference || row.version > reference.version) {
-      reference = row;
-    }
+    reference ??= row;
   }
 
   if (!reference) {
@@ -159,6 +162,7 @@ function pickMetric(
       unit: reference.unit,
       symbol: reference.symbol,
       data_type: dataType,
+      is_counter: reference.isCounter,
     },
     deviceIds,
     missing,
@@ -205,10 +209,11 @@ async function runAnalyticsQuery(
   calendar: Calendar,
   query: ParsedAnalyticsQuery,
   resolvedScope?: Promise<ResolvedScope>,
+  now?: Date,
 ): Promise<AnalyticsResult> {
   const started = performance.now();
 
-  const range = await resolveTimeRange(calendar, query.time_range, query.time_from, query.time_to);
+  let range = await resolveTimeRange(calendar, query.time_range, query.time_from, query.time_to, now);
 
   const result = emptyResult(query, calendar.timezone, range);
 
@@ -237,6 +242,17 @@ async function runAnalyticsQuery(
     throw new ApiError(400, `"${picked.metric.label}" can't be calculated as ${query.aggregation}`);
   }
 
+  if (query.aggregation === 'increase' && !picked.metric.is_counter) {
+    throw new ApiError(
+      400,
+      `"${picked.metric.label}" isn't a running total, so it has no change over a period`,
+    );
+  }
+  // A running total keeps growing, so adding or averaging its readings means nothing.
+  if (picked.metric.is_counter && (query.aggregation === 'sum' || query.aggregation === 'avg')) {
+    throw new ApiError(400, `"${picked.metric.label}" is a running total. Use "Change over period" instead.`);
+  }
+
   const deviceIds = picked.deviceIds;
 
   if (query.aggregation === 'raw' && query.mode === 'summary') {
@@ -251,7 +267,7 @@ async function runAnalyticsQuery(
   withDataPending?.catch(() => undefined);
 
   if (latestOnly) {
-    result.values = await latestValues(deviceIds, query, range.to, names, result);
+    result.values = await latestValues(deviceIds, query, range, names, result);
   } else if (query.aggregation === 'raw') {
     const rows = await rawReadingsQuery({
       deviceIds,
@@ -271,8 +287,17 @@ async function runAnalyticsQuery(
     const size = resolveBucketSize(query.bucket_size, range);
 
     result.range.bucket_size = size;
-    const [starts, rows] = await Promise.all([
-      bucketStartsQuery(size, range, calendar),
+    const starts = await bucketStartsQuery(size, range, calendar);
+
+    // "Last 24 hours" at 14:37 with hourly bars would start mid-hour, so the first bar would hold
+    // 23 minutes and look low. Start at the first whole interval instead.
+    const first = starts[0];
+
+    if (isRollingRange(query.time_range) && first && first < range.from) {
+      range = { ...range, from: first };
+      result.range.from = first;
+    }
+    const [rows] = await Promise.all([
       bucketedAggregateQuery({
         deviceIds,
         metricKey: query.metric_key,
@@ -326,14 +351,19 @@ function finish(result: AnalyticsResult, started: number, query: ParsedAnalytics
 async function latestValues(
   deviceIds: string[],
   query: ParsedAnalyticsQuery,
-  to: Date,
+  range: { from: Date; to: Date },
   names: Map<string, string>,
   result: AnalyticsResult,
 ): Promise<SummaryValue[]> {
   const [rows, latitudes, longitudes] = await Promise.all([
-    latestReadingsQuery(deviceIds, query.metric_key, to),
-    query.latitude_metric ? latestReadingsQuery(deviceIds, query.latitude_metric, to) : Promise.resolve([]),
-    query.longitude_metric ? latestReadingsQuery(deviceIds, query.longitude_metric, to) : Promise.resolve([]),
+    // The value must fall in the chosen period; a position may be older (where it was last seen).
+    latestReadingsQuery(deviceIds, query.metric_key, range.to, range.from),
+    query.latitude_metric
+      ? latestReadingsQuery(deviceIds, query.latitude_metric, range.to)
+      : Promise.resolve([]),
+    query.longitude_metric
+      ? latestReadingsQuery(deviceIds, query.longitude_metric, range.to)
+      : Promise.resolve([]),
   ]);
 
   const numberOf = (list: RawValueRow[]) =>
@@ -565,6 +595,8 @@ export function runAnalyticsBatch(
 
   const limit = limiter(BATCH_CONCURRENCY);
 
+  const now = new Date();
+
   return Promise.all(
     queries.map(async (query) => {
       const key = signature(query);
@@ -572,7 +604,7 @@ export function runAnalyticsBatch(
       let pending = unique.get(key);
 
       if (!pending) {
-        pending = limit(() => runAnalyticsQuery(calendar, query, scopeFor(query)));
+        pending = limit(() => runAnalyticsQuery(calendar, query, scopeFor(query), now));
         unique.set(key, pending);
       }
       try {

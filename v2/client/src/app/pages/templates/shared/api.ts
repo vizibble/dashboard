@@ -1,13 +1,14 @@
 import { buildPath, routes } from '@vizibble/shared/routes';
-import { metricDefinitionSchema, templateSchema, templateSummarySchema } from '@vizibble/shared/templates';
+import { parameterSchema, templateSchema, templateSummarySchema } from '@vizibble/shared/templates';
 
 import type {
-  CreateMetricDefinitionInput,
+  CreateParameterInput,
   CreateTemplateValues,
   TemplateParameterInput,
+  UpdateParameterInput,
   UpdateTemplateInput,
 } from '@/app/pages/templates/shared/types';
-import { api } from '@/app/shared/utils/api-request';
+import { api } from '@/app/shared/utils/api/api-request';
 
 export function getTemplates(organisationId: string, signal?: AbortSignal) {
   return api.get(buildPath(routes.templates.collection, { organisationId }), templateSummarySchema.array(), {
@@ -28,8 +29,8 @@ export function createTemplate(organisationId: string, values: CreateTemplateVal
     buildPath(routes.templates.collection, { organisationId }),
     {
       ...templateValues,
-      parameters: parameters.map(({ metric_definition_id }) => ({
-        metric_definition_id,
+      parameters: parameters.map(({ parameter_id }) => ({
+        parameter_id,
       })),
     },
     templateSchema,
@@ -48,8 +49,8 @@ export function replaceTemplateParameters(
   return api.put(
     buildPath(routes.templates.parameters, { organisationId, templateId }),
     {
-      parameters: parameters.map(({ metric_definition_id }) => ({
-        metric_definition_id,
+      parameters: parameters.map(({ parameter_id }) => ({
+        parameter_id,
       })),
     },
     templateSchema,
@@ -60,20 +61,20 @@ export function deleteTemplate(organisationId: string, templateId: string) {
   return api.delete(buildPath(routes.templates.item, { organisationId, templateId }));
 }
 
-export function getMetricDefinitions(organisationId: string, signal?: AbortSignal) {
-  return api.get(
-    buildPath(routes.metricDefinitions.collection, { organisationId }),
-    metricDefinitionSchema.array(),
-    {
-      signal,
-    },
+export function getParameters(organisationId: string, signal?: AbortSignal) {
+  return api.get(buildPath(routes.parameters.collection, { organisationId }), parameterSchema.array(), {
+    signal,
+  });
+}
+
+export function updateParameter(organisationId: string, parameterId: string, values: UpdateParameterInput) {
+  return api.patch(
+    buildPath(routes.parameters.item, { organisationId, parameterId }),
+    values,
+    parameterSchema,
   );
 }
 
-export function createMetricDefinition(organisationId: string, values: CreateMetricDefinitionInput) {
-  return api.post(
-    buildPath(routes.metricDefinitions.collection, { organisationId }),
-    values,
-    metricDefinitionSchema,
-  );
+export function createParameter(organisationId: string, values: CreateParameterInput) {
+  return api.post(buildPath(routes.parameters.collection, { organisationId }), values, parameterSchema);
 }

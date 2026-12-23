@@ -12,13 +12,16 @@ const RESOURCE_LABELS: [Resource, string][] = [
   ['member', 'Team members'],
   ['invitation', 'Invites'],
   ['settings', 'Settings'],
+  ['production', 'Production setup'],
   ['location', 'Locations'],
-  ['device', 'Devices'],
+  ['device', 'Machines'],
   ['template', 'Templates'],
   ['telemetry', 'Live readings'],
   ['dashboard', 'Dashboards'],
   ['report', 'Reports'],
   ['alert', 'Alerts'],
+  ['context', 'Job cards and stops'],
+  ['list', 'Operator and item lists'],
 ];
 
 /** Better Auth has no read action for these; every member of the organisation can see them. */

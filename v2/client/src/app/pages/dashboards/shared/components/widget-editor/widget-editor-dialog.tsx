@@ -1,4 +1,5 @@
 import { useEffect } from 'react';
+import { Link } from 'react-router-dom';
 
 import {
   EditorGroup,
@@ -12,8 +13,8 @@ import { WidgetDataFields } from '@/app/pages/dashboards/shared/components/widge
 import { WidgetPreview } from '@/app/pages/dashboards/shared/components/widget-editor/widget-preview';
 import { WidgetTypeChips } from '@/app/pages/dashboards/shared/components/widget-editor/widget-type-chips';
 import { useWidgetEditor } from '@/app/pages/dashboards/shared/hooks/use-widget-editor';
-import { isNumericMetric } from '@/app/pages/dashboards/shared/lib/widget-capabilities';
-import type { DashboardDetail, DashboardFilters, Widget } from '@/app/pages/dashboards/shared/types';
+import { isNumericMetric, isRuleType } from '@/app/pages/dashboards/shared/lib/widget-capabilities';
+import type { DashboardDetail, Widget } from '@/app/pages/dashboards/shared/types';
 import { Button } from '@/app/shared/components/ui/button';
 import {
   Dialog,
@@ -37,13 +38,12 @@ import { pluralise } from '@/app/shared/utils/pluralise';
 
 type WidgetEditorDialogProps = {
   dashboard: DashboardDetail;
-  filters: DashboardFilters;
   /** null = closed, 'new' = add, otherwise the widget to edit. */
   target: Widget | 'new' | null;
   onClose: () => void;
 };
 
-export function WidgetEditorDialog({ dashboard, filters, target, onClose }: WidgetEditorDialogProps) {
+export function WidgetEditorDialog({ dashboard, target, onClose }: WidgetEditorDialogProps) {
   const editing = target !== null && target !== 'new' ? target : null;
 
   return (
@@ -56,7 +56,6 @@ export function WidgetEditorDialog({ dashboard, filters, target, onClose }: Widg
           <WidgetEditorForm
             key={editing?.id ?? 'new'}
             dashboard={dashboard}
-            filters={filters}
             editing={editing}
             onClose={onClose}
           />
@@ -69,7 +68,7 @@ export function WidgetEditorDialog({ dashboard, filters, target, onClose }: Widg
 type WidgetEditorFormProps = Omit<WidgetEditorDialogProps, 'target'> & { editing: Widget | null };
 
 /** One screen: basic configuration, data settings, then optional appearance. The preview stays beside it. */
-function WidgetEditorForm({ dashboard, filters, editing, onClose }: WidgetEditorFormProps) {
+function WidgetEditorForm({ dashboard, editing, onClose }: WidgetEditorFormProps) {
   const {
     values,
     set,
@@ -88,7 +87,7 @@ function WidgetEditorForm({ dashboard, filters, editing, onClose }: WidgetEditor
     changeTimeRange,
     changeTitle,
     submit,
-  } = useWidgetEditor({ dashboard, filters, editing, onClose });
+  } = useWidgetEditor({ dashboard, editing, onClose });
 
   const { dismiss } = useToast();
 
@@ -117,32 +116,40 @@ function WidgetEditorForm({ dashboard, filters, editing, onClose }: WidgetEditor
       <div className="scrollbar-subtle grid min-h-0 flex-1 overflow-y-auto lg:grid-cols-[minmax(0,1fr)_minmax(0,30rem)] lg:overflow-hidden">
         <div className="scrollbar-subtle space-y-8 px-6 py-5 lg:overflow-y-auto">
           <EditorGroup title="Basic configuration">
-            <Field>
-              <FieldLabel htmlFor="widget-metric" required>
-                What do you want to monitor?
-              </FieldLabel>
-              <Select value={values.metric_key} onValueChange={chooseMetric} disabled={isMetricsPending}>
-                <SelectTrigger id="widget-metric" className="w-full">
-                  <SelectValue placeholder={isMetricsPending ? 'Loading…' : 'Select a reading'} />
-                </SelectTrigger>
-                <SelectContent>
-                  {metrics.map((item) => (
-                    <SelectItem key={item.key} value={item.key}>
-                      {item.label}
-                      {item.symbol ? ` (${item.symbol})` : ''}
-                      <span className="text-muted-foreground ml-1 text-xs">
-                        · {pluralise(item.device_count, 'device')}
-                      </span>
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              {!isMetricsPending && metrics.length === 0 && (
-                <p className="text-muted-foreground text-xs">
-                  No devices in this selection record any parameters yet.
-                </p>
-              )}
-            </Field>
+            {isRuleType(values.type) ? (
+              <p className="text-muted-foreground text-sm">Uses the template&apos;s running rule.</p>
+            ) : (
+              <Field>
+                <FieldLabel htmlFor="widget-metric" required>
+                  What do you want to monitor?
+                </FieldLabel>
+                <Select value={values.metric_key} onValueChange={chooseMetric} disabled={isMetricsPending}>
+                  <SelectTrigger id="widget-metric" className="w-full">
+                    <SelectValue placeholder={isMetricsPending ? 'Loading…' : 'Select a reading'} />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {metrics.map((item) => (
+                      <SelectItem key={item.key} value={item.key}>
+                        {item.label}
+                        {item.symbol ? ` (${item.symbol})` : ''}
+                        <span className="text-muted-foreground ml-1 text-xs">
+                          · {pluralise(item.device_count, 'machine')}
+                        </span>
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+                {!isMetricsPending && metrics.length === 0 && (
+                  <p className="text-muted-foreground text-xs">
+                    No machines here send readings yet.{' '}
+                    <Link to="/devices" className="underline underline-offset-4">
+                      Connect a machine first
+                    </Link>
+                    .
+                  </p>
+                )}
+              </Field>
+            )}
 
             <Field>
               <FieldLabel>Chart type</FieldLabel>
@@ -163,7 +170,7 @@ function WidgetEditorForm({ dashboard, filters, editing, onClose }: WidgetEditor
             </Field>
 
             {values.type === 'map' && (
-              <div className="grid gap-4 sm:grid-cols-2">
+              <div className="grid gap-4">
                 {(['latitude_metric', 'longitude_metric'] as const).map((key) => (
                   <Field key={key}>
                     <FieldLabel htmlFor={`widget-${key}`} required>
@@ -201,8 +208,6 @@ function WidgetEditorForm({ dashboard, filters, editing, onClose }: WidgetEditor
             />
           </EditorGroup>
 
-          {error && <FieldError>{error}</FieldError>}
-
           {hasAppearanceFields({ values, metric }) && (
             <EditorSection title="Appearance" hint="Optional">
               <WidgetAppearanceFields values={values} set={set} metric={metric} />
@@ -210,12 +215,13 @@ function WidgetEditorForm({ dashboard, filters, editing, onClose }: WidgetEditor
           )}
         </div>
 
-        <aside className="bg-muted/20 flex min-h-0 flex-col border-t px-6 py-5 lg:border-t-0 lg:border-l">
+        <aside className="bg-muted/20 flex min-h-0 flex-col border-b px-6 py-5 max-lg:order-first max-lg:max-h-72 lg:border-b-0 lg:border-l">
           <WidgetPreview values={values} preview={preview} />
         </aside>
       </div>
 
-      <DialogFooter className="bg-background shrink-0 border-t px-6 py-4">
+      <DialogFooter className="bg-background shrink-0 items-center border-t px-6 py-4">
+        {error && <FieldError className="sm:mr-auto">{error}</FieldError>}
         <Button type="button" variant="ghost" onClick={onClose} disabled={isSaving}>
           Cancel
         </Button>

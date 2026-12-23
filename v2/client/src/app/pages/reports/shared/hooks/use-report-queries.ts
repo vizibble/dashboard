@@ -29,7 +29,17 @@ export function useFetchReportRuns(organisationId: string, reportId: string | un
   });
 }
 
+export function useReportDashboards(organisationId: string) {
+  return useQuery(reportQueries.dashboards(organisationId));
+}
+
 /** Keeps the last rendered email on screen while the next draft renders. */
 export function useReportPreview(organisationId: string, values: ReportInput) {
-  return useQuery({ ...reportQueries.preview(organisationId, values), placeholderData: keepPreviousData });
+  const options = reportQueries.preview(organisationId, values);
+
+  return useQuery({
+    ...options,
+    queryFn: values.dashboard_id ? options.queryFn : skipToken,
+    placeholderData: keepPreviousData,
+  });
 }

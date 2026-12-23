@@ -1,32 +1,20 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useMemo } from 'react';
 import { useForm, useWatch } from 'react-hook-form';
-import { z } from 'zod';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useDeviceActions } from '@/app/pages/devices/shared/hooks/use-device-actions';
+import { useDeviceFormOptions } from '@/app/pages/devices/shared/hooks/use-device-form-options';
 import { useUpdateDevice } from '@/app/pages/devices/shared/hooks/use-device-mutations';
 import { useFetchDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
-import { useDeviceSpotOptions } from '@/app/pages/devices/shared/hooks/use-device-spot-options';
 import { getDeviceChanges } from '@/app/pages/devices/shared/lib/device-changes';
-import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
-import { useFetchTemplates } from '@/app/pages/templates/shared/hooks/use-template-queries';
+import {
+  deviceFormSchema,
+  emptyDeviceForm,
+  type DeviceFormValues,
+} from '@/app/pages/devices/shared/lib/device-form';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
-
-const deviceEditSchema = z.object({
-  template_id: z.string().min(1, 'Please choose a template.'),
-  name: z.string().min(1, 'Device name is required.').max(160),
-  location_id: z.string().min(1, 'Please choose a spot.'),
-});
-
-type DeviceEditFormValues = z.infer<typeof deviceEditSchema>;
-
-const emptyValues: DeviceEditFormValues = {
-  template_id: '',
-  name: '',
-  location_id: '',
-};
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 /** Edit-device dialog form. Only the fields that changed are sent. */
 export function useDeviceEdit() {
@@ -36,9 +24,7 @@ export function useDeviceEdit() {
 
   const { data: devices = [] } = useFetchDevices(organisation.id);
 
-  const { data: locations = [] } = useFetchLocations(organisation.id);
-
-  const { data: templates = [] } = useFetchTemplates(organisation.id);
+  const { templates, spots } = useDeviceFormOptions();
 
   const { mutateAsync: update, isPending: isUpdating } = useUpdateDevice(organisation.id);
 
@@ -46,11 +32,9 @@ export function useDeviceEdit() {
 
   const isOpen = Boolean(device);
 
-  const spots = useDeviceSpotOptions(locations);
-
-  const formValues = useMemo<DeviceEditFormValues>(() => {
+  const formValues = useMemo<DeviceFormValues>(() => {
     if (!device) {
-      return emptyValues;
+      return emptyDeviceForm;
     }
 
     return {
@@ -60,8 +44,8 @@ export function useDeviceEdit() {
     };
   }, [device]);
 
-  const form = useForm<DeviceEditFormValues>({
-    resolver: zodResolver(deviceEditSchema),
+  const form = useForm<DeviceFormValues>({
+    resolver: zodResolver(deviceFormSchema),
     values: formValues,
   });
 
@@ -69,7 +53,7 @@ export function useDeviceEdit() {
 
   const isTemplateChanged = Boolean(device && watchTemplateId && watchTemplateId !== device.template_id);
 
-  const submit = async (values: DeviceEditFormValues) => {
+  const submit = async (values: DeviceFormValues) => {
     if (!device) {
       return;
     }
@@ -81,10 +65,10 @@ export function useDeviceEdit() {
         await update({ deviceId: device.id, values: changes });
       }
       closeDialog();
-      toast({ variant: 'success', title: 'Device updated' });
+      toast({ variant: 'success', title: 'Machine updated' });
     } catch (cause: unknown) {
       form.setError('root', {
-        message: getErrorMessage(cause, "Couldn't save device."),
+        message: getErrorMessage(cause, "Couldn't save machine."),
       });
     }
   };

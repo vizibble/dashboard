@@ -4,33 +4,45 @@ import { z } from 'zod';
 
 import { buildPath, routes } from '@vizibble/shared/routes';
 
+import { logContext, logger } from '@/lib/core/logger';
 import { env, urls } from '@/mcp/core/config';
-import { logContext, logger } from '@/mcp/core/logger';
 import { recordDuration } from '@/mcp/core/stats';
+import type { updateTemplateSchema } from '@/mcp/upstream/schemas';
 import {
+  activitySchema,
   alertDetailSchema,
   alertEventSchema,
   alertSummarySchema,
   analyticsBatchResultSchema,
   dashboardDetailSchema,
   dashboardSchema,
+  deviceContextSchema,
   deviceSchema,
   discoveredMetricSchema,
+  jobCardSchema,
   locationSchema,
   meSchema,
-  metricDefinitionSchema,
   organisationAccessSchema,
+  parameterSchema,
+  pickListSchema,
   readingsPageSchema,
   reportDetailSchema,
   reportRunSchema,
   reportSummarySchema,
   scopedDeviceListSchema,
   settingsSchema,
+  stopReasonSchema,
+  stopSchema,
   templateSchema,
   templateSummarySchema,
   widgetSchema,
   type AnalyticsQuery,
+  type CreateJobCardInput,
+  type CreateRejectInput,
+  type CreateStopInput,
+  type SetContextInput,
   type TemplateParameterInput,
+  type UpdateJobCardInput,
   type WidgetInput,
 } from '@/mcp/upstream/schemas';
 
@@ -196,14 +208,6 @@ const breaker = new CircuitBreaker(send, {
 breaker.on('open', () => logger.warn('Main API circuit opened'));
 breaker.on('close', () => logger.info('Main API circuit closed'));
 
-export function circuitState() {
-  if (breaker.opened) {
-    return 'open';
-  }
-
-  return breaker.halfOpen ? 'half-open' : 'closed';
-}
-
 async function call<T extends z.ZodType>(request: Request, schema: T): Promise<z.infer<T>> {
   let data: unknown;
 
@@ -297,6 +301,145 @@ export const vizibble = {
         },
       },
       scopedDeviceListSchema,
+    ),
+
+  activity: (
+    d: Delegation,
+    organisationId: string,
+    deviceId: string,
+    range: { time_range: string; time_from?: string; time_to?: string },
+  ) =>
+    call(
+      {
+        operation: 'activity',
+        method: 'GET',
+        path: buildPath(routes.integrationApi.activity, { organisationId, deviceId }),
+        delegation: d,
+        query: { time_range: range.time_range, from: range.time_from, to: range.time_to },
+      },
+      activitySchema,
+    ),
+
+  deviceContext: (d: Delegation, organisationId: string, deviceId: string) =>
+    call(
+      {
+        operation: 'device_context',
+        method: 'GET',
+        path: buildPath(routes.integrationApi.deviceContext, { organisationId, deviceId }),
+        delegation: d,
+      },
+      deviceContextSchema,
+    ),
+
+  setContext: (d: Delegation, organisationId: string, deviceId: string, body: SetContextInput) =>
+    call(
+      {
+        operation: 'set_context',
+        method: 'POST',
+        path: buildPath(routes.integrationApi.deviceContext, { organisationId, deviceId }),
+        delegation: d,
+        body,
+        retry: false,
+      },
+      deviceContextSchema,
+    ),
+
+  jobCards: (d: Delegation, organisationId: string, deviceId?: string) =>
+    call(
+      {
+        operation: 'job_cards',
+        method: 'GET',
+        path: buildPath(routes.integrationApi.jobCards, { organisationId }),
+        delegation: d,
+        query: deviceId ? { device_id: deviceId } : undefined,
+      },
+      z.array(jobCardSchema),
+    ),
+
+  createJobCard: (d: Delegation, organisationId: string, body: CreateJobCardInput) =>
+    call(
+      {
+        operation: 'create_job_card',
+        method: 'POST',
+        path: buildPath(routes.integrationApi.jobCards, { organisationId }),
+        delegation: d,
+        body,
+        retry: false,
+      },
+      jobCardSchema,
+    ),
+
+  updateJobCard: (d: Delegation, organisationId: string, jobCardId: string, body: UpdateJobCardInput) =>
+    call(
+      {
+        operation: 'update_job_card',
+        method: 'PATCH',
+        path: buildPath(routes.integrationApi.jobCard, { organisationId, jobCardId }),
+        delegation: d,
+        body,
+        retry: false,
+      },
+      jobCardSchema,
+    ),
+
+  addJobRejects: (d: Delegation, organisationId: string, jobCardId: string, body: CreateRejectInput) =>
+    call(
+      {
+        operation: 'add_job_rejects',
+        method: 'POST',
+        path: buildPath(routes.integrationApi.jobCardRejects, { organisationId, jobCardId }),
+        delegation: d,
+        body,
+        retry: false,
+      },
+      jobCardSchema,
+    ),
+
+  deleteJobCard: (d: Delegation, organisationId: string, jobCardId: string) =>
+    call(
+      {
+        operation: 'delete_job_card',
+        method: 'DELETE',
+        path: buildPath(routes.integrationApi.jobCard, { organisationId, jobCardId }),
+        delegation: d,
+        retry: false,
+      },
+      z.object({}),
+    ),
+
+  pickLists: (d: Delegation, organisationId: string) =>
+    call(
+      {
+        operation: 'pick_lists',
+        method: 'GET',
+        path: buildPath(routes.integrationApi.lists, { organisationId }),
+        delegation: d,
+      },
+      z.array(pickListSchema),
+    ),
+
+  stopReasons: (d: Delegation, organisationId: string) =>
+    call(
+      {
+        operation: 'stop_reasons',
+        method: 'GET',
+        path: buildPath(routes.integrationApi.stopReasons, { organisationId }),
+        delegation: d,
+      },
+      z.array(stopReasonSchema),
+    ),
+
+  createStop: (d: Delegation, organisationId: string, deviceId: string, body: CreateStopInput) =>
+    call(
+      {
+        operation: 'create_stop',
+        method: 'POST',
+        path: buildPath(routes.integrationApi.deviceStops, { organisationId, deviceId }),
+        delegation: d,
+        body,
+        retry: false,
+      },
+      stopSchema,
     ),
 
   device: (d: Delegation, organisationId: string, deviceId: string) =>
@@ -423,42 +566,44 @@ export const vizibble = {
       templateSchema,
     ),
 
-  metricDefinitions: (d: Delegation, organisationId: string) =>
+  parameters: (d: Delegation, organisationId: string) =>
     call(
       {
-        operation: 'metric_definitions',
+        operation: 'parameters',
         method: 'GET',
-        path: buildPath(routes.integrationApi.metricDefinitions, {
+        path: buildPath(routes.integrationApi.parameters, {
           organisationId,
         }),
         delegation: d,
       },
-      z.array(metricDefinitionSchema),
+      z.array(parameterSchema),
     ),
 
-  createMetricDefinition: (
+  createParameter: (
     d: Delegation,
     organisationId: string,
     body: {
       key: string;
       label: string;
+      kind?: 'reading' | 'context';
       data_type: string;
       unit?: string | null;
       symbol?: string | null;
+      is_counter?: boolean;
     },
   ) =>
     call(
       {
-        operation: 'create_metric_definition',
+        operation: 'create_parameter',
         method: 'POST',
-        path: buildPath(routes.integrationApi.metricDefinitions, {
+        path: buildPath(routes.integrationApi.parameters, {
           organisationId,
         }),
         delegation: d,
         body,
         retry: false,
       },
-      metricDefinitionSchema,
+      parameterSchema,
     ),
 
   settings: (d: Delegation, organisationId: string) =>
@@ -493,7 +638,6 @@ export const vizibble = {
       locationSchema,
     ),
 
-  /** The response's one-time device key is dropped by the schema: it never reaches a model or chat. */
   createDevice: (
     d: Delegation,
     organisationId: string,
@@ -557,7 +701,7 @@ export const vizibble = {
     d: Delegation,
     organisationId: string,
     templateId: string,
-    body: { name?: string; description?: string | null },
+    body: z.input<typeof updateTemplateSchema>,
   ) =>
     call(
       {
@@ -756,7 +900,7 @@ export const vizibble = {
       reportDetailSchema,
     ),
 
-  /** Changes schedule, period, wording or blocks. Recipients and branding are kept as saved. */
+  /** Changes schedule, period, wording or dashboard. Recipients are kept as saved. */
   updateReport: (d: Delegation, organisationId: string, reportId: string, changes: unknown) =>
     call(
       {

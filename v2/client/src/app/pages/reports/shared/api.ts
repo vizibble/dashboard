@@ -7,7 +7,7 @@ import {
 import { buildPath, routes } from '@vizibble/shared/routes';
 
 import type { ReportInput } from '@/app/pages/reports/shared/types';
-import { api } from '@/app/shared/utils/api-request';
+import { api } from '@/app/shared/utils/api/api-request';
 
 export function getReports(organisationId: string, signal?: AbortSignal) {
   return api.get(buildPath(routes.reports.collection, { organisationId }), reportSummarySchema.array(), {

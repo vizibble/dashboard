@@ -24,13 +24,19 @@ import type { AlertFrequency } from '@/app/pages/alerts/shared/types';
 import { useDebouncedValue } from '@/app/shared/hooks/use-debounced-value';
 import { useLeaveGuard } from '@/app/shared/hooks/use-leave-guard';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 const PREVIEW_DELAY_MS = 700;
 
-/** Where to put the cursor when a save is blocked by a problem in that section. */
-const FOCUS_TARGET: Record<AlertSection, string> = {
-  details: 'alert-name',
+/** Where to put the cursor when a save is blocked, by the field that needs fixing. */
+const FOCUS_TARGET: Record<string, string> = {
+  metric_key: 'alert-metric',
+  threshold: 'alert-threshold',
+  name: 'alert-name',
+  recipients: 'alert-recipients',
+};
+
+const SECTION_FOCUS: Record<AlertSection, string> = {
   condition: 'alert-metric',
   recipients: 'alert-recipients',
 };
@@ -49,7 +55,10 @@ export function useAlertBuilder(initialDraft: AlertDraft, alertId: string | unde
   const [savedInput, setSavedInput] = useState(() => JSON.stringify(toAlertInput(initialDraft)));
 
   // Sections open and close independently; any mix, including none, can be open.
-  const [openSections, setOpenSections] = useState<ReadonlySet<AlertSection>>(() => new Set(['details']));
+  const [openSections, setOpenSections] = useState<ReadonlySet<AlertSection>>(() => new Set(['condition']));
+
+  // Field errors show only once a save has been tried.
+  const [attempted, setAttempted] = useState(false);
 
   // The latest section brought into view on purpose (Next or a blocked save).
   const [revealed, setRevealed] = useState<{ section: AlertSection; at: number } | null>(null);
@@ -120,14 +129,20 @@ export function useAlertBuilder(initialDraft: AlertDraft, alertId: string | unde
 
   const showIssue = (issue: AlertIssue) => {
     revealSection(issue.section);
-    toast({ variant: 'destructive', title: "Can't save yet", description: issue.message });
-    window.requestAnimationFrame(() => document.getElementById(FOCUS_TARGET[issue.section])?.focus());
+    window.requestAnimationFrame(() =>
+      document.getElementById(FOCUS_TARGET[issue.field] ?? SECTION_FOCUS[issue.section])?.focus(),
+    );
   };
+
+  /** The message for a field, once a save has been tried. */
+  const errorOf = (field: string) =>
+    attempted ? issues.find((issue) => issue.field === field)?.message : undefined;
 
   /** Saves the alert. Returns its id, or null when something is missing or the save failed. */
   const save = async ({ quiet = false }: { quiet?: boolean } = {}) => {
     const [issue] = issues;
 
+    setAttempted(true);
     if (issue) {
       showIssue(issue);
 
@@ -156,7 +171,7 @@ export function useAlertBuilder(initialDraft: AlertDraft, alertId: string | unde
 
   /** Tests use the saved alert, so unsaved edits are saved first. */
   const sendTestToMe = async () => {
-    const id = isDirty || !alertId ? await save({ quiet: true }) : alertId;
+    const id = isDirty ? await save({ quiet: true }) : alertId;
 
     if (!id) {
       return;
@@ -180,6 +195,7 @@ export function useAlertBuilder(initialDraft: AlertDraft, alertId: string | unde
     suggestedName,
     isDirty,
     issues,
+    errorOf,
     openSections,
     toggleSection,
     revealSection,

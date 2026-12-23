@@ -8,14 +8,14 @@ import { AI_MAINTENANCE_QUEUE_NAME, maintenanceQueue } from '@/queues/maintenanc
 import { whatsappQueue } from '@/queues/whatsapp.queue';
 
 /** How long each kind of record is kept. Chat text is not here: it lives in Redis with a TTL. */
-export const RETENTION = {
+const RETENTION = {
   webhookEventDays: 7,
   toolCallDays: 90,
 };
 
 const daysAgo = (days: number) => new Date(Date.now() - days * 24 * 60 * 60 * 1000);
 
-export function purgeExpired() {
+function purgeExpired() {
   return purgeExpiredQuery({
     webhookEventBefore: daysAgo(RETENTION.webhookEventDays),
     toolCallBefore: daysAgo(RETENTION.toolCallDays),

@@ -2,7 +2,7 @@ import type { AlertSource, ParsedAlertInput } from '@vizibble/shared/alerts';
 import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
-import { alertEvent, alertRule, alertRuleRecipient, alertRuleSource, alertState } from '@/db/schema';
+import { alertEvent, alertRule, alertRuleRecipient, alertState, target } from '@/db/schema';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
@@ -21,7 +21,7 @@ async function sourcesAndRecipients(ruleIds: string[]) {
     return { sources: new Map<string, Required<AlertSource>[]>(), recipients: new Map<string, string[]>() };
   }
   const [sourceRows, recipientRows] = await Promise.all([
-    db.select().from(alertRuleSource).where(inArray(alertRuleSource.ruleId, ruleIds)),
+    db.select().from(target).where(inArray(target.alertRuleId, ruleIds)),
     db
       .select()
       .from(alertRuleRecipient)
@@ -32,11 +32,11 @@ async function sourcesAndRecipients(ruleIds: string[]) {
   const sources = new Map<string, Required<AlertSource>[]>();
 
   for (const row of sourceRows) {
-    let list = sources.get(row.ruleId);
+    let list = sources.get(row.alertRuleId!);
 
     if (!list) {
       list = [];
-      sources.set(row.ruleId, list);
+      sources.set(row.alertRuleId!, list);
     }
     list.push({
       device_id: row.deviceId,
@@ -147,7 +147,6 @@ export async function listAlertEventsQuery(ruleId: string, organisationId: strin
 function ruleColumns(input: ParsedAlertInput) {
   return {
     name: input.name,
-    severity: input.severity,
     enabled: input.enabled,
     metricKey: input.metric_key,
     operator: input.operator,
@@ -161,11 +160,11 @@ function ruleColumns(input: ParsedAlertInput) {
 
 async function insertChildren(tx: Tx, organisationId: string, ruleId: string, input: ParsedAlertInput) {
   if (input.sources.length > 0) {
-    await tx.insert(alertRuleSource).values(
+    await tx.insert(target).values(
       input.sources.map((source) => ({
         id: crypto.randomUUID(),
         organizationId: organisationId,
-        ruleId,
+        alertRuleId: ruleId,
         deviceId: source.device_id ?? null,
         locationId: source.location_id ?? null,
         templateId: source.template_id ?? null,
@@ -208,7 +207,7 @@ export function replaceAlertQuery(id: string, organisationId: string, input: Par
       .update(alertRule)
       .set(ruleColumns(input))
       .where(and(eq(alertRule.id, id), eq(alertRule.organizationId, organisationId)));
-    await tx.delete(alertRuleSource).where(eq(alertRuleSource.ruleId, id));
+    await tx.delete(target).where(eq(target.alertRuleId, id));
     await tx.delete(alertRuleRecipient).where(eq(alertRuleRecipient.ruleId, id));
     await tx.delete(alertState).where(eq(alertState.ruleId, id));
     await insertChildren(tx, organisationId, id, input);

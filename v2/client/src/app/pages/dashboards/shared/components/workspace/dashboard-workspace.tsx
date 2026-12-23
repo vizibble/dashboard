@@ -9,7 +9,9 @@ import {
   useDashboardWorkspaceState,
 } from '@/app/pages/dashboards/shared/hooks/use-dashboard-workspace';
 import type { DashboardTarget } from '@/app/pages/dashboards/shared/types';
+import { PageContainer } from '@/app/shared/components/layout/page-container';
 import { useFullscreen } from '@/app/shared/hooks/use-fullscreen';
+import { cn } from '@/app/shared/utils/cn';
 
 type DashboardWorkspaceProviderProps = {
   target: DashboardTarget;
@@ -20,7 +22,7 @@ type DashboardWorkspaceProviderProps = {
  * Shared state for organisation, location and device dashboards: the open dashboard, its period,
  * its layout and its dialogs. Pages and sections render their own layout inside it.
  */
-export function DashboardWorkspaceProvider({ target, children }: DashboardWorkspaceProviderProps) {
+function DashboardWorkspaceProvider({ target, children }: DashboardWorkspaceProviderProps) {
   const state = useDashboardWorkspaceState(target);
 
   const {
@@ -42,30 +44,56 @@ export function DashboardWorkspaceProvider({ target, children }: DashboardWorksp
   );
 }
 
+/** Full screen: a solid background and its own scroll. */
+const FULLSCREEN = '[&:fullscreen]:bg-background [&:fullscreen]:overflow-y-auto';
+
 type DashboardSectionProps = {
   target: DashboardTarget;
   title?: string;
+  description?: string;
+  /** `page` is a page of its own; `section` sits on a record's detail page. */
+  variant?: 'page' | 'section';
 };
 
-/** The dashboards of a record, shown as a section of its detail page. */
-export function DashboardSection({ target, title = 'Dashboard' }: DashboardSectionProps) {
+/** The dashboards of an organisation or record: a page of their own, or a section of a detail page. */
+export function DashboardSection({
+  target,
+  title = 'Dashboard',
+  description,
+  variant = 'section',
+}: DashboardSectionProps) {
   return (
     <DashboardWorkspaceProvider target={target}>
-      <DashboardSectionContent title={title} />
+      <DashboardSectionContent title={title} description={description} variant={variant} />
     </DashboardWorkspaceProvider>
   );
 }
 
-function DashboardSectionContent({ title }: { title: string }) {
+function DashboardSectionContent({
+  title,
+  description,
+  variant,
+}: Required<Pick<DashboardSectionProps, 'title' | 'variant'>> & Pick<DashboardSectionProps, 'description'>) {
   const { fullscreen } = useDashboardWorkspace();
 
-  return (
-    <div
-      ref={fullscreen?.target}
-      className="[&:fullscreen]:bg-background flex flex-col gap-5 [&:fullscreen]:overflow-y-auto [&:fullscreen]:p-6"
-    >
-      <DashboardHeading variant="section" title={title} />
+  const content = (
+    <>
+      <DashboardHeading variant={variant} title={title} description={description} />
       <DashboardBody />
+    </>
+  );
+
+  if (variant === 'page') {
+    return (
+      <PageContainer ref={fullscreen?.target} className={cn(FULLSCREEN, '[&:fullscreen]:pt-6')}>
+        {content}
+      </PageContainer>
+    );
+  }
+
+  return (
+    <div ref={fullscreen?.target} className={cn(FULLSCREEN, 'flex flex-col gap-5 [&:fullscreen]:p-6')}>
+      {content}
     </div>
   );
 }

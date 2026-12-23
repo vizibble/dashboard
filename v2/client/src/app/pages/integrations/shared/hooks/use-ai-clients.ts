@@ -3,7 +3,7 @@ import { useState } from 'react';
 
 import { useDisconnectAiClient } from '@/app/pages/integrations/shared/hooks/use-integration-mutations';
 import { toast } from '@/app/shared/hooks/use-toast';
-import { getErrorMessage } from '@/app/shared/utils/error-message';
+import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 const COPIED_RESET_MS = 2000;
 

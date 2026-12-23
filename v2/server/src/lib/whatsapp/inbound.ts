@@ -1,25 +1,27 @@
 import type { Redis } from 'ioredis';
 import OpenAI from 'openai';
 
-import {
-  resumeAgent,
-  runAgent,
-  type AgentOutcome,
-  type AgentTurn,
-  type AssistantContext,
-} from '@/lib/assistant/agent';
-import { checkInput, checkRateLimit } from '@/lib/assistant/guardrails';
 import { hashIdentifier } from '@/lib/auth/secure-box';
 import { aiEnv as env } from '@/lib/config/ai-config';
 import { logger, withLogContext } from '@/lib/core/logger';
+import {
+  resumeAgent,
+  runAgent,
+  transcribeVoice,
+  type AgentOutcome,
+  type AgentTurn,
+  type AssistantContext,
+} from '@/lib/whatsapp/agent';
 import { loadChat, rememberExchange, withIdentityLock } from '@/lib/whatsapp/chat-memory';
 import {
+  downloadMedia,
   sendApprovalButtons,
   sendImage,
   sendText,
   showTyping,
   WhatsappSendError,
 } from '@/lib/whatsapp/cloud-api';
+import { checkInput, checkRateLimit } from '@/lib/whatsapp/guardrails';
 import {
   findLinkedIdentity,
   saveLinkedIdentity,
@@ -50,6 +52,8 @@ export type InboundDeps = {
   typing: (messageId: string) => Promise<void>;
   agent: (history: AgentTurn[], message: string, context: AssistantContext) => Promise<AgentOutcome>;
   resume: (state: string, approved: boolean, context: AssistantContext) => Promise<AgentOutcome>;
+  /** Absent when voice notes are switched off. */
+  transcribe?: (mediaId: string) => Promise<string>;
 };
 
 export const defaultDeps = (redis: Redis): InboundDeps => ({
@@ -61,7 +65,14 @@ export const defaultDeps = (redis: Redis): InboundDeps => ({
   typing: showTyping,
   agent: runAgent,
   resume: resumeAgent,
+  transcribe: voiceTranscriber(),
 });
+
+function voiceTranscriber() {
+  const model = env().AI_TRANSCRIBE_MODEL;
+
+  return model ? async (mediaId: string) => transcribeVoice(await downloadMedia(mediaId), model) : undefined;
+}
 
 // "LINK ABCD-1234", "link: abcd 1234", or just the code as shown in the dashboard. A bare
 // code must keep its dash so an ordinary eight-letter word is never mistaken for one.
@@ -77,14 +88,14 @@ const NOT_LINKED_REPLY_SECONDS = 6 * 60 * 60;
 
 const UNLINK_COMMAND = /^(unlink|disconnect)$/i;
 
-const APPROVE = /^(yes|y|confirm|approve)[.!]?$/i;
+const APPROVE = /^(yes|y|confirm|approve|ha|haa|haan|han|haan ?ji|ji haan|हाँ|हां)[.!।]?$/i;
 
-const DECLINE = /^(no|n|cancel)[.!]?$/i;
+const DECLINE = /^(no|n|cancel|na|nahi|nahin|mat karo|नहीं)[.!।]?$/i;
 
-const HELP_COMMAND = /^(help|menu|\?|hi|hello|hey|start)[.!]?$/i;
+const HELP_COMMAND = /^(help|menu|\?|hi|hello|hey|start|namaste|नमस्ते)[.!]?$/i;
 
 const HELP =
-  "I'm *Vera*, Vizibble's assistant. Ask me things like:\n• _What's the temperature on Line 6?_\n• _Which devices are offline?_\n• _Compare Line 5 and Line 6 power today_\n• _Create a location called Warehouse 2_ (I'll ask you to confirm)\n\nSend *UNLINK* to disconnect this number.";
+  "I'm *Vera*, Vizibble's assistant. Ask me things like:\n• _What's the temperature on Line 6?_\n• _Which machines are offline?_\n• _Compare Line 5 and Line 6 power today_\n• _Create a location called Warehouse 2_ (I'll ask you to confirm)\n\nSend *UNLINK* to disconnect this number.";
 
 const NOT_LINKED =
   "Hi, I'm *Vera*, Vizibble's assistant. This number isn't linked to a Vizibble account yet.\n\nIn Vizibble, open *Integrations → WhatsApp → Connect*, then send me the code shown there (it looks like *LINK ABCD-1234*).";
@@ -93,6 +104,9 @@ const RELINK =
   'Your WhatsApp is no longer connected to Vizibble. To reconnect, open *Integrations → WhatsApp → Connect* in Vizibble.';
 
 const UNAVAILABLE = "Sorry, I can't answer right now. Please try again in a few minutes.";
+
+const UNCONFIRMED =
+  "I couldn't confirm whether that change was made. Please check in Vizibble before asking again.";
 
 const setEventStatus = setWebhookEventStatusQuery;
 
@@ -127,15 +141,17 @@ export async function handleInboundMessage(
     await deps.send(job.from, text);
   };
 
-  // Non-text messages (images, voice, stickers…) get a short explanation.
-  if (job.type !== 'text') {
+  const voiceId = job.type === 'audio' && deps.transcribe ? job.mediaId : undefined;
+
+  // Other non-text messages (images, stickers…) get a short explanation.
+  if (job.type !== 'text' && !voiceId) {
     await reply('I can only read text messages for now. Please type your question.');
     await setEventStatus(job.eventId, 'ignored');
 
     return;
   }
 
-  const text = job.text?.trim() ?? '';
+  let text = job.text?.trim() ?? '';
 
   const phoneKey = hashIdentifier(job.from, env().VERA_ENCRYPTION_KEY);
 
@@ -177,6 +193,21 @@ export async function handleInboundMessage(
         correlationId: job.messageId,
       },
       async () => {
+        if (voiceId && deps.transcribe) {
+          try {
+            text = (await deps.transcribe(voiceId)).trim();
+          } catch (error) {
+            if (isRetryable(error) && !isFinalAttempt) {
+              throw error;
+            }
+            logger.error('Voice note failed', { error });
+            await reply("I couldn't hear that voice note. Please send a shorter one, or type your question.");
+            await setEventStatus(job.eventId, 'failed', (error as Error).message);
+
+            return;
+          }
+        }
+
         if (UNLINK_COMMAND.test(text)) {
           await deps.api
             .revokeGrant(delegation)
@@ -213,8 +244,10 @@ export async function handleInboundMessage(
         }
 
         // Confirms the grant is still live (unlinked in the dashboard, user removed…).
+        let me: Awaited<ReturnType<VizibbleClient['me']>>;
+
         try {
-          await deps.api.me(delegation);
+          me = await deps.api.me(delegation);
         } catch (error) {
           if (error instanceof VizibbleApiError && error.code === 'delegation_revoked') {
             await unlinkIdentity(identity.id);
@@ -239,6 +272,7 @@ export async function handleInboundMessage(
             await deps.sendImage(job.from, png, caption);
           },
           requestId: job.messageId,
+          organisations: me.organisations,
           activeOrganisationId: identity.activeOrganisationId,
           defaultOrganisationId: identity.defaultOrganisationId,
         };
@@ -260,15 +294,24 @@ export async function handleInboundMessage(
                   context,
                 );
         } catch (error) {
-          if (isRetryable(error) && !isFinalAttempt) {
+          // An approved change may already have run, so it is never retried.
+          const approved = Boolean(pending) && decision === true;
+
+          if (!approved && isRetryable(error) && !isFinalAttempt) {
             throw error;
           }
           logger.error('Assistant failed', { error });
-          await reply(UNAVAILABLE);
+          await reply(approved ? UNCONFIRMED : UNAVAILABLE);
           await setEventStatus(job.eventId, 'failed', (error as Error).message);
 
           return;
         }
+
+        logger.info('Assistant usage', {
+          model: result.model,
+          inputTokens: result.inputTokens,
+          outputTokens: result.outputTokens,
+        });
 
         let outgoing: string;
 
@@ -277,6 +320,11 @@ export async function handleInboundMessage(
           outgoing = `I'm ready to:\n${result.summary}\n\nTap a button or reply *YES* or *NO*. This expires in 10 minutes.`;
         } else {
           outgoing = result.reply;
+        }
+
+        // Shows what was understood, so a misheard machine or number is noticed.
+        if (voiceId) {
+          outgoing = `_I heard: ${input.text}_\n\n${outgoing}`;
         }
 
         if (result.kind === 'approval') {
@@ -332,7 +380,7 @@ async function linkAccount(
     await reply(
       `You're connected, ${me.user.name.split(' ')[0]}! I'm *Vera*, Vizibble's assistant.` +
         (organisation ? ` I'll answer about *${organisation.name}*.` : '') +
-        `\n\nTry: _What is the current temperature of Line 6?_ or _Which devices are offline?_\nSend *UNLINK* any time to disconnect.`,
+        `\n\nTry: _What is the current temperature of Line 6?_ or _Which machines are offline?_\nSend *UNLINK* any time to disconnect.`,
     );
     await deps.redis.del(failuresKey, `ai:notlinked:${phoneKey}`);
     await setEventStatus(job.eventId, 'processed');

@@ -6,32 +6,19 @@ import type {
   AnalyticsQuery,
   CreateDashboardInput,
   CreateShareLinkInput,
-  DashboardTarget,
   PublicDashboardQuery,
   UpdateDashboardInput,
   WidgetInput,
   WidgetLayoutInput,
 } from '@/app/pages/dashboards/shared/types';
-import { api } from '@/app/shared/utils/api-request';
+import { api } from '@/app/shared/utils/api/api-request';
 
 /** Query params for a dashboard list: the scope plus the record it belongs to. */
-function dashboardListParams(target: DashboardTarget): Record<string, string> {
-  if (target.scope === 'location') {
-    return { scope: target.scope, location_id: target.locationId };
-  }
-  if (target.scope === 'device') {
-    return { scope: target.scope, device_id: target.deviceId };
-  }
-  if (target.scope === 'template') {
-    return { scope: target.scope, template_id: target.templateId };
-  }
+export type DashboardListParams = { scope?: string } & Partial<
+  Record<'location_id' | 'device_id' | 'template_id', string>
+>;
 
-  return { scope: target.scope };
-}
-
-export function getDashboards(organisationId: string, target: DashboardTarget, signal?: AbortSignal) {
-  const params = dashboardListParams(target);
-
+export function getDashboards(organisationId: string, params: DashboardListParams, signal?: AbortSignal) {
   return api.get(buildPath(routes.dashboards.collection, { organisationId }), dashboardSchema.array(), {
     signal,
     params,

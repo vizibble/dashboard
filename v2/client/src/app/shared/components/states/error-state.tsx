@@ -32,28 +32,18 @@ export function ErrorState({
 }: ErrorStateProps) {
   const reduceMotion = useReducedMotion();
 
-  const isInline = variant === 'inline';
-
   const isFullscreen = variant === 'fullscreen';
 
   const Heading = isFullscreen ? 'h1' : 'h3';
 
-  const iconContainerSize = {
-    fullscreen: 'size-14',
-    inline: 'size-9',
-    card: 'size-12',
-  }[variant];
+  const iconContainerSize = variant === 'fullscreen' ? 'size-14' : 'size-12';
 
-  const iconSize = {
-    fullscreen: 'size-7',
-    inline: 'size-[18px]',
-    card: 'size-6',
-  }[variant];
+  const iconSize = variant === 'fullscreen' ? 'size-7' : 'size-6';
 
   const icon = (
     <div
       className={cn(
-        'animate-error-shake ring-destructive/20 flex shrink-0 items-center justify-center rounded-full ring-1 ring-inset',
+        'flex shrink-0 items-center justify-center rounded-full',
         'bg-(--status-critical-bg) text-(--status-critical)',
         iconContainerSize,
       )}
@@ -79,19 +69,13 @@ export function ErrorState({
   const hasActions = Boolean(action || retryButton);
 
   const text = (
-    <div className={cn('min-w-0', isInline ? 'flex-1 text-left' : 'text-center')}>
+    <div className="min-w-0 text-center">
       <Heading
-        className={cn('text-foreground font-semibold tracking-tight', isFullscreen ? 'text-xl' : 'text-sm')}
+        className={cn('text-foreground font-semibold tracking-tight', isFullscreen ? 'text-xl' : 'text-base')}
       >
         {title}
       </Heading>
-      <p
-        className={cn(
-          'text-muted-foreground mt-1 leading-relaxed',
-          isFullscreen ? 'text-sm' : 'text-xs',
-          !isInline && 'mx-auto max-w-sm',
-        )}
-      >
+      <p className="text-muted-foreground mx-auto mt-1.5 max-w-sm text-sm leading-relaxed text-balance">
         {message}
       </p>
       {details && (
@@ -103,7 +87,7 @@ export function ErrorState({
   );
 
   const actions = hasActions ? (
-    <div className={cn('flex shrink-0 items-center gap-2', isInline ? 'sm:ml-2' : 'mt-5 justify-center')}>
+    <div className="mt-5 flex flex-wrap items-center justify-center gap-2">
       {action}
       {retryButton}
     </div>
@@ -113,19 +97,16 @@ export function ErrorState({
     <motion.div
       role="alert"
       className={cn(
-        'w-full rounded-xl border',
-        isInline
-          ? 'border-destructive/20 flex flex-col gap-3 bg-(--status-critical-bg) p-4 sm:flex-row sm:items-center sm:gap-4'
-          : 'bg-card flex flex-col items-center p-8 text-center shadow-xs',
-        variant === 'card' && 'max-w-md',
-        isFullscreen && 'max-w-lg gap-1 p-10',
+        'flex w-full flex-col items-center text-center',
+        variant === 'card' && 'bg-card max-w-md rounded-xl border p-8 shadow-xs',
+        isFullscreen && 'bg-card max-w-lg rounded-xl border p-10 shadow-xs',
         className,
       )}
       initial={{ opacity: 0, y: reduceMotion ? 0 : 8 }}
       animate={{ opacity: 1, y: 0, transition: transition.enter }}
     >
       {icon}
-      <div className={cn(!isInline && 'mt-4 w-full')}>{text}</div>
+      <div className="mt-4 w-full">{text}</div>
       {actions}
     </motion.div>
   );

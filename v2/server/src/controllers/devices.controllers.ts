@@ -1,31 +1,24 @@
 import type { Request, Response } from 'express';
-import { createHash, randomBytes } from 'node:crypto';
 
 import { ApiError, body, parse, sendData, textParam, uuidParam } from '@/lib/core/http';
+import { hashKey, newKey } from '@/lib/core/keys';
 import {
   findDeviceQuery,
   insertDeviceQuery,
+  listDeviceInputsQuery,
   listDevicesQuery,
   removeDeviceQuery,
-  replaceDeviceKeyQuery,
   updateDeviceQuery,
 } from '@/models/devices.models';
 import { findLocationQuery } from '@/models/locations.models';
-import { findCurrentVersionQuery } from '@/models/templates.models';
+import { findTemplateQuery } from '@/models/templates.models';
 import {
   createDeviceSchema,
+  deviceDetailSchema,
   deviceSchema,
   deviceWithKeySchema,
   updateDeviceSchema,
 } from '@vizibble/shared/devices';
-
-function hashDeviceKey(key: string) {
-  return createHash('sha256').update(key).digest('hex');
-}
-
-function newDeviceKey() {
-  return randomBytes(32).toString('base64url');
-}
 
 function organisationParam(req: Request) {
   return textParam(req.params.organisationId, 'organisation id');
@@ -39,26 +32,21 @@ async function assertLeafLocation(organisationId: string, locationId: string) {
     throw new ApiError(400, 'The spot must belong to this organisation');
   }
   if (location.can_have_children) {
-    throw new ApiError(400, 'Devices can only be assigned to spots');
+    throw new ApiError(400, 'Machines can only be assigned to spots');
   }
 }
 
-/** A device runs its template's current configuration. */
-async function currentConfigurationOf(organisationId: string, templateId: string) {
-  const version = await findCurrentVersionQuery(templateId, organisationId);
-
-  if (!version) {
+async function assertTemplate(organisationId: string, templateId: string) {
+  if (!(await findTemplateQuery(templateId, organisationId))) {
     throw new ApiError(400, 'Template must belong to this organisation');
   }
-
-  return version.id;
 }
 
 async function deviceOrThrow(id: string, organisationId: string) {
   const row = await findDeviceQuery(id, organisationId);
 
   if (!row) {
-    throw new ApiError(404, 'Device not found');
+    throw new ApiError(404, 'Machine not found');
   }
 
   return row;
@@ -84,40 +72,46 @@ export async function createDeviceController(req: Request, res: Response) {
   const values = parse(createDeviceSchema, body(req));
 
   await assertLeafLocation(organisationId, values.location_id);
-  const templateVersionId = await currentConfigurationOf(organisationId, values.template_id);
+  await assertTemplate(organisationId, values.template_id);
 
-  const deviceKey = newDeviceKey();
+  const deviceKey = newKey();
 
   const created = await insertDeviceQuery({
     id: crypto.randomUUID(),
     organizationId: organisationId,
     name: values.name,
-    deviceKey: hashDeviceKey(deviceKey),
     deletedAt: null,
     locationId: values.location_id,
-    templateVersionId,
+    templateId: values.template_id,
+    deviceKey: hashKey(deviceKey),
   });
 
   if (!created) {
-    throw new Error('Failed to create device');
+    throw new Error('Failed to create machine');
   }
-  const row = await deviceOrThrow(created.id, organisationId);
 
-  return sendData(res, { ...row, deviceKey }, 201, deviceWithKeySchema);
+  return sendData(
+    res,
+    { ...(await deviceOrThrow(created.id, organisationId)), device_key: deviceKey },
+    201,
+    deviceWithKeySchema,
+  );
 }
 
 export async function getDeviceController(req: Request, res: Response) {
   const organisationId = organisationParam(req);
 
-  const id = uuidParam(req.params.deviceId, 'device id');
+  const id = uuidParam(req.params.deviceId, 'machine id');
 
-  return sendData(res, await deviceOrThrow(id, organisationId), 200, deviceSchema);
+  const device = await deviceOrThrow(id, organisationId);
+
+  return sendData(res, { ...device, inputs: await listDeviceInputsQuery(id) }, 200, deviceDetailSchema);
 }
 
 export async function updateDeviceController(req: Request, res: Response) {
   const organisationId = organisationParam(req);
 
-  const id = uuidParam(req.params.deviceId, 'device id');
+  const id = uuidParam(req.params.deviceId, 'machine id');
 
   const values = parse(updateDeviceSchema, body(req));
 
@@ -126,11 +120,9 @@ export async function updateDeviceController(req: Request, res: Response) {
   if (values.location_id !== undefined) {
     await assertLeafLocation(organisationId, values.location_id);
   }
-  // Only re-point the configuration when the template actually changes.
-  const templateVersionId =
-    values.template_id !== undefined && values.template_id !== current.template_id
-      ? await currentConfigurationOf(organisationId, values.template_id)
-      : undefined;
+  if (values.template_id !== undefined && values.template_id !== current.template_id) {
+    await assertTemplate(organisationId, values.template_id);
+  }
 
   const patch: Parameters<typeof updateDeviceQuery>[2] = {};
 
@@ -140,46 +132,44 @@ export async function updateDeviceController(req: Request, res: Response) {
   if (values.location_id !== undefined) {
     patch.locationId = values.location_id;
   }
-  if (templateVersionId !== undefined) {
-    patch.templateVersionId = templateVersionId;
+  if (values.template_id !== undefined) {
+    patch.templateId = values.template_id;
   }
 
   const updated = await updateDeviceQuery(id, organisationId, patch);
 
   if (!updated) {
-    throw new ApiError(404, 'Device not found');
+    throw new ApiError(404, 'Machine not found');
   }
 
   return sendData(res, await deviceOrThrow(id, organisationId), 200, deviceSchema);
 }
 
-export async function rotateDeviceKeyController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
-
-  const id = uuidParam(req.params.deviceId, 'device id');
-
-  const deviceKey = newDeviceKey();
-
-  const updated = await replaceDeviceKeyQuery(id, organisationId, hashDeviceKey(deviceKey));
-
-  if (!updated) {
-    throw new ApiError(404, 'Device not found');
-  }
-  const row = await deviceOrThrow(id, organisationId);
-
-  return sendData(res, { ...row, deviceKey }, 200, deviceWithKeySchema);
-}
-
 export async function deleteDeviceController(req: Request, res: Response) {
   const organisationId = organisationParam(req);
 
-  const id = uuidParam(req.params.deviceId, 'device id');
+  const id = uuidParam(req.params.deviceId, 'machine id');
 
-  const deleted = await removeDeviceQuery(id, organisationId, hashDeviceKey(newDeviceKey()));
+  const deleted = await removeDeviceQuery(id, organisationId);
 
   if (!deleted) {
-    throw new ApiError(404, 'Device not found');
+    throw new ApiError(404, 'Machine not found');
   }
 
   return res.status(204).send();
+}
+
+/** Hardware swap: the new board gets a new key; the old one stops working at once. */
+export async function rotateDeviceKeyController(req: Request, res: Response) {
+  const organisationId = organisationParam(req);
+
+  const id = uuidParam(req.params.deviceId, 'machine id');
+
+  const current = await deviceOrThrow(id, organisationId);
+
+  const deviceKey = newKey();
+
+  await updateDeviceQuery(id, organisationId, { deviceKey: hashKey(deviceKey) });
+
+  return sendData(res, { ...current, device_key: deviceKey }, 200, deviceWithKeySchema);
 }

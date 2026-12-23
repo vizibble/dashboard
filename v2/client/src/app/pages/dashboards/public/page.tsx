@@ -5,9 +5,10 @@ import { PublicWidgetGrid } from '@/app/pages/dashboards/public/components/publi
 import { DashboardSkeleton } from '@/app/pages/dashboards/shared/components/workspace/dashboard-states';
 import { usePublicDashboard } from '@/app/pages/dashboards/shared/hooks/use-public-dashboard';
 import { availableTimeRanges } from '@/app/pages/dashboards/shared/lib/dashboard-filters';
-import { TIME_RANGE_LABELS } from '@/app/pages/dashboards/shared/lib/labels';
 import type { TimeRange } from '@/app/pages/dashboards/shared/types';
 import { PageContainer } from '@/app/shared/components/layout/page-container';
+import { EmptyState } from '@/app/shared/components/states/empty-state';
+import { ErrorPanel } from '@/app/shared/components/states/error-panel';
 import {
   Select,
   SelectContent,
@@ -16,6 +17,7 @@ import {
   SelectValue,
 } from '@/app/shared/components/ui/select';
 import { isOneOf } from '@/app/shared/utils/is-one-of';
+import { TIME_RANGE_LABELS } from '@/app/shared/utils/time/time-ranges';
 
 function rangeOptions(savedRange: TimeRange): TimeRange[] {
   return availableTimeRanges(false, savedRange).filter(
@@ -27,7 +29,7 @@ export function SharedDashboardPage() {
   const { token = '' } = useParams();
 
   return (
-    <main className="bg-background min-h-svh py-8 sm:py-10">
+    <main className="bg-app min-h-svh py-8 sm:py-10">
       <PageContainer size="full">
         <PublicDashboardContent token={token} />
       </PageContainer>
@@ -45,16 +47,10 @@ function PublicDashboardContent({ token }: { token: string }) {
 
   if (isError || !dashboard) {
     return (
-      <div className="mx-auto flex min-h-[60vh] max-w-md flex-col items-center justify-center text-center">
-        <div className="bg-muted mb-5 flex size-12 items-center justify-center rounded-xl">
-          <span className="text-xl">↗</span>
-        </div>
-        <h1 className="text-lg font-semibold tracking-tight">Dashboard unavailable</h1>
-        <p className="text-muted-foreground mt-2 text-sm leading-relaxed">
-          This sharing link may have expired or been disabled. Contact the person who shared it to request a
-          new link.
-        </p>
-      </div>
+      <ErrorPanel
+        title="Dashboard unavailable"
+        message="This sharing link may have expired or been turned off. Ask the person who shared it for a new link."
+      />
     );
   }
 
@@ -81,7 +77,7 @@ function PublicDashboardContent({ token }: { token: string }) {
             value={timeRange ?? dashboard.time_range}
             onValueChange={(value) => isOneOf(timeRanges, value) && setTimeRange(value)}
           >
-            <SelectTrigger size="sm" className="w-full sm:w-48" aria-label="Select time period">
+            <SelectTrigger size="sm" className="w-40 max-sm:w-full" aria-label="Select time period">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>
@@ -96,11 +92,8 @@ function PublicDashboardContent({ token }: { token: string }) {
       </header>
 
       {dashboard.widgets.length === 0 ? (
-        <div className="flex min-h-64 flex-col items-center justify-center px-4 text-center">
-          <h2 className="text-base font-medium">Nothing to show yet</h2>
-          <p className="text-muted-foreground mt-1 max-w-sm text-sm">
-            There is no data available on this dashboard yet.
-          </p>
+        <div className="surface">
+          <EmptyState title="Nothing to show yet" description="No widgets have been added yet." />
         </div>
       ) : (
         <PublicWidgetGrid
