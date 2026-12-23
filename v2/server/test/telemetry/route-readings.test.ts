@@ -28,8 +28,8 @@ describe('routeReadings', () => {
 
     expect(skipped).toBe(0);
     expect(byDevice.get('M4')?.map((r) => [r.metricKey, r.valueNumeric])).toEqual([
-      ['count', '40'],
-      ['temp', '21.5'],
+      ['count', 40],
+      ['temp', 21.5],
     ]);
   });
 
@@ -41,7 +41,7 @@ describe('routeReadings', () => {
 
     expect(skipped).toBe(2);
     expect([...problems.keys()]).toEqual(['humidity']);
-    expect(byDevice.get('M4')?.map((r) => r.valueNumeric)).toEqual(['3']);
+    expect(byDevice.get('M4')?.map((r) => r.valueNumeric)).toEqual([3]);
   });
 });
 

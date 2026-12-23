@@ -10,6 +10,7 @@ import {
   text,
   timestamp,
   unique,
+  uniqueIndex,
 } from 'drizzle-orm/pg-core';
 
 import { location } from './locations';
@@ -58,6 +59,9 @@ export const device = pgTable(
       columns: [table.organizationId, table.templateId],
       foreignColumns: [deviceTemplate.organizationId, deviceTemplate.id],
     }).onDelete('restrict'),
+    uniqueIndex('devices_location_name_unique')
+      .on(table.organizationId, table.locationId, sql`lower(${table.name})`)
+      .where(sql`${table.deletedAt} is null`),
     index('devices_template_id_idx').on(table.templateId),
     index('devices_location_id_idx').on(table.locationId),
   ],

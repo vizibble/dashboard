@@ -15,7 +15,6 @@ import { JobDialog } from '@/app/pages/job-cards/components/job-dialog';
 import { type MachineAction, MachinePanel } from '@/app/pages/job-cards/components/machine-panel';
 import { MachineRow } from '@/app/pages/job-cards/components/machine-row';
 import { RejectDialog } from '@/app/pages/job-cards/components/reject-dialog';
-import { StopManyDialog } from '@/app/pages/job-cards/components/stop-many-dialog';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
 import {
   useFetchDeviceContexts,
@@ -33,6 +32,14 @@ import { Button } from '@/app/shared/components/ui/button';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
+/** State filters above the list; a machine with no signal counts as off. */
+const FILTERS = [
+  { id: 'all', label: 'All' },
+  { id: 'running', label: 'Running' },
+  { id: 'idle', label: 'Stopped' },
+  { id: 'off', label: 'Off' },
+] as const;
+
 /** The form open for a machine. */
 type Open = { deviceId: string; action: MachineAction; job?: JobCard; remaining: number | null };
 
@@ -47,6 +54,8 @@ export function JobCardsPage() {
 
   const [search, setSearch] = useState('');
 
+  const [filter, setFilter] = useState<(typeof FILTERS)[number]['id']>('all');
+
   // Coming from a device's "Create job" button opens the form for that device.
   const linked = searchParams.get('deviceId');
 
@@ -60,8 +69,6 @@ export function JobCardsPage() {
   const [continuing, setContinuing] = useState<JobCard>();
 
   const [rejecting, setRejecting] = useState<JobCard>();
-
-  const [stoppingMany, setStoppingMany] = useState(false);
 
   const devices = useFetchDevices(organisation.id);
 
@@ -111,13 +118,16 @@ export function JobCardsPage() {
 
   const production = tiles.filter((tile) => tile.hasDetails || runningOn(tile.id));
 
-  const shown = production.filter((tile) => tile.name.toLowerCase().includes(search.trim().toLowerCase()));
+  const inFilter = (id: typeof filter) =>
+    production.filter((tile) => id === 'all' || (tile.state ?? 'off') === id);
+
+  const shown = inFilter(filter).filter((tile) =>
+    tile.name.toLowerCase().includes(search.trim().toLowerCase()),
+  );
 
   const free = machines.filter((machine) => !runningOn(machine.id));
 
   const paused = all.filter((card) => card.paused);
-
-  const stopped = tiles.flatMap((tile) => (tile.state && tile.state !== 'running' ? [tile.id] : []));
 
   const rejectReasons = [
     ...new Set(all.flatMap((card) => card.rejects.flatMap((entry) => (entry.reason ? [entry.reason] : [])))),
@@ -186,8 +196,22 @@ export function JobCardsPage() {
           }
         />
       ) : (
-        <div className="grid items-start gap-4 lg:grid-cols-[20rem_minmax(0,1fr)]">
-          <div className={`grid gap-3 ${selected ? 'max-lg:hidden' : ''}`}>
+        <div className="grid items-start gap-4 lg:h-[calc(100dvh-16rem)] lg:min-h-112 lg:grid-cols-[21rem_minmax(0,1fr)] lg:grid-rows-1">
+          <div className={`flex min-h-0 flex-col gap-3 lg:h-full ${selected ? 'max-lg:hidden' : ''}`}>
+            <div role="group" aria-label="Show machines" className="bg-muted grid grid-cols-4 rounded-lg p-1">
+              {FILTERS.map(({ id, label }) => (
+                <button
+                  key={id}
+                  type="button"
+                  aria-pressed={filter === id}
+                  onClick={() => setFilter(id)}
+                  className="text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground focus-visible:ring-ring grid rounded-md py-1 text-xs focus-visible:ring-2 focus-visible:outline-none aria-pressed:shadow-sm"
+                >
+                  <span className="text-base font-semibold tabular-nums">{inFilter(id).length}</span>
+                  {label}
+                </button>
+              ))}
+            </div>
             {production.length > 6 && (
               <SearchInput
                 size="compact"
@@ -225,11 +249,15 @@ export function JobCardsPage() {
               </section>
             )}
 
-            {shown.length === 0 ? <EmptyState title="No machines match" /> : list(shown)}
+            {shown.length === 0 ? (
+              <EmptyState title="No machines match" />
+            ) : (
+              <div className="scrollbar-subtle min-h-0 lg:overflow-y-auto">{list(shown)}</div>
+            )}
           </div>
 
           {current && (
-            <div className={`lg:sticky lg:top-0 ${selected ? '' : 'max-lg:hidden'}`}>
+            <div className={`min-h-0 lg:h-full ${selected ? '' : 'max-lg:hidden'}`}>
               <Button variant="ghost" size="sm" className="mb-2 lg:hidden" onClick={() => setSelected('')}>
                 <ArrowLeftIcon aria-hidden="true" /> All machines
               </Button>
@@ -287,11 +315,6 @@ export function JobCardsPage() {
             {history ? 'Back to machines' : 'History'}
           </Button>
         }
-        menu={
-          canEdit && reasons.length > 0 && stopped.length > 1
-            ? [{ label: 'Stop reason for many', onSelect: () => setStoppingMany(true) }]
-            : undefined
-        }
       />
       {canEdit && !history && lists?.every((entry) => entry.options.length === 0) && (
         <p className="text-muted-foreground text-sm">
@@ -334,14 +357,6 @@ export function JobCardsPage() {
       )}
       {rejecting && (
         <RejectDialog job={rejecting} reasons={rejectReasons} onClose={() => setRejecting(undefined)} />
-      )}
-      {stoppingMany && (
-        <StopManyDialog
-          machines={machines}
-          stopped={stopped}
-          reasons={reasons}
-          onClose={() => setStoppingMany(false)}
-        />
       )}
     </PageContainer>
   );

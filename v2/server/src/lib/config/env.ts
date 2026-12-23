@@ -67,8 +67,8 @@ function getImageStorageDriver(): 'local' | 'r2' {
 }
 
 /**
- * AI integrations (Vera). Vera is a separate MCP server; this server provides the integration
- * API it calls and runs the WhatsApp assistant. Off unless AI_INTEGRATIONS_ENABLED=true.
+ * AI integrations (Vera): the MCP server mounted in this app, the integration API it calls and
+ * the WhatsApp assistant. Off unless AI_INTEGRATIONS_ENABLED=true.
  *
  * Nothing here can stop the server from starting or deploying. If AI is switched on but
  * VERA_SERVICE_TOKEN is missing, it stays off and logs why. WhatsApp has its own gate and
@@ -109,6 +109,14 @@ function getAiIntegrations() {
     return aiDisabled('AI_ENCRYPTION_KEY is missing or invalid');
   }
 
+  const mcpUrl = getOptional('VERA_MCP_URL');
+
+  if (!mcpUrl) {
+    console.warn('[ai] AI_INTEGRATIONS_ENABLED is true but VERA_MCP_URL is missing; AI integrations are off');
+
+    return aiDisabled('VERA_MCP_URL is missing');
+  }
+
   // WhatsApp needs the assistant's model key and all four Meta values. Missing ones disable it.
   const whatsappKeys = {
     openaiApiKey: getOptional('OPENAI_API_KEY'),
@@ -139,9 +147,12 @@ function getAiIntegrations() {
   return {
     enabled: true as const,
     // The public MCP address AI clients use (audience of the access tokens we issue).
-    mcpUrl: getEnv('VERA_MCP_URL').replace(/\/+$/, ''),
-    // Where the WhatsApp worker reaches Vera over the internal network.
-    veraUrl: getEnv('VERA_INTERNAL_URL').replace(/\/+$/, ''),
+    mcpUrl: mcpUrl.replace(/\/+$/, ''),
+    // Where the WhatsApp worker reaches Vera: the API's /internal path, never proxied to the internet.
+    veraUrl: (getOptional('VERA_INTERNAL_URL') ?? `http://127.0.0.1:${getPort('PORT')}/internal`).replace(
+      /\/+$/,
+      '',
+    ),
     serviceToken,
     encryptionKey,
     // Shown to users while linking WhatsApp; only when WhatsApp is actually usable.

@@ -138,26 +138,29 @@ export function JobCardItem({
 
       {open && (
         <div className="grid gap-6 border-t p-4">
-          <div className="grid gap-4 sm:grid-cols-2">
-            {card.values
-              // The machine's total; editing it here would count rejects twice.
-              .filter((value) => value.key !== 'rejected')
-              .map((value) => (
-                <ValueField
-                  key={`${value.key}:${value.value ?? ''}`}
-                  cardId={card.id}
-                  value={value}
-                  canEdit={canEdit}
-                />
-              ))}
-          </div>
+          <details>
+            <summary className="cursor-pointer text-sm font-medium">Correct job details</summary>
+            <div className="grid gap-4 pt-3">
+              {card.values
+                // The machine's total; editing it here would count rejects twice.
+                .filter((value) => value.key !== 'rejected')
+                .map((value) => (
+                  <ValueField
+                    key={`${value.key}:${value.value ?? ''}`}
+                    cardId={card.id}
+                    value={value}
+                    canEdit={canEdit}
+                  />
+                ))}
+            </div>
+          </details>
 
           <div className="grid gap-2">
             <div className="flex items-center justify-between gap-3">
-              <h3 className="text-sm font-medium">Rejects</h3>
+              <h3 className="text-sm font-medium">Rejection</h3>
               {canEdit && (
                 <Button size="sm" variant="secondary" onClick={onAddRejects}>
-                  Add rejects
+                  Add rejection
                 </Button>
               )}
             </div>
@@ -193,9 +196,9 @@ export function JobCardItem({
           </div>
 
           {card.changes.length > 0 && (
-            <div className="grid gap-2">
-              <h3 className="text-sm font-medium">Who set what</h3>
-              <ul className="divide-y text-sm">
+            <details>
+              <summary className="cursor-pointer text-sm font-medium">Who changed what</summary>
+              <ul className="divide-y pt-2 text-sm">
                 {card.changes
                   .filter((change) => change.value !== null)
                   .map((change) => (
@@ -213,7 +216,7 @@ export function JobCardItem({
                     </li>
                   ))}
               </ul>
-            </div>
+            </details>
           )}
 
           {canEdit && (

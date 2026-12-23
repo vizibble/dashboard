@@ -23,8 +23,8 @@ import { Spinner } from '@/app/shared/components/ui/spinner';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
-/** Operator, item and target first; anything else the template adds comes after. */
-const ORDER = ['operator', 'item', 'target'];
+/** What, who, how many; anything else the template adds comes after. */
+const ORDER = ['item', 'operator', 'target'];
 
 const rank = (key: string) => (ORDER.includes(key) ? ORDER.indexOf(key) : ORDER.length);
 
@@ -67,6 +67,8 @@ export function JobDialog({
 
   const [previousEnd, setPreviousEnd] = useState<string | null>(null);
 
+  const [otherTime, setOtherTime] = useState(false);
+
   const [timeError, setTimeError] = useState<{ field: 'time' | 'previous'; message: string }>();
 
   const optionsOf = (key: string) =>
@@ -105,7 +107,10 @@ export function JobDialog({
 
     const endsAt = previousEnd ? new Date(previousEnd) : time;
 
-    const reject = (field: 'time' | 'previous', message: string) => setTimeError({ field, message });
+    const reject = (field: 'time' | 'previous', message: string) => {
+      setOtherTime(true);
+      setTimeError({ field, message });
+    };
 
     if (isFuture(time)) {
       return reject('time', 'Pick a time that is not in the future.');
@@ -176,7 +181,9 @@ export function JobDialog({
             {heading} on {deviceName}
           </DialogTitle>
           <DialogDescription>
-            {newItem ? 'A new item starts a new job. The current one ends.' : 'Fill in what you know.'}
+            {newItem
+              ? 'A new item starts a new job. The current one ends.'
+              : 'Leave empty what you do not know.'}
           </DialogDescription>
         </DialogHeader>
         <form
@@ -232,7 +239,17 @@ export function JobDialog({
                 </div>
               );
             })}
-          {newItem && (
+          {!otherTime && (
+            <Button
+              type="button"
+              variant="link"
+              className="justify-self-start px-0"
+              onClick={() => setOtherTime(true)}
+            >
+              {startsJob ? 'Started earlier? Set the time' : 'Changed earlier? Set the time'}
+            </Button>
+          )}
+          {otherTime && newItem && (
             <DateTimeField
               id="job-previous-end"
               label="Last job ended, if earlier"
@@ -244,16 +261,18 @@ export function JobDialog({
               error={timeError?.field === 'previous' ? timeError.message : null}
             />
           )}
-          <DateTimeField
-            id="job-time"
-            label={`${startsJob ? 'Start' : 'Change'} time, if not now`}
-            value={at}
-            onChange={(value) => {
-              setAt(value);
-              setTimeError(undefined);
-            }}
-            error={timeError?.field === 'time' ? timeError.message : null}
-          />
+          {otherTime && (
+            <DateTimeField
+              id="job-time"
+              label={startsJob ? 'Start time' : 'Change time'}
+              value={at}
+              onChange={(value) => {
+                setAt(value);
+                setTimeError(undefined);
+              }}
+              error={timeError?.field === 'time' ? timeError.message : null}
+            />
+          )}
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={isPending} onClick={onClose}>
               Cancel

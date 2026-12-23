@@ -46,7 +46,7 @@ export function RejectDialog({
     <Dialog open onOpenChange={(open) => !open && !addReject.isPending && onClose()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Add rejects on {job.device_name}</DialogTitle>
+          <DialogTitle>Add rejection on {job.device_name}</DialogTitle>
           <DialogDescription>Adds to what is already recorded for this job.</DialogDescription>
         </DialogHeader>
         <form
@@ -70,10 +70,10 @@ export function RejectDialog({
               },
               {
                 onSuccess: () => {
-                  toast({ variant: 'success', title: 'Rejects added' });
+                  toast({ variant: 'success', title: 'Rejection added' });
                   onClose();
                 },
-                onError: (cause) => toastError("Couldn't add the rejects", cause),
+                onError: (cause) => toastError("Couldn't add the rejection", cause),
               },
             );
           }}
@@ -93,13 +93,13 @@ export function RejectDialog({
             quantityError={quantityError}
             onReason={setReason}
           />
-          <DateTimeField id="reject-time" label="Reject time, if not now" value={at} onChange={setAt} />
+          <DateTimeField id="reject-time" label="Time of rejection, if not now" value={at} onChange={setAt} />
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={addReject.isPending} onClick={onClose}>
               Cancel
             </Button>
             <Button type="submit" loading={addReject.isPending}>
-              Add rejects
+              Add rejection
             </Button>
           </DialogFooter>
         </form>

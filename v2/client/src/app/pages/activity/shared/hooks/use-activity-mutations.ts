@@ -26,19 +26,3 @@ export function useDeleteStop(organisationId: string) {
 
   return useMutation({ mutationFn: (stopId: string) => deleteStop(organisationId, stopId), onSuccess });
 }
-
-/** The same stop on several devices, e.g. a power cut. Resolves to how many could not be saved. */
-export function useSaveStops(organisationId: string) {
-  const onSuccess = useInvalidateActivity(organisationId);
-
-  return useMutation({
-    mutationFn: async ({ deviceIds, values }: { deviceIds: string[]; values: CreateStopInput }) => {
-      const results = await Promise.allSettled(
-        deviceIds.map((deviceId) => createStop(organisationId, deviceId, values)),
-      );
-
-      return results.filter((result) => result.status === 'rejected').length;
-    },
-    onSuccess,
-  });
-}

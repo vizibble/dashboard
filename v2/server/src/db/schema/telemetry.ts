@@ -1,5 +1,14 @@
 import { relations, sql } from 'drizzle-orm';
-import { boolean, check, index, numeric, pgTable, primaryKey, text, timestamp } from 'drizzle-orm/pg-core';
+import {
+  boolean,
+  check,
+  doublePrecision,
+  index,
+  pgTable,
+  primaryKey,
+  text,
+  timestamp,
+} from 'drizzle-orm/pg-core';
 
 import { device } from './devices';
 
@@ -15,10 +24,8 @@ export const telemetry = pgTable(
       .references(() => device.id, { onDelete: 'restrict' }),
     metricKey: text('metric_key').notNull(),
     timestamp: timestamp('timestamp', { withTimezone: true }).notNull(),
-    valueNumeric: numeric('value_numeric', {
-      precision: 30,
-      scale: 10,
-    }),
+    // Sensor values: 8-byte floats sum far faster and compress far better than numeric.
+    valueNumeric: doublePrecision('value_numeric'),
     valueText: text('value_text'),
     valueBoolean: boolean('value_boolean'),
   },

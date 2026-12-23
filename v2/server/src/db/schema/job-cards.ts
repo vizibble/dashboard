@@ -38,6 +38,7 @@ export const jobCard = pgTable(
       columns: [table.organizationId, table.deviceId],
       foreignColumns: [device.organizationId, device.id],
     }).onDelete('cascade'),
+    // Jobs on one device never overlap: job_cards_device_no_overlap exclusion constraint (migration 0082).
     uniqueIndex('job_cards_device_open_unique')
       .on(table.deviceId)
       .where(sql`${table.endedAt} is null`),

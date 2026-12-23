@@ -63,7 +63,7 @@ export function routeReadings(readings: Reading[], routing: DeviceRouting) {
     rows.push({
       metricKey: reading.metric_key,
       timestamp: new Date(reading.timestamp),
-      valueNumeric: 'value_numeric' in reading ? String(reading.value_numeric) : null,
+      valueNumeric: 'value_numeric' in reading ? reading.value_numeric : null,
       valueText: 'value_text' in reading ? reading.value_text : null,
       valueBoolean: 'value_boolean' in reading ? reading.value_boolean : null,
     });
@@ -88,7 +88,7 @@ export function withCalculated(rows: Row[], calculated: { key: string; formula: 
 
     const values = byTime.get(time) ?? {};
 
-    values[row.metricKey] = row.valueNumeric == null ? null : Number(row.valueNumeric);
+    values[row.metricKey] = row.valueNumeric ?? null;
     byTime.set(time, values);
   }
   const added: Row[] = [];
@@ -101,7 +101,7 @@ export function withCalculated(rows: Row[], calculated: { key: string; formula: 
         added.push({
           metricKey: key,
           timestamp: new Date(time),
-          valueNumeric: String(value),
+          valueNumeric: value,
           valueText: null,
           valueBoolean: null,
         });

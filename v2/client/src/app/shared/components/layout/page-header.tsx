@@ -95,13 +95,19 @@ export function PageHeader({
   );
 }
 
-export function PageMenu({ items }: { items: PageMenuItem[] }) {
+export function PageMenu({ items, label }: { items: PageMenuItem[]; label?: string }) {
   return (
     <DropdownMenu>
       <DropdownMenuTrigger asChild>
-        <Button variant="outline" size="icon-sm" aria-label="More actions">
-          <DotsThreeIcon weight="bold" aria-hidden="true" />
-        </Button>
+        {label ? (
+          <Button variant="outline" className="border-border h-14 rounded-lg px-4">
+            <DotsThreeIcon weight="bold" aria-hidden="true" /> {label}
+          </Button>
+        ) : (
+          <Button variant="outline" size="icon-sm" aria-label="More actions">
+            <DotsThreeIcon weight="bold" aria-hidden="true" />
+          </Button>
+        )}
       </DropdownMenuTrigger>
       <DropdownMenuContent align="end" className="w-44">
         {items.map((item, index) => (

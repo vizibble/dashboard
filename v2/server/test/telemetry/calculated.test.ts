@@ -19,7 +19,7 @@ describe('withCalculated', () => {
       [{ key: 'fahrenheit', formula: 'temperature * 1.8 + 32' }],
     );
 
-    expect(rows.find((r) => r.metricKey === 'fahrenheit')?.valueNumeric).toBe('50');
+    expect(rows.find((r) => r.metricKey === 'fahrenheit')?.valueNumeric).toBe(50);
   });
 
   test('skips a timestamp missing an input', () => {

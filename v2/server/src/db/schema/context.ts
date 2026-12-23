@@ -15,7 +15,7 @@ import { device } from './devices';
 import { parameter } from './templates';
 
 /**
- * One change of one setting (a parameter of kind 'setting') on a device. The value holds until the next change of the same
+ * One change of one context value (a parameter of kind 'context') on a device. The value holds until the next change of the same
  * key; both values null clears it. A future `at` is a planned change.
  */
 export const deviceContext = pgTable(
@@ -42,6 +42,7 @@ export const deviceContext = pgTable(
     }).onDelete('cascade'),
     unique('device_context_device_parameter_at_unique').on(table.deviceId, table.parameterId, table.at),
     index('device_context_device_at_idx').on(table.deviceId, table.at),
+    index('device_context_parameter_idx').on(table.parameterId),
     check('device_context_source_check', sql`${table.source} in ('device', 'user')`),
     check('device_context_one_value_check', sql`${table.valueText} is null or ${table.valueNumber} is null`),
   ],

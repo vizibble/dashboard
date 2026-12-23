@@ -1,4 +1,4 @@
-import { PencilSimpleIcon } from '@phosphor-icons/react';
+import { CheckCircleIcon, PencilSimpleIcon, PlayIcon, PlusIcon, WarningIcon } from '@phosphor-icons/react';
 import type { Activity } from '@vizibble/shared/activity';
 import { oeeContextKeys } from '@vizibble/shared/context';
 import type { JobCard } from '@vizibble/shared/job-cards';
@@ -53,7 +53,8 @@ export function MachinePanel({
   const takesRejects = machine.fields.some((field) => field.key === oeeContextKeys.rejected);
 
   const fields = machine.fields
-    .filter((field) => !HIDDEN.includes(field.key))
+    // Without a job there is nothing to fill, only what the machine itself sent.
+    .filter((field) => !HIDDEN.includes(field.key) && (job || field.value !== null))
     .sort((a, b) => rank(a.key) - rank(b.key));
 
   const act = (action: MachineAction) => () => onAction(action, remaining);
@@ -68,7 +69,10 @@ export function MachinePanel({
   };
 
   return (
-    <section aria-label={deviceName} className="bg-card overflow-hidden rounded-lg border">
+    <section
+      aria-label={deviceName}
+      className="bg-card flex flex-col overflow-hidden rounded-lg border lg:max-h-full"
+    >
       <header className={`flex flex-wrap items-center justify-between gap-2 px-4 py-3 ${light.solid}`}>
         <h2 className="min-w-0 truncate text-lg font-semibold">{deviceName}</h2>
         <p className="text-lg font-semibold">
@@ -77,14 +81,14 @@ export function MachinePanel({
         </p>
       </header>
 
-      <div className="grid gap-4 p-4">
+      <div className="scrollbar-subtle grid min-h-0 content-start gap-4 overflow-y-auto p-4">
         {canEdit && unexplained && (
           <Button
             variant="outline"
             className="h-12 rounded-lg border-amber-500 text-amber-700 dark:text-amber-400"
             onClick={act('why')}
           >
-            Add the reason for the last stop
+            <WarningIcon weight="fill" aria-hidden="true" /> Why did it stop? Add reason
           </Button>
         )}
 
@@ -102,6 +106,9 @@ export function MachinePanel({
                 <p className="text-muted-foreground">{formatCount(remaining)} left</p>
               )}
             </div>
+            {target > 0 && made !== null && (
+              <p className="text-sm font-medium">{Math.floor((made / target) * 100)}% of target done</p>
+            )}
             {target > 0 && (
               <progress
                 aria-label="Target progress"
@@ -117,13 +124,19 @@ export function MachinePanel({
           </div>
         )}
 
-        <div className="grid grid-cols-2 gap-2 xl:grid-cols-3">
+        {!job && <p className="text-muted-foreground text-center">No job on this machine.</p>}
+
+        <div className="grid grid-cols-2 gap-2 empty:hidden xl:grid-cols-4">
           {fields.map((field) => {
             const content = (
               <>
                 <span className="text-muted-foreground flex items-center justify-between gap-2 text-xs">
                   {field.label}
-                  {canEdit && job && <PencilSimpleIcon aria-hidden="true" />}
+                  {canEdit && job && (
+                    <span className="text-primary flex items-center gap-1 font-medium">
+                      <PencilSimpleIcon aria-hidden="true" /> Change
+                    </span>
+                  )}
                 </span>
                 <span
                   className={`truncate text-xl font-semibold ${field.value === null ? 'text-muted-foreground font-normal' : ''}`}
@@ -155,38 +168,39 @@ export function MachinePanel({
             </div>
           )}
         </div>
-
-        {canEdit && (
-          <div className="flex items-center gap-2 border-t pt-4">
-            {job ? (
-              <>
-                {takesRejects && (
-                  <Button
-                    variant="outline"
-                    className="border-border h-14 flex-1 rounded-lg"
-                    onClick={act('rejects')}
-                  >
-                    Add rejects
-                  </Button>
-                )}
-                <Button className="h-14 flex-1 rounded-lg" onClick={act('end')}>
-                  End job
-                </Button>
-                <PageMenu
-                  items={[
-                    { label: 'Pause job', onSelect: () => onPause(remaining) },
-                    { label: 'Move to another machine', onSelect: act('move') },
-                  ]}
-                />
-              </>
-            ) : (
-              <Button className="h-14 w-full rounded-lg text-base" onClick={act('start')}>
-                Start job
-              </Button>
-            )}
-          </div>
-        )}
       </div>
+
+      {canEdit && (
+        <div className="flex items-center gap-2 border-t p-4">
+          {job ? (
+            <>
+              {takesRejects && (
+                <Button
+                  variant="outline"
+                  className="border-border h-14 flex-1 rounded-lg"
+                  onClick={act('rejects')}
+                >
+                  <PlusIcon aria-hidden="true" /> Add rejection
+                </Button>
+              )}
+              <Button className="h-14 flex-1 rounded-lg" onClick={act('end')}>
+                <CheckCircleIcon aria-hidden="true" /> End job
+              </Button>
+              <PageMenu
+                label="More"
+                items={[
+                  { label: 'Pause job', onSelect: () => onPause(remaining) },
+                  { label: 'Move to another machine', onSelect: act('move') },
+                ]}
+              />
+            </>
+          ) : (
+            <Button className="h-14 w-full rounded-lg text-base" onClick={act('start')}>
+              <PlayIcon weight="fill" aria-hidden="true" /> Start job
+            </Button>
+          )}
+        </div>
+      )}
 
       {editing && job && <FieldDialog jobId={job.id} field={editing} onClose={() => setEditing(undefined)} />}
     </section>

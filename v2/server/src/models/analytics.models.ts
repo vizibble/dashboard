@@ -32,7 +32,7 @@ export type ResolvedMetric = {
 export type RawValueRow = {
   device_id: string;
   t: Date;
-  value_numeric: string | null;
+  value_numeric: number | null;
   value_text: string | null;
   value_boolean: boolean | null;
 };

@@ -6,6 +6,9 @@ const constraintMessages: Record<string, string> = {
   job_cards_device_open_unique: 'This machine already has a running job. End it first.',
   job_cards_device_started_unique: 'This machine already has a job starting then',
   job_cards_ends_after_start_check: 'A job must end after it starts',
+  job_cards_device_no_overlap: 'This machine already had a job in that time',
+  devices_location_name_unique: 'A machine with this name already exists at this location',
+  member_organization_user_unique: 'This person is already a member',
   device_stops_device_no_overlap: 'A stop is already recorded in that time',
   template_parameters_parameter_id_parameters_id_fk:
     'A template still uses this key. Remove it from those templates first.',
