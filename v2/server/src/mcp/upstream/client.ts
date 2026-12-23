@@ -31,7 +31,6 @@ import {
   reportSummarySchema,
   scopedDeviceListSchema,
   settingsSchema,
-  stopReasonSchema,
   stopSchema,
   templateSchema,
   templateSummarySchema,
@@ -418,17 +417,6 @@ export const vizibble = {
       z.array(pickListSchema),
     ),
 
-  stopReasons: (d: Delegation, organisationId: string) =>
-    call(
-      {
-        operation: 'stop_reasons',
-        method: 'GET',
-        path: buildPath(routes.integrationApi.stopReasons, { organisationId }),
-        delegation: d,
-      },
-      z.array(stopReasonSchema),
-    ),
-
   createStop: (d: Delegation, organisationId: string, deviceId: string, body: CreateStopInput) =>
     call(
       {
@@ -590,6 +578,7 @@ export const vizibble = {
       unit?: string | null;
       symbol?: string | null;
       is_counter?: boolean;
+      uses_list?: boolean;
     },
   ) =>
     call(

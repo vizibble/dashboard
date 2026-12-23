@@ -6,7 +6,7 @@ import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
 import { useFetchDeviceContext } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
 import { formatCount } from '@/app/pages/job-cards/shared/lib/job';
-import { SPEED_KEYS } from '@/app/pages/job-cards/shared/lib/job-fields';
+import { isEntered, isFilled } from '@/app/pages/job-cards/shared/lib/job-fields';
 import { Button } from '@/app/shared/components/ui/button';
 import {
   Dialog,
@@ -27,21 +27,18 @@ import {
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
-/** Speed comes from the item again on the new machine, and rejects stay with the job that made them. */
-const NOT_CARRIED: string[] = [oeeContextKeys.rejected, ...SPEED_KEYS];
-
-/** Carries a job on: a paused one (`Continue`), or a running one onto another machine (`Move`). */
+/** Carries a job on: a paused one (`Continue`), or a running one onto another device (`Move`). */
 export function ContinueDialog({
   job,
   remaining,
-  machines,
+  devices,
   onClose,
 }: {
   job: JobCard;
   /** What is left of the target, if it has one. */
   remaining: number | null;
-  /** Machines without a running job. */
-  machines: { id: string; name: string }[];
+  /** Devices without a running job. */
+  devices: { id: string; name: string }[];
   onClose: () => void;
 }) {
   const { organisation } = useOrganisationContext();
@@ -49,7 +46,7 @@ export function ContinueDialog({
   const move = !job.ended_at;
 
   const [deviceId, setDeviceId] = useState(
-    machines.some((machine) => machine.id === job.device_id) ? job.device_id : '',
+    devices.some((device) => device.id === job.device_id) ? job.device_id : '',
   );
 
   const { data: deviceContext } = useFetchDeviceContext(organisation.id, deviceId);
@@ -65,11 +62,14 @@ export function ContinueDialog({
     if (!deviceId) {
       return;
     }
-    const keys = deviceContext?.current.map((key) => key.key) ?? [];
+    const keys = deviceContext?.current ?? [];
 
     const values = job.values
-      .filter((value) => keys.includes(value.key) && !NOT_CARRIED.includes(value.key))
-      .map(({ key, value }) => ({ key, value: key === 'target' ? (remaining ?? value) : value }))
+      // Filled details are set again on the new device; rejects stay with the job that made them.
+      .filter(
+        (value) => keys.some((key) => key.id === value.id) && isEntered(value) && !isFilled(value, keys),
+      )
+      .map(({ key, value }) => ({ key, value: key === oeeContextKeys.target ? (remaining ?? value) : value }))
       .filter((value) => value.value !== null);
 
     const now = new Date().toISOString();
@@ -115,27 +115,27 @@ export function ContinueDialog({
           }}
         >
           <div className="grid gap-2">
-            <FieldLabel htmlFor="continue-machine" required>
-              Machine
+            <FieldLabel htmlFor="continue-device" required>
+              Device
             </FieldLabel>
             <Select value={deviceId} onValueChange={setDeviceId}>
-              <SelectTrigger id="continue-machine" className="w-full">
-                <SelectValue placeholder={machines.length ? 'Choose a machine' : 'No machine is free'} />
+              <SelectTrigger id="continue-device" className="w-full">
+                <SelectValue placeholder={devices.length ? 'Choose a device' : 'No device is free'} />
               </SelectTrigger>
               <SelectContent>
-                {machines.map((machine) => (
-                  <SelectItem key={machine.id} value={machine.id}>
-                    {machine.name}
+                {devices.map((device) => (
+                  <SelectItem key={device.id} value={device.id}>
+                    {device.name}
                   </SelectItem>
                 ))}
               </SelectContent>
             </Select>
-            {machines.length === 0 ? (
+            {devices.length === 0 ? (
               <p className="text-muted-foreground text-sm">
-                No machine is free. End a job on another machine first.
+                No device is free. End a job on another device first.
               </p>
             ) : (
-              <FieldError>{submitted && !deviceId ? 'Choose a machine.' : null}</FieldError>
+              <FieldError>{submitted && !deviceId ? 'Choose a device.' : null}</FieldError>
             )}
           </div>
           <DialogFooter>
@@ -145,7 +145,7 @@ export function ContinueDialog({
             <Button
               type="submit"
               loading={isPending}
-              disabled={machines.length === 0 || (Boolean(deviceId) && !deviceContext)}
+              disabled={devices.length === 0 || (Boolean(deviceId) && !deviceContext)}
             >
               {title}
             </Button>

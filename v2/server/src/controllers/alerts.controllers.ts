@@ -14,6 +14,7 @@ import type { Request, Response } from 'express';
 
 import { renderAlertEmail } from '@/lib/alerts/alert-email';
 import { lastFinishedPeriod } from '@/lib/alerts/alert-period';
+import { enqueueInstantAlertCheck } from '@/lib/alerts/alert-schedule';
 import { evaluateAlert, type EvaluatedRule } from '@/lib/alerts/evaluate-alert';
 import { alertUrl, emailRuleOf, metricLabelOf } from '@/lib/alerts/run-alert';
 import { resolveScope } from '@/lib/analytics/analytics-engine';
@@ -40,6 +41,7 @@ import {
   findOrganisationBrandingQuery,
   findUserEmailQuery,
 } from '@/models/organisation.models';
+import { findCatalogueEntryByKeyQuery } from '@/models/templates.models';
 
 const toNumber = (value: string | null) => (value === null ? null : Number(value));
 
@@ -53,7 +55,7 @@ function presentSummary(
     enabled: rule.pausedAt === null,
     metricKey: rule.metricKey,
     operator: rule.operator,
-    threshold: Number(rule.threshold),
+    threshold: toNumber(rule.threshold),
     frequency: rule.frequency,
     calculation: rule.calculation,
     recipientCount: rule.recipientCount,
@@ -89,6 +91,7 @@ function presentEvent(event: AlertEventRow) {
     deviceId: event.deviceId,
     deviceName: event.deviceName,
     value: toNumber(event.value),
+    text: event.valueText,
     threshold: toNumber(event.threshold),
     periodFrom: event.periodFrom,
     periodTo: event.periodTo,
@@ -119,6 +122,22 @@ async function sendDetail(req: Request, res: Response, id: string, status = 200)
   return sendData(res, await presentDetail(rule, can(req, { alert: ['update'] })), status, alertDetailSchema);
 }
 
+/** Only what a device holds can be watched for a new value, and that is all it can be watched for. */
+async function assertWatchable(organisationId: string, input: ParsedAlertInput) {
+  const entry = await findCatalogueEntryByKeyQuery(input.metric_key, organisationId);
+
+  if ((entry?.kind === 'context' && entry.recorded_on === 'device') !== (input.operator === 'changed')) {
+    throw new ApiError(400, 'Job details can be watched for a change, and readings for a limit.');
+  }
+}
+
+/** A new or resumed rule on a change first notes what each device has now, so the next change counts. */
+function checkSoon(organisationId: string) {
+  enqueueInstantAlertCheck(organisationId).catch((error: unknown) =>
+    logger.error('Could not queue an instant alert check', { error }),
+  );
+}
+
 /** Every device, location and template a rule watches must belong to the organisation. */
 async function assertSourcesInOrganisation(organisationId: string, input: ParsedAlertInput) {
   if (input.sources.length === 0) {
@@ -144,7 +163,7 @@ function asRule(input: ParsedAlertInput): CheckableRule {
     name: input.name,
     metricKey: input.metric_key,
     operator: input.operator,
-    threshold: String(input.threshold),
+    threshold: input.threshold === null ? null : String(input.threshold),
     frequency: input.frequency,
     calculation: input.calculation,
     sources: input.sources,
@@ -159,7 +178,7 @@ function asInput(rule: AlertRuleDetail) {
     sources: rule.sources,
     metric_key: rule.metricKey,
     operator: rule.operator,
-    threshold: Number(rule.threshold),
+    threshold: toNumber(rule.threshold),
     frequency: rule.frequency,
     calculation: rule.calculation,
   };
@@ -197,10 +216,11 @@ async function sampleEmail(
     metric: metric
       ? { label: metric.label, unit: metric.symbol ?? metric.unit }
       : await metricLabelOf(
-          rule.metricKey ?? '',
+          organisationId,
+          rule.metricKey,
           shown.map((check) => check.deviceId),
         ),
-    devices: shown.map((check) => ({ name: check.deviceName, value: check.value })),
+    devices: shown.map((check) => ({ name: check.deviceName, value: check.value, text: check.text })),
     checkedAt: new Date(),
     period,
     organisationName: organisation.name,
@@ -219,13 +239,15 @@ async function saveAndRespond(req: Request, res: Response, id: string | null, in
   const organisationId = currentOrganisationId(req);
 
   await assertSourcesInOrganisation(organisationId, input);
+  await assertWatchable(organisationId, input);
   if (id) {
     await replaceAlertQuery(id, organisationId, input);
-
-    return sendDetail(req, res, id);
   }
+  const savedId = id ?? (await insertAlertQuery(organisationId, currentUserId(req), input));
 
-  return sendDetail(req, res, await insertAlertQuery(organisationId, currentUserId(req), input), 201);
+  checkSoon(organisationId);
+
+  return sendDetail(req, res, savedId, id ? 200 : 201);
 }
 
 export async function listAlertsController(req: Request, res: Response) {
@@ -278,6 +300,9 @@ export async function setAlertEnabledController(req: Request, res: Response) {
   if (!row) {
     throw new ApiError(404, 'Alert not found.');
   }
+  if (enabled) {
+    checkSoon(currentOrganisationId(req));
+  }
 
   return sendDetail(req, res, id);
 }
@@ -309,6 +334,7 @@ export async function previewAlertController(req: Request, res: Response) {
   const input = parse(alertInputSchema, body(req));
 
   await assertSourcesInOrganisation(organisationId, input);
+  await assertWatchable(organisationId, input);
   const { email, checks } = await sampleEmail(organisationId, asRule(input), { preview: true });
 
   return sendData(
@@ -320,6 +346,7 @@ export async function previewAlertController(req: Request, res: Response) {
         deviceId: check.deviceId,
         deviceName: check.deviceName,
         value: check.value,
+        text: check.text,
         meetsCondition: check.meets,
       })),
     },

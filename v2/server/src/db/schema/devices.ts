@@ -19,7 +19,7 @@ import { telemetry } from './telemetry';
 import { deviceTemplate } from './templates';
 
 /**
- * What the organisation monitors: a machine, vehicle, room, tank, meter… Shown to people as a
+ * What the organisation monitors: a device, vehicle, room, tank, meter… Shown to people as a
  * "device". It owns its key: the hardware fitted to it sends readings with that key, and every
  * reading is saved here under the metric name the hardware sends. Readings, dashboards, alerts and
  * reports are about it.

@@ -17,18 +17,13 @@ function savedChoice(widgetId: string) {
   }
 }
 
-/** Order of the built-in details; the organisation's own follow. */
-const ORDER = ['item', 'operator'];
-
-const rank = (key: string) => (ORDER.includes(key) ? ORDER.indexOf(key) : ORDER.length);
-
 const count = (value: number) => Math.round(value).toLocaleString('en-IN');
 
 const hours = (seconds: number) => (seconds / 3600).toLocaleString('en-IN', { maximumFractionDigits: 1 });
 
 type Total = { running: number; produced: number | null; rejected: number };
 
-/** Adds up each value of each job detail across the widget's machines. */
+/** Adds up each value of each job detail across the widget's devices. */
 function totalsByKey(activities: Activity[]) {
   const keys = new Map<string, { label: string; values: Map<string, Total> }>();
 
@@ -72,7 +67,7 @@ export function BreakdownWidget({ result }: WidgetViewProps) {
     return <RuleState isPending={isPending} error={error} />;
   }
 
-  const keys = [...totalsByKey(ruled.map((row) => row.activity))].sort(([a], [b]) => rank(a) - rank(b));
+  const keys = [...totalsByKey(ruled.map((row) => row.activity))];
 
   const [key, group] = keys.find(([name]) => name === chosen) ?? keys[0] ?? [];
 

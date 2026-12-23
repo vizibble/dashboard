@@ -6,8 +6,6 @@ import { useNavigate } from 'react-router-dom';
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useTemplateActions } from '@/app/pages/templates/shared/hooks/use-template-actions';
 import { useCreateTemplate } from '@/app/pages/templates/shared/hooks/use-template-mutations';
-import { useFetchParameters } from '@/app/pages/templates/shared/hooks/use-template-queries';
-import { parameterFromDefinition } from '@/app/pages/templates/shared/lib/parameters';
 import {
   emptyTemplateDetails,
   templateDetailsSchema,
@@ -29,8 +27,6 @@ export function useTemplateCreate() {
   const { mutateAsync: create, isPending: isCreating } = useCreateTemplate(organisation.id);
 
   const isOpen = action === 'create';
-
-  const { data: definitions = [] } = useFetchParameters(organisation.id);
 
   const [step, setStep] = useState<'details' | 'parameters'>('details');
 
@@ -65,14 +61,6 @@ export function useTemplateCreate() {
 
   const submitDetails = (values: TemplateDetailsValues) => {
     setPendingDetails(values);
-    // Job details start selected; remove the ones this machine doesn't need.
-    if (parameters.length === 0) {
-      setParameters(
-        definitions
-          .filter((definition) => definition.is_built_in && definition.kind === 'context')
-          .map(parameterFromDefinition),
-      );
-    }
     setStep('parameters');
   };
 
@@ -83,7 +71,7 @@ export function useTemplateCreate() {
       toast({
         variant: 'success',
         title: 'Template created',
-        description: `"${created.name}" is ready for machines.`,
+        description: `"${created.name}" is ready for devices.`,
       });
 
       void navigate(`/templates/${created.id}`);

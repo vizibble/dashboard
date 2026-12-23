@@ -6,7 +6,7 @@ import { cn } from '@/app/shared/utils/cn';
 
 const ORDER = ['idle', 'off', 'running'];
 
-/** Each machine's state at the end of the period, which is now for a live dashboard. */
+/** Each device's state at the end of the period, which is now for a live dashboard. */
 export function StatusWidget({ result }: WidgetViewProps) {
   const clock = new Intl.DateTimeFormat('en-IN', {
     timeZone: result.range.timezone,
@@ -16,7 +16,7 @@ export function StatusWidget({ result }: WidgetViewProps) {
 
   const { rows, isPending, error } = useWidgetActivities(result);
 
-  const machines = rows
+  const devices = rows
     .flatMap(({ device, activity }) => {
       const last = activity.periods.at(-1);
 
@@ -24,13 +24,13 @@ export function StatusWidget({ result }: WidgetViewProps) {
     })
     .sort((a, b) => ORDER.indexOf(a.last.state) - ORDER.indexOf(b.last.state));
 
-  if (isPending || error || machines.length === 0) {
+  if (isPending || error || devices.length === 0) {
     return <RuleState isPending={isPending} error={error} />;
   }
 
   return (
     <ul className="scrollbar-subtle flex h-full flex-col divide-y overflow-y-auto">
-      {machines.map(({ device, last }) => (
+      {devices.map(({ device, last }) => (
         <li key={device.id} className="flex items-center justify-between gap-3 py-1.5 text-sm">
           <span className="flex min-w-0 items-center gap-2">
             <span

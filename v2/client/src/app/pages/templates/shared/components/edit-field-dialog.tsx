@@ -1,7 +1,10 @@
 import { useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { DetailRulesFields } from '@/app/pages/templates/shared/components/detail-rules-fields';
 import { useUpdateParameter } from '@/app/pages/templates/shared/hooks/use-template-mutations';
+import { useFetchParameters } from '@/app/pages/templates/shared/hooks/use-template-queries';
+import type { DetailRules } from '@/app/pages/templates/shared/lib/parameters';
 import type { Parameter } from '@/app/pages/templates/shared/types';
 import { Button } from '@/app/shared/components/ui/button';
 import {
@@ -31,6 +34,15 @@ export function EditFieldDialog({ field, onClose }: { field: Parameter; onClose:
 
   const [formula, setFormula] = useState(field.formula ?? '');
 
+  const [rules, setRules] = useState<DetailRules>({
+    recorded_on: field.recorded_on,
+    uses_list: field.uses_list,
+    starts_job: field.starts_job,
+    filled_by: field.filled_by,
+  });
+
+  const { data: catalogue = [] } = useFetchParameters(organisation.id);
+
   const numeric = field.data_type === 'number' || field.data_type === 'integer';
 
   const inputs = [
@@ -59,6 +71,8 @@ export function EditFieldDialog({ field, onClose }: { field: Parameter; onClose:
             event.preventDefault();
             // Dialogs can sit inside another form.
             event.stopPropagation();
+            const { recorded_on: _fixed, ...changeable } = rules;
+
             update.mutate(
               {
                 id: field.id,
@@ -67,6 +81,7 @@ export function EditFieldDialog({ field, onClose }: { field: Parameter; onClose:
                   unit: unit.trim() || null,
                   symbol: symbol.trim() || null,
                   formula: formula.trim() || null,
+                  ...changeable,
                 },
               },
               {
@@ -96,6 +111,16 @@ export function EditFieldDialog({ field, onClose }: { field: Parameter; onClose:
               />
             </Field>
           ))}
+          {field.kind === 'context' && (
+            <DetailRulesFields
+              id={field.id}
+              dataType={field.data_type}
+              rules={rules}
+              onChange={setRules}
+              catalogue={catalogue}
+              disabled={update.isPending}
+            />
+          )}
           <FieldError>{update.error ? getErrorMessage(update.error) : undefined}</FieldError>
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={update.isPending} onClick={onClose}>

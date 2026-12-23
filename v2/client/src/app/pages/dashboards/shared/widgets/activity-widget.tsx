@@ -1,24 +1,18 @@
 import type { Stop } from '@vizibble/shared/activity';
 import { useState } from 'react';
 
-import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { usePermissions } from '@/app/pages/(organisation)/shared/hooks/use-permission';
 import { StopDialog } from '@/app/pages/activity/shared/components/stop-dialog';
 import { Timeline } from '@/app/pages/activity/shared/components/timeline';
 import { useWidgetActivities } from '@/app/pages/dashboards/shared/hooks/use-widget-activities';
 import { RuleState } from '@/app/pages/dashboards/shared/widgets/rule-state';
 import type { WidgetViewProps } from '@/app/pages/dashboards/shared/widgets/types';
-import { useFetchStopReasons } from '@/app/pages/production-setup/shared/hooks/use-stop-reason-queries';
 
 type Editing = { deviceId: string; stop?: Stop; draft?: { from: Date; to: Date } };
 
 /** Running / idle / off per device from the template's running rule. Click an idle block to log why. */
 export function ActivityWidget({ result }: WidgetViewProps) {
-  const { organisation } = useOrganisationContext();
-
   const { can } = usePermissions();
-
-  const { data: reasons = [] } = useFetchStopReasons(organisation.id);
 
   const { rows, isPending, error } = useWidgetActivities(result);
 
@@ -59,7 +53,6 @@ export function ActivityWidget({ result }: WidgetViewProps) {
       {editing && (
         <StopDialog
           deviceId={editing.deviceId}
-          reasons={reasons}
           stop={editing.stop}
           draft={editing.draft}
           canDelete={can({ context: ['delete'] })}

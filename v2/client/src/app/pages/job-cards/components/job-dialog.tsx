@@ -2,16 +2,11 @@ import type { JobCard } from '@vizibble/shared/job-cards';
 import { useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
-import { PickField } from '@/app/pages/job-cards/components/pick-field';
+import { KeyFields } from '@/app/pages/job-cards/components/key-fields';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
 import { useFetchDeviceContext } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
-import {
-  inShopFloorOrder,
-  isEntered,
-  SPEED_KEYS,
-  STARTS_NEW_JOB,
-} from '@/app/pages/job-cards/shared/lib/job-fields';
-import { useFetchPickLists } from '@/app/pages/production-setup/shared/hooks/use-lists';
+import { isEntered, isFilled, keyErrors } from '@/app/pages/job-cards/shared/lib/job-fields';
+import { useFetchPickLists } from '@/app/pages/shifts-and-lists/shared/hooks/use-lists';
 import { DateTimeField } from '@/app/shared/components/forms/date-time-field';
 import { Button } from '@/app/shared/components/ui/button';
 import {
@@ -22,8 +17,6 @@ import {
   DialogHeader,
   DialogTitle,
 } from '@/app/shared/components/ui/dialog';
-import { Input } from '@/app/shared/components/ui/input';
-import { Label } from '@/app/shared/components/ui/label';
 import { Spinner } from '@/app/shared/components/ui/spinner';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
@@ -33,8 +26,8 @@ const isFuture = (date: Date) => date.getTime() > Date.now();
 const fail = (title: string, description: string) => toast({ variant: 'destructive', title, description });
 
 /**
- * Starts a job, or with `job` changes the running one. A new operator or target stays on the same
- * job; a new item ends it and starts the next.
+ * Starts a job, or with `job` changes the running one. A new value of a key that starts jobs (the item)
+ * ends it and starts the next; any other stays on the same job.
  */
 export function JobDialog({
   deviceId,
@@ -71,31 +64,40 @@ export function JobDialog({
 
   const [timeError, setTimeError] = useState<{ field: 'time' | 'previous'; message: string }>();
 
-  const optionsOf = (key: string) =>
-    lists?.find((list) => list.key === key)?.options.map((option) => option.name) ?? [];
+  const [attempted, setAttempted] = useState(false);
 
-  const templateKeys = deviceContext?.current ?? [];
+  const templateKeys = (deviceContext?.current ?? []).filter(isEntered);
 
-  const speedFromList =
-    optionsOf(STARTS_NEW_JOB).length > 0 && templateKeys.some((key) => key.key === STARTS_NEW_JOB);
+  const keys = templateKeys.filter((key) => !isFilled(key, templateKeys));
 
-  const keys = inShopFloorOrder(
-    templateKeys.filter((key) => isEntered(key) && !(speedFromList && SPEED_KEYS.includes(key.key))),
-  );
-
-  // A change starts from what is on the machine now; a new job starts empty.
+  // A change starts from what is on the device now; a new job starts empty.
   const before = (key: string) =>
     job ? String(templateKeys.find((item) => item.key === key)?.value ?? '') : '';
 
-  const newItem =
-    Boolean(job) && values[STARTS_NEW_JOB] !== undefined && values[STARTS_NEW_JOB] !== before(STARTS_NEW_JOB);
+  const starter = keys.find(
+    ({ key, starts_job }) => job && starts_job && values[key] !== undefined && values[key] !== before(key),
+  );
 
-  // The old target belongs to the old item.
-  const valueOf = (key: string) => values[key] ?? (newItem && key === 'target' ? '' : before(key));
+  const newJob = Boolean(starter);
+
+  /** A new job keeps names still on their list (the operator); typed values, like a target, belong to the old job. */
+  const carries = (key: string) =>
+    lists?.some((list) => list.key === key && list.options.some(({ name }) => name === before(key)));
+
+  const valueOf = (key: string) => values[key] ?? (newJob && !carries(key) ? '' : before(key));
 
   const set = (key: string, value: string) => setValues((current) => ({ ...current, [key]: value }));
 
-  const startsJob = !job || newItem;
+  const startsJob = !job || newJob;
+
+  // Without a job, what the device holds is what its own panel sent, and it starts the job too.
+  const errors = startsJob
+    ? keyErrors(
+        templateKeys,
+        lists ?? [],
+        (key) => valueOf(key) || String((!job && templateKeys.find((item) => item.key === key)?.value) || ''),
+      )
+    : {};
 
   const title = startsJob ? "Couldn't start the job" : "Couldn't change the job";
 
@@ -112,21 +114,25 @@ export function JobDialog({
     if (isFuture(time)) {
       return reject('time', 'Pick a time that is not in the future.');
     }
-    if (job && (newItem ? endsAt : time) <= job.started_at) {
-      return reject(newItem && previousEnd ? 'previous' : 'time', 'Pick a time after the job started.');
+    if (job && (newJob ? endsAt : time) <= job.started_at) {
+      return reject(newJob && previousEnd ? 'previous' : 'time', 'Pick a time after the job started.');
     }
-    if (newItem && endsAt > time) {
+    if (newJob && endsAt > time) {
       return reject('previous', "Set 'Last job ended' before the new start time.");
     }
     if (!job && lastEndedAt && time < lastEndedAt) {
       return reject('time', 'Another job was running then. Pick a later time.');
+    }
+    setAttempted(true);
+    if (Object.keys(errors).length > 0) {
+      return;
     }
     const trimmed = keys.map((key) => ({ key: key.key, value: valueOf(key.key).trim() }));
 
     let ended = false;
 
     try {
-      if (job && !newItem) {
+      if (job && !newJob) {
         const changed = trimmed
           .filter(({ key, value }) => value !== before(key))
           .map(({ key, value }) => ({ key, value: value || null }));
@@ -166,7 +172,7 @@ export function JobDialog({
   if (!job) {
     heading = 'Start job';
     action = 'Start job';
-  } else if (newItem) {
+  } else if (newJob) {
     action = 'Start new job';
   }
 
@@ -178,8 +184,8 @@ export function JobDialog({
             {heading} on {deviceName}
           </DialogTitle>
           <DialogDescription>
-            {newItem
-              ? 'A new item starts a new job. The current one ends.'
+            {newJob
+              ? `A new ${starter?.label.toLowerCase()} starts a new job. The current one ends.`
               : 'Leave empty what you do not know.'}
           </DialogDescription>
         </DialogHeader>
@@ -205,37 +211,15 @@ export function JobDialog({
             ) : (
               <Spinner className="mx-auto" />
             ))}
-          {deviceContext &&
-            lists &&
-            keys.map((key) => {
-              const id = `job-${key.key}`;
-
-              const options = key.data_type === 'number' ? [] : optionsOf(key.key);
-
-              return (
-                <div key={key.id} className="grid gap-2">
-                  <Label htmlFor={id}>{key.label}</Label>
-                  {options.length > 0 ? (
-                    <PickField
-                      id={id}
-                      label={key.label}
-                      value={valueOf(key.key)}
-                      options={options}
-                      onChange={(value) => set(key.key, value)}
-                    />
-                  ) : (
-                    <Input
-                      id={id}
-                      type={key.data_type === 'number' ? 'number' : 'text'}
-                      inputMode={key.data_type === 'number' ? 'decimal' : 'text'}
-                      step="any"
-                      value={valueOf(key.key)}
-                      onChange={(event) => set(key.key, event.target.value)}
-                    />
-                  )}
-                </div>
-              );
-            })}
+          {deviceContext && lists && (
+            <KeyFields
+              idPrefix="job"
+              keys={templateKeys}
+              valueOf={valueOf}
+              onChange={set}
+              errors={attempted ? errors : {}}
+            />
+          )}
           {!otherTime && (
             <Button
               type="button"
@@ -246,7 +230,7 @@ export function JobDialog({
               {startsJob ? 'Started earlier? Set the time' : 'Changed earlier? Set the time'}
             </Button>
           )}
-          {otherTime && newItem && (
+          {otherTime && newJob && (
             <DateTimeField
               id="job-previous-end"
               label="Last job ended, if earlier"

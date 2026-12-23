@@ -1,11 +1,7 @@
 import { routes } from '@vizibble/shared/routes';
 import { Router } from 'express';
 
-import {
-  createStopController,
-  getActivityController,
-  listStopReasonsController,
-} from '@/controllers/activity.controllers';
+import { createStopController, getActivityController } from '@/controllers/activity.controllers';
 import {
   createAlertController,
   deleteAlertController,
@@ -236,13 +232,6 @@ integrationApi.delete(
   ...writer,
   requirePermission({ context: ['delete'] }),
   deleteJobCardController,
-);
-
-integrationApi.get(
-  routes.integrationApi.stopReasons,
-  ...member,
-  requirePermission({ context: ['read'] }),
-  listStopReasonsController,
 );
 
 integrationApi.get(

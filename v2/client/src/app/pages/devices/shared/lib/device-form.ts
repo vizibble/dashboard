@@ -2,7 +2,7 @@ import { z } from 'zod';
 
 export const deviceFormSchema = z.object({
   template_id: z.string().min(1, 'Choose a template.'),
-  name: z.string().min(1, 'Enter the machine name.').max(160),
+  name: z.string().min(1, 'Enter the device name.').max(160),
   location_id: z.string().min(1, 'Choose a location.'),
 });
 

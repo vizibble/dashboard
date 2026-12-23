@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { DeliveryWeek } from '@/app/pages/reports/list/components/delivery-week';
 import { ReportsTable } from '@/app/pages/reports/list/components/reports-table';
 import { ReportDialogs } from '@/app/pages/reports/shared/components/report-dialogs';
 import { useReportPermissions } from '@/app/pages/reports/shared/hooks/use-report-actions';
@@ -80,11 +81,7 @@ export function ReportsListPage() {
     if (reports.length === 0) {
       return (
         <ListMessage>
-          <EmptyState
-            title="No reports yet"
-            description="Email key numbers, charts and machine status to your team every day, week or month."
-            action={can.create ? <NewReportButton /> : undefined}
-          />
+          <EmptyState title="No reports yet" action={can.create ? <NewReportButton /> : undefined} />
         </ListMessage>
       );
     }
@@ -98,13 +95,10 @@ export function ReportsListPage() {
 
   return (
     <PageContainer>
-      <PageHeader
-        title="Reports"
-        description="Scheduled emails with your key numbers."
-        actions={can.create && <NewReportButton size="sm" />}
-      />
+      <PageHeader title="Reports" actions={can.create && <NewReportButton size="sm" />} />
+      <DeliveryWeek reports={reports} />
       <ListView
-        search={{ value: search, onChange: setSearch, placeholder: 'Search reports or recipients…' }}
+        search={{ value: search, onChange: setSearch, placeholder: 'Search reports…' }}
         count={{ shown: visibleReports.length, total: reports.length }}
         isRefetching={!isLoading && isFetching}
       >

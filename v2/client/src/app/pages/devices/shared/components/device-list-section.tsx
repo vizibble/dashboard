@@ -42,7 +42,7 @@ export function DeviceListSection({
 
   return (
     <LinkListSection
-      title="Machines"
+      title="Devices"
       items={items}
       isPending={isPending}
       isError={isError}
@@ -53,7 +53,7 @@ export function DeviceListSection({
         action: onCreate && (
           <Button size="sm" onClick={onCreate}>
             <PlusIcon aria-hidden="true" />
-            Add machine
+            Add device
           </Button>
         ),
       }}

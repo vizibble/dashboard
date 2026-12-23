@@ -13,10 +13,8 @@ const valueInput = z
 export const listJobCards = defineTool({
   name: 'list_job_cards',
   title: 'List job cards',
-  description: 'Lists running and ended jobs, newest first, optionally for one machine.',
-  input: z
-    .object({ organisation_id: organisationIdInput, device_id: idInput('Machine').optional() })
-    .strict(),
+  description: 'Lists running and ended jobs, newest first, optionally for one device.',
+  input: z.object({ organisation_id: organisationIdInput, device_id: idInput('Device').optional() }).strict(),
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
 
@@ -26,9 +24,9 @@ export const listJobCards = defineTool({
 
 export const listPickLists = defineTool({
   name: 'list_pick_lists',
-  title: 'Operator and item lists',
+  title: 'Pick lists',
   description:
-    "The saved names for text job details (operator, item…), with each item's ideal units per hour and counts per unit. Use these exact spellings when setting a value.",
+    "The names to choose from for every key that uses a list (operator, item, stop_reason, reject_reason…), with what each entry sets on other keys (an item's ideal_rate and counts_per_unit…). A value that isn't on its list is refused; new ones are added on the Shifts and lists page.",
   input: z.object({ organisation_id: organisationIdInput }).strict(),
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
@@ -39,10 +37,9 @@ export const listPickLists = defineTool({
       lists: lists.map(({ key, label, options }) => ({
         key,
         label,
-        options: options.map(({ name, ideal_rate, counts_per_unit }) => ({
+        options: options.map(({ name, values }) => ({
           name,
-          ideal_rate,
-          counts_per_unit,
+          sets: Object.fromEntries(values.map(({ key, value }) => [key, value])),
         })),
       })),
     };
@@ -54,11 +51,11 @@ export const createJobCard = defineTool({
   title: 'Create job card',
   access: 'write',
   description:
-    "Starts a job card on a machine. All values are optional. Take operator and item names from list_pick_lists; an item on the list fills in its ideal rate and counts per unit. Don't copy values from an earlier job unless asked.",
+    "Starts a job card on a device. Values are optional except the keys get_context marks required. Take operator and item names from list_pick_lists; a list entry fills in the keys it sets. Don't copy values from an earlier job unless asked.",
   input: z
     .object({
       organisation_id: organisationIdInput,
-      device_id: idInput('Machine'),
+      device_id: idInput('Device'),
       started_at: z.iso.datetime({ offset: true }).optional(),
       values: z.array(valueInput).max(50).default([]),
     })
@@ -84,7 +81,7 @@ export const updateJobCard = defineTool({
   title: 'Edit or end job card',
   access: 'write',
   description:
-    "Corrects the values a job card started with, or ends/reopens it with ended_at. Ending clears the job's details from the machine (the item's speed stays). Add rejected pieces with add_job_rejects, not the rejected value. For a change of operator or target during a job use set_context; a new item means ending the job and creating the next one at the same time.",
+    "Corrects the values a job card started with, or ends/reopens it with ended_at. Ending clears the job's details from the device (ideal rate and counts per unit stay). Add rejected pieces with add_job_rejects, not the rejected value. For a change of operator or target during a job use set_context; a new item means ending the job and creating the next one at the same time.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -110,13 +107,13 @@ export const addJobRejects = defineTool({
   title: 'Add rejected pieces',
   access: 'write',
   description:
-    "Records pieces rejected on a job ('5 rejected on Loom 3, weaving fault'). Adds to what is already recorded. Give operator only when the job had several operators and the user says who made them.",
+    "Records pieces rejected on a job ('5 rejected on Loom 3, weaving fault'). Adds to what is already recorded. `values` are keys from `reject` in get_context (reject_reason, and any other the device asks for), with names from list_pick_lists. Give operator only when the job had several operators and the user says who made them.",
   input: z
     .object({
       organisation_id: organisationIdInput,
       job_card_id: idInput('Job card'),
       quantity: z.number().positive(),
-      reason: z.string().trim().max(120).optional(),
+      values: z.array(valueInput).max(20).default([]),
       operator: z.string().trim().max(120).optional(),
     })
     .strict(),
@@ -128,7 +125,7 @@ export const addJobRejects = defineTool({
 
     const card = await ctx.api.addJobRejects(ctx.delegation, organisationId, input.job_card_id, {
       quantity: input.quantity,
-      reason: input.reason,
+      values: input.values,
       operator: input.operator,
     });
 

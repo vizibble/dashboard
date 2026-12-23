@@ -70,7 +70,7 @@ export async function resolveScope(organisationId: string, scope: Scope) {
   ]);
 
   if (deviceIds.length !== new Set(scope.device_ids).size) {
-    throw new ApiError(400, 'One or more machines were not found.');
+    throw new ApiError(400, 'One or more devices were not found.');
   }
   if (locationIds.length !== new Set(scope.location_ids).size) {
     throw new ApiError(400, 'One or more locations were not found.');

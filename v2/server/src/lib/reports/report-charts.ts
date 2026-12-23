@@ -93,7 +93,7 @@ function chartOption({ type, result, timezone, color, decimals }: ChartInput): e
       },
     },
     series: result.series.map((series) => ({
-      name: series.device_name ?? result.metric?.label ?? 'All machines',
+      name: series.device_name ?? result.metric?.label ?? 'All devices',
       type: type === 'bar' ? 'bar' : 'line',
       data: series.points.map((point) => (typeof point.value === 'number' ? point.value : null)),
       showSymbol: false,

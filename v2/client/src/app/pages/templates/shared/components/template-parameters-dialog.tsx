@@ -50,7 +50,7 @@ export function TemplateParametersDialog() {
 
             {removedCount > 0 && template.device_count > 0 && (
               <p className="text-muted-foreground rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
-                Removing {pluralise(removedCount, 'field')} will stop associated machines from accepting those
+                Removing {pluralise(removedCount, 'field')} will stop associated devices from accepting those
                 values. Past values will remain available.
               </p>
             )}

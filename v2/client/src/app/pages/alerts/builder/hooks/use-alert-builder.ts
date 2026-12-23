@@ -73,7 +73,7 @@ export function useAlertBuilder(initialDraft: AlertDraft, alertId: string | unde
 
   const leaveGuard = useLeaveGuard(isDirty);
 
-  const { data: metrics = [] } = useAlertMetrics(draft.sources);
+  const { data: metrics } = useAlertMetrics(draft.sources);
 
   const suggestedName = suggestAlertName(
     draft,

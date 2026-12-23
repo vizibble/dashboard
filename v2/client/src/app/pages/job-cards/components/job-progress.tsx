@@ -1,8 +1,8 @@
+import type { DeviceNow } from '@/app/pages/job-cards/shared/lib/device-now';
 import { formatCount } from '@/app/pages/job-cards/shared/lib/job';
-import type { MachineNow } from '@/app/pages/job-cards/shared/lib/machine';
 
 /** Reached is good news; anything else that needs a person is amber. */
-function fillColour({ reached, needsAction }: MachineNow) {
+function fillColour({ reached, needsAction }: DeviceNow) {
   if (reached) {
     return 'bg-tint-green';
   }
@@ -14,13 +14,13 @@ function fillColour({ reached, needsAction }: MachineNow) {
  * Fills its (relative) parent from the left as the job nears its target. The numbers are in
  * `JobCount`, so this layer is hidden from screen readers.
  */
-export function JobFill({ machine }: { machine: MachineNow }) {
-  const { job, made, target, needsAction } = machine;
+export function JobFill({ device }: { device: DeviceNow }) {
+  const { job, made, target, needsAction } = device;
 
   // Running with no job: everything made now is unaccounted for, so the whole tile is lit.
   const share = job ? Math.min(1, target > 0 ? (made ?? 0) / target : 0) : Number(needsAction);
 
-  const colour = fillColour(machine);
+  const colour = fillColour(device);
 
   return (
     <span aria-hidden="true" className="absolute inset-0">
@@ -35,7 +35,7 @@ export function JobFill({ machine }: { machine: MachineNow }) {
 }
 
 /** Made against the target; only the count when there is no target. */
-export function JobCount({ machine: { made, target } }: { machine: MachineNow }) {
+export function JobCount({ device: { made, target } }: { device: DeviceNow }) {
   return (
     <p className="relative flex flex-wrap items-baseline justify-between gap-x-2 tabular-nums">
       <span className="whitespace-nowrap">

@@ -2,9 +2,11 @@ import { useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useCreateParameter } from '@/app/pages/templates/shared/hooks/use-template-mutations';
+import { useFetchParameters } from '@/app/pages/templates/shared/hooks/use-template-queries';
 import {
   isMetricDataType,
   isValidParameterKey,
+  NO_RULES,
   parameterFromDefinition,
   toParameterKey,
 } from '@/app/pages/templates/shared/lib/parameters';
@@ -38,6 +40,10 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
   const [dataType, setDataTypeState] = useState<MetricDataType>('number');
 
   const [isCounter, setCounter] = useState(false);
+
+  const [rules, setRules] = useState(NO_RULES);
+
+  const { data: catalogue = [] } = useFetchParameters(organisation.id);
 
   const [kind, setKindState] = useState<ParameterKind>('reading');
 
@@ -98,6 +104,10 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
         unit: kind === 'reading' ? unit.trim() || null : null,
         is_counter: kind === 'reading' && isCounter && (dataType === 'number' || dataType === 'integer'),
         formula: kind === 'calculated' ? formula.trim() : null,
+        recorded_on: kind === 'context' ? rules.recorded_on : 'device',
+        uses_list: kind === 'context' && dataType === 'string' && rules.uses_list,
+        starts_job: kind === 'context' && rules.starts_job,
+        filled_by: kind === 'context' ? rules.filled_by : null,
       });
 
       toast({ variant: 'success', title: 'Field added' });
@@ -120,6 +130,9 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
     setDataType,
     isCounter,
     setCounter,
+    rules,
+    setRules,
+    catalogue,
     formula,
     setFormula,
     error,

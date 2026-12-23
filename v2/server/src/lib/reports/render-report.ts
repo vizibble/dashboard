@@ -32,7 +32,7 @@ type RenderedReport = {
 };
 
 type RenderOptions = {
-  /** Preview mode: charts as data URIs and blocks tagged for click-to-select. */
+  /** Preview mode: charts as data URIs. */
   preview?: boolean;
   now?: Date;
 };
@@ -141,7 +141,6 @@ export async function renderReport(
     data,
     chartSources,
     manageUrl,
-    markBlocks: preview,
   });
 
   return { subject: resolve(definition.subject), html, text, attachments, manageUrl, window, warnings };

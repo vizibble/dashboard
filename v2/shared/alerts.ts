@@ -10,7 +10,10 @@ export const alertFrequencies = ['instant', 'hourly', 'daily', 'weekly'] as cons
 /** What is compared with the limit: the newest reading, or a summary of the period. */
 export const alertCalculations = ['latest', 'avg', 'min', 'max', 'sum'] as const;
 
-export const alertOperators = ['above', 'at_or_above', 'below', 'at_or_below'] as const;
+export const alertLimitOperators = ['above', 'at_or_above', 'below', 'at_or_below'] as const;
+
+/** `changed` watches a job detail (item, operator…) for a new value; the others compare a reading with a limit. */
+export const alertOperators = [...alertLimitOperators, 'changed'] as const;
 
 export const alertStatuses = ['ok', 'firing'] as const;
 
@@ -19,6 +22,7 @@ export const alertEventKinds = ['triggered', 'resolved'] as const;
 export type AlertFrequency = (typeof alertFrequencies)[number];
 export type AlertCalculation = (typeof alertCalculations)[number];
 export type AlertOperator = (typeof alertOperators)[number];
+export type AlertLimitOperator = (typeof alertLimitOperators)[number];
 export type AlertEventKind = (typeof alertEventKinds)[number];
 
 export const MAX_ALERT_RECIPIENTS = 50;
@@ -29,7 +33,7 @@ export function defaultCalculation(frequency: AlertFrequency): AlertCalculation 
 }
 
 /** Whether `value` meets the condition. The single definition used by every check. */
-export function meetsCondition(value: number, operator: AlertOperator, threshold: number) {
+export function meetsCondition(value: number, operator: AlertLimitOperator, threshold: number) {
   switch (operator) {
     case 'above':
       return value > threshold;
@@ -43,10 +47,10 @@ export function meetsCondition(value: number, operator: AlertOperator, threshold
 }
 
 /**
- * What the system itself measures about a machine, watched like a reading: the minutes since it
+ * What the system itself measures about a device, watched like a reading: the minutes since it
  * last sent data, or since it stopped (by its template's running rule). Counted within the shift.
  */
-export const machineStateMetrics = [
+export const deviceStateMetrics = [
   { key: 'minutes_without_data', label: 'Minutes without data' },
   { key: 'minutes_stopped', label: 'Minutes stopped' },
 ].map((metric) => ({
@@ -57,8 +61,8 @@ export const machineStateMetrics = [
   is_counter: false,
 }));
 
-export const machineStateMetric = (key: string | null) =>
-  machineStateMetrics.find((metric) => metric.key === key);
+export const deviceStateMetric = (key: string | null) =>
+  deviceStateMetrics.find((metric) => metric.key === key);
 
 // Input
 
@@ -70,7 +74,7 @@ const sourceSchema = z
   })
   .strict()
   .refine((value) => [value.device_id, value.location_id, value.template_id].filter(Boolean).length === 1, {
-    message: 'Each source is exactly one machine, location or template',
+    message: 'Each source is exactly one device, location or template',
   });
 
 const recipientsSchema = z
@@ -87,19 +91,37 @@ const ruleFields = {
   sources: z.array(sourceSchema).max(50),
   metric_key: metricKeySchema,
   operator: z.enum(alertOperators),
-  threshold: z.number().finite(),
+  /** Null for `changed`, which has no limit. */
+  threshold: z.number().finite().nullable(),
   frequency: z.enum(alertFrequencies),
   calculation: z.enum(alertCalculations),
 };
 
-type RuleShape = { frequency: AlertFrequency; calculation: AlertCalculation };
+type RuleShape = {
+  operator: AlertOperator;
+  threshold: number | null;
+  frequency: AlertFrequency;
+  calculation: AlertCalculation;
+};
 
-/** An instant alert reads the newest value; an alert checked per period summarises that period. */
+/**
+ * A limit goes with every operator but `changed`, which is always instant. An instant alert reads the
+ * newest value; an alert checked per period summarises that period.
+ */
 function refineRule<T extends RuleShape, I>(schema: z.ZodType<T, I>) {
-  return schema.refine((value) => (value.frequency === 'instant') === (value.calculation === 'latest'), {
-    message: 'Instant alerts use the latest reading; other alerts use a summary of the period',
-    path: ['calculation'],
-  });
+  return schema
+    .refine((value) => (value.operator === 'changed') === (value.threshold === null), {
+      message: 'Enter a limit',
+      path: ['threshold'],
+    })
+    .refine((value) => value.operator !== 'changed' || value.frequency === 'instant', {
+      message: 'Alerts on a change are always instant',
+      path: ['frequency'],
+    })
+    .refine((value) => (value.frequency === 'instant') === (value.calculation === 'latest'), {
+      message: 'Instant alerts use the latest reading; other alerts use a summary of the period',
+      path: ['calculation'],
+    });
 }
 
 export const alertInputSchema = refineRule(
@@ -109,6 +131,7 @@ export const alertInputSchema = refineRule(
       enabled: ruleFields.enabled.default(true),
       sources: ruleFields.sources.default([]),
       operator: ruleFields.operator.default('above'),
+      threshold: ruleFields.threshold.default(null),
       frequency: ruleFields.frequency.default('instant'),
       calculation: ruleFields.calculation.default('latest'),
       recipients: recipientsSchema.default([]),
@@ -142,6 +165,8 @@ export const alertEventSchema = z.object({
   device_id: z.string().nullable(),
   device_name: z.string(),
   value: z.number().nullable(),
+  /** The new value of a watched job detail. */
+  text: z.string().nullable(),
   threshold: z.number().nullable(),
   /** The finished hour, day or week a periodic alert judged. */
   period_from: z.coerce.date().nullable(),
@@ -156,7 +181,7 @@ export const alertSummarySchema = z.object({
   enabled: z.boolean(),
   metric_key: z.string(),
   operator: z.enum(alertOperators),
-  threshold: z.number(),
+  threshold: z.number().nullable(),
   frequency: z.enum(alertFrequencies),
   calculation: z.enum(alertCalculations),
   recipient_count: z.number(),
@@ -187,6 +212,7 @@ export const alertPreviewSchema = z.object({
       device_id: z.string(),
       device_name: z.string(),
       value: z.number().nullable(),
+      text: z.string().nullable(),
       meets_condition: z.boolean(),
     }),
   ),
@@ -199,7 +225,7 @@ export type AlertPreview = z.infer<typeof alertPreviewSchema>;
 
 // Wording
 
-const OPERATOR_WORDS: Record<AlertOperator, string> = {
+const OPERATOR_WORDS: Record<AlertLimitOperator, string> = {
   above: 'is above',
   at_or_above: 'is at or above',
   below: 'is below',
@@ -225,14 +251,18 @@ type DescribedRule = Pick<AlertSummary, 'operator' | 'threshold' | 'frequency' |
 
 /**
  * "Daily average Oven temperature is above 200 °C": the one way a rule is described, in the
- * app, in emails and to AI channels.
+ * app, in emails and to AI channels. A change reads "Item changes".
  */
 export function describeAlertCondition(rule: DescribedRule, metric: { label: string; unit: string | null }) {
   const unit = metric.unit ? ` ${metric.unit}` : '';
 
   const prefix = `${FREQUENCY_WORDS[rule.frequency]}${CALCULATION_WORDS[rule.calculation]}`;
 
-  const subject = `${prefix}${metric.label}`;
+  const text = `${prefix}${metric.label}`;
 
-  return `${subject.charAt(0).toUpperCase()}${subject.slice(1)} ${OPERATOR_WORDS[rule.operator]} ${rule.threshold}${unit}`;
+  const subject = `${text.charAt(0).toUpperCase()}${text.slice(1)}`;
+
+  return rule.operator === 'changed'
+    ? `${subject} changes`
+    : `${subject} ${OPERATOR_WORDS[rule.operator]} ${rule.threshold}${unit}`;
 }

@@ -5,7 +5,7 @@ import type { WidgetViewProps } from '@/app/pages/dashboards/shared/widgets/type
 
 type Row = { reason: string; amount: number };
 
-/** The same reason across machines added up, biggest first. */
+/** The same reason across devices added up, biggest first. */
 function topReasons(rows: Row[]) {
   const totals = new Map<string, number>();
 
@@ -45,7 +45,7 @@ function Bars({ title, rows, format }: { title: string; rows: Row[]; format: (am
   );
 }
 
-/** Where time and pieces are being lost, over the widget's machines and period. */
+/** Where time and pieces are being lost, over the widget's devices and period. */
 export function LossesWidget({ result }: WidgetViewProps) {
   const { rows, isPending, error } = useWidgetActivities(result);
 

@@ -1,0 +1,309 @@
+import { PlusIcon, TrashIcon } from '@phosphor-icons/react';
+import {
+  MAX_SHIFTS,
+  shiftHours,
+  type OrganisationSettingsFields,
+  type Shift,
+} from '@vizibble/shared/organisation';
+import { useState } from 'react';
+import { Controller, useFieldArray, useWatch, type UseFormReturn } from 'react-hook-form';
+
+import { ShiftTimeline, shiftTint } from '@/app/pages/shifts-and-lists/components/shift-timeline';
+import {
+  coveredHours,
+  formatHours,
+  nextShift,
+  presetAnchor,
+  SHIFT_PRESETS,
+} from '@/app/pages/shifts-and-lists/shared/lib/shifts';
+import { ConfirmDialog } from '@/app/shared/components/feedback/confirm-dialog';
+import { Button } from '@/app/shared/components/ui/button';
+import { Field, FieldError, FieldLabel } from '@/app/shared/components/ui/field';
+import { Input } from '@/app/shared/components/ui/input';
+import { TimePicker } from '@/app/shared/components/ui/time-picker';
+import { cn } from '@/app/shared/utils/cn';
+import { to12Hour } from '@/app/shared/utils/time/clock';
+
+type ShiftsFieldsetProps = {
+  form: UseFormReturn<OrganisationSettingsFields>;
+  disabled: boolean;
+};
+
+const DAY_START_CHOICES = ['06:00', '08:00'];
+
+const GRID = 'sm:grid-cols-[minmax(0,1fr)_10rem_10rem_7rem_2rem]';
+
+export function ShiftsFieldset({ form, disabled }: ShiftsFieldsetProps) {
+  const {
+    control,
+    register,
+    setValue,
+    formState: { errors },
+  } = form;
+
+  const { fields, append, remove, replace } = useFieldArray({
+    control,
+    name: 'shifts',
+  });
+
+  const shifts = useWatch({ control, name: 'shifts' });
+
+  const dayStart = useWatch({ control, name: 'day_start' });
+
+  const [confirmClear, setConfirmClear] = useState(false);
+
+  const covered = coveredHours(shifts);
+
+  const applyPreset = (preset: Shift[]) => {
+    replace(preset);
+
+    const start = preset[0]?.start;
+
+    if (start && dayStart !== start) {
+      setValue('day_start', start, {
+        shouldDirty: true,
+        shouldValidate: true,
+      });
+    }
+  };
+
+  return (
+    <>
+      <Field className="gap-2">
+        <FieldLabel htmlFor="settings-day-start">Production day starts at</FieldLabel>
+
+        <div className="flex flex-wrap items-center gap-2">
+          <Controller
+            control={control}
+            name="day_start"
+            render={({ field }) => (
+              <TimePicker
+                id="settings-day-start"
+                className="w-40"
+                value={field.value}
+                onChange={field.onChange}
+                onBlur={field.onBlur}
+                disabled={disabled}
+                invalid={Boolean(errors.day_start)}
+              />
+            )}
+          />
+
+          <div className="flex flex-wrap gap-1" role="group" aria-label="Common start times">
+            {DAY_START_CHOICES.map((choice) => (
+              <Button
+                key={choice}
+                type="button"
+                variant={dayStart === choice ? 'secondary' : 'ghost'}
+                aria-pressed={dayStart === choice}
+                disabled={disabled}
+                className="tabular-nums"
+                onClick={() =>
+                  setValue('day_start', choice, {
+                    shouldDirty: true,
+                    shouldValidate: true,
+                  })
+                }
+              >
+                {to12Hour(choice)}
+              </Button>
+            ))}
+          </div>
+        </div>
+        {errors.day_start && <FieldError>{errors.day_start.message}</FieldError>}
+      </Field>
+
+      <fieldset className="space-y-4" disabled={disabled}>
+        <div className="flex flex-wrap items-center justify-between gap-2">
+          <legend className="text-sm font-medium">Factory shifts</legend>
+
+          <div className="flex flex-wrap items-center gap-2">
+            {fields.length > 0 && (
+              <span className="text-muted-foreground text-sm tabular-nums">
+                {formatHours(covered)} of 24 h covered
+              </span>
+            )}
+            {!disabled && (
+              <Button
+                type="button"
+                size="sm"
+                disabled={fields.length >= MAX_SHIFTS}
+                onClick={() => append(nextShift(shifts, dayStart))}
+              >
+                <PlusIcon aria-hidden="true" /> Add shift
+              </Button>
+            )}
+          </div>
+        </div>
+
+        {fields.length === 0 ? (
+          <div className="grid gap-3 sm:grid-cols-3">
+            {SHIFT_PRESETS.map((preset) => {
+              const preview = preset.build(presetAnchor(dayStart));
+
+              return (
+                <button
+                  key={preset.id}
+                  type="button"
+                  disabled={disabled}
+                  onClick={() => applyPreset(preview)}
+                  className="bg-card hover:border-primary focus-visible:ring-ring cursor-pointer rounded-xl border p-4 text-left transition-colors focus-visible:ring-2 focus-visible:outline-none disabled:pointer-events-none disabled:opacity-50"
+                >
+                  <span className="block text-sm font-medium">{preset.label}</span>
+                  <span className="text-muted-foreground mt-1 mb-4 block text-xs">{preset.description}</span>
+                  <ShiftTimeline compact shifts={preview} dayStart={presetAnchor(dayStart)} />
+                </button>
+              );
+            })}
+          </div>
+        ) : (
+          <div className="space-y-4">
+            <ShiftTimeline shifts={shifts} dayStart={dayStart} />
+            <div
+              aria-hidden="true"
+              className={cn(
+                'text-muted-foreground hidden items-center gap-2 px-2 text-xs font-medium sm:grid',
+                GRID,
+              )}
+            >
+              <span>Shift name</span>
+              <span>Starts at</span>
+              <span>Ends at</span>
+              <span>Duration</span>
+              <span />
+            </div>
+
+            <ul className="space-y-2">
+              {fields.map((field, index) => {
+                const shift = shifts[index];
+
+                const shiftErrors = errors.shifts?.[index];
+
+                const valid = shift !== undefined && shift.start !== shift.end;
+
+                const overnight = valid && shift.end < shift.start;
+
+                return (
+                  <li
+                    key={field.id}
+                    className={cn(
+                      'bg-muted/50 sm:bg-muted/30 grid grid-cols-2 items-start gap-3 rounded-lg border p-3 sm:items-center sm:gap-2 sm:border-0 sm:p-2',
+                      GRID,
+                    )}
+                  >
+                    <div className="col-span-2 space-y-1 sm:col-span-1">
+                      <span className="text-muted-foreground text-xs font-medium sm:hidden">Shift name</span>
+                      <div className="flex items-center gap-3">
+                        <span
+                          aria-hidden="true"
+                          className={cn(
+                            'h-9 w-0 shrink-0 rounded-full border-l-4 border-current',
+                            shiftTint(index),
+                          )}
+                        />
+                        <Input
+                          aria-label={`Shift ${index + 1} name`}
+                          placeholder="e.g. Morning"
+                          disabled={disabled}
+                          aria-invalid={Boolean(shiftErrors?.name)}
+                          {...register(`shifts.${index}.name`)}
+                        />
+                      </div>
+                      {shiftErrors?.name && <FieldError>{shiftErrors.name.message}</FieldError>}
+                    </div>
+
+                    <div className="space-y-1">
+                      <span className="text-muted-foreground text-xs font-medium sm:hidden">Starts at</span>
+                      <Controller
+                        control={control}
+                        name={`shifts.${index}.start`}
+                        render={({ field }) => (
+                          <TimePicker
+                            aria-label={`Shift ${index + 1} start`}
+                            value={field.value}
+                            onChange={field.onChange}
+                            onBlur={field.onBlur}
+                            disabled={disabled}
+                            invalid={Boolean(shiftErrors?.start)}
+                          />
+                        )}
+                      />
+                      {shiftErrors?.start && <FieldError>{shiftErrors.start.message}</FieldError>}
+                    </div>
+
+                    <div className="space-y-1">
+                      <span className="text-muted-foreground text-xs font-medium sm:hidden">Ends at</span>
+                      <Controller
+                        control={control}
+                        name={`shifts.${index}.end`}
+                        render={({ field }) => (
+                          <TimePicker
+                            aria-label={`Shift ${index + 1} end`}
+                            value={field.value}
+                            onChange={field.onChange}
+                            onBlur={field.onBlur}
+                            disabled={disabled}
+                            invalid={Boolean(shiftErrors?.end)}
+                          />
+                        )}
+                      />
+                      {shiftErrors?.end && <FieldError>{shiftErrors.end.message}</FieldError>}
+                    </div>
+
+                    <div className="text-muted-foreground flex h-9 items-center gap-1 text-xs tabular-nums">
+                      <span>{valid ? formatHours(shiftHours(shift)) : '—'}</span>
+                      {overnight && <span>overnight</span>}
+                    </div>
+
+                    <Button
+                      type="button"
+                      variant="ghost"
+                      size="icon-sm"
+                      disabled={disabled}
+                      className="text-muted-foreground hover:text-destructive justify-self-end sm:justify-self-center"
+                      aria-label={`Remove shift ${shift?.name || index + 1}`}
+                      onClick={() => remove(index)}
+                    >
+                      <TrashIcon aria-hidden="true" />
+                    </Button>
+                  </li>
+                );
+              })}
+            </ul>
+          </div>
+        )}
+
+        {fields.length >= MAX_SHIFTS && (
+          <p className="text-muted-foreground text-xs">Maximum of {MAX_SHIFTS} shifts reached.</p>
+        )}
+
+        {fields.length > 0 && !disabled && (
+          <Button
+            type="button"
+            variant="ghost"
+            size="sm"
+            className="text-muted-foreground"
+            onClick={() => setConfirmClear(true)}
+          >
+            Clear shifts
+          </Button>
+        )}
+
+        {errors.shifts?.root && <FieldError>{errors.shifts.root.message}</FieldError>}
+        {errors.shifts?.message && <FieldError>{errors.shifts.message}</FieldError>}
+      </fieldset>
+      <ConfirmDialog
+        open={confirmClear}
+        onClose={() => setConfirmClear(false)}
+        onConfirm={() => {
+          replace([]);
+          setConfirmClear(false);
+        }}
+        title="Clear all shifts?"
+        description="Every shift will be removed. Nothing changes until you save."
+        confirmLabel="Clear shifts"
+        destructive
+      />
+    </>
+  );
+}

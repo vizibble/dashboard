@@ -1,17 +1,15 @@
 import type { Icon } from '@phosphor-icons/react';
 import {
   BellIcon,
+  BuildingsIcon,
+  ClipboardTextIcon,
   CubeIcon,
-  FactoryIcon,
   FileTextIcon,
-  GearIcon,
   ListChecksIcon,
   MapPinIcon,
-  PlugsConnectedIcon,
   SquaresFourIcon,
   StackIcon,
   UserCircleIcon,
-  UsersIcon,
 } from '@phosphor-icons/react';
 import type { Permissions } from '@vizibble/shared/permissions';
 
@@ -43,7 +41,7 @@ export const MAIN_NAV_ITEMS = [
   {
     id: 'devices',
     group: 'monitor',
-    label: 'Machines',
+    label: 'Devices',
     path: '/devices',
     icon: CubeIcon,
     permission: { device: ['read'] },
@@ -51,9 +49,9 @@ export const MAIN_NAV_ITEMS = [
   {
     id: 'job-cards',
     group: 'monitor',
-    label: 'Shop floor',
+    label: 'Jobs',
     path: '/job-cards',
-    icon: FactoryIcon,
+    icon: ClipboardTextIcon,
     permission: { context: ['read'] },
   },
   {
@@ -89,47 +87,26 @@ export const MAIN_NAV_ITEMS = [
     permission: { template: ['read'] },
   },
   {
-    id: 'production-setup',
+    id: 'shifts-and-lists',
     group: 'setup',
-    label: 'Production setup',
-    path: '/production-setup',
+    label: 'Shifts and lists',
+    path: '/shifts-and-lists',
     icon: ListChecksIcon,
     permission: { production: ['read'] },
   },
 ] as const satisfies readonly NavItem[];
 
-type SettingsLink = { path: string; label: string; icon: Icon; permission?: Permissions };
-
-/** Settings pages for the top-bar menu and the settings sidebar: personal first, then the organisation's. */
-const SETTINGS_GROUPS: { label: string; links: SettingsLink[] }[] = [
+/** Settings pages for the top-bar menu: the person's own first, then the whole team's. */
+export const SETTINGS_NAV_ITEMS = [
+  { id: 'account', label: 'My account', path: '/settings/account', icon: UserCircleIcon },
   {
-    label: 'You',
-    links: [
-      { path: '/settings/profile', label: 'Profile', icon: UserCircleIcon },
-      { path: '/settings/integrations', label: 'AI & WhatsApp', icon: PlugsConnectedIcon },
-    ],
-  },
-  {
+    id: 'organisation',
     label: 'Organisation',
-    links: [
-      {
-        path: '/settings/organisation',
-        label: 'Organisation',
-        icon: GearIcon,
-        permission: { settings: ['read'] },
-      },
-      { path: '/settings/members', label: 'Members', icon: UsersIcon },
-    ],
+    path: '/settings/organisation',
+    icon: BuildingsIcon,
+    permission: { settings: ['read'] },
   },
-];
-
-/** Settings groups with the pages this member may not open removed. */
-export function visibleSettingsGroups(can: Can) {
-  return SETTINGS_GROUPS.map((group) => ({
-    ...group,
-    links: group.links.filter((link) => !link.permission || can(link.permission)),
-  })).filter((group) => group.links.length > 0);
-}
+] as const satisfies readonly NavItem[];
 
 /** Filters nav items down to those the current member may open. */
 export function visibleNavItems(items: readonly NavItem[], can: Can): NavItem[] {

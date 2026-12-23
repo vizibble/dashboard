@@ -37,7 +37,7 @@ export function NoDashboards({ canCreate, onCreate }: { canCreate: boolean; onCr
         title="No dashboards yet"
         description={
           canCreate
-            ? 'Create a dashboard to bring your machine readings together in one place.'
+            ? 'Create a dashboard to bring your device readings together in one place.'
             : 'No dashboards have been shared with you yet. Ask an administrator for access.'
         }
         action={
@@ -59,9 +59,7 @@ export function EmptyDashboard({ canEdit, onAddWidget }: { canEdit: boolean; onA
       <EmptyState
         title="This dashboard is empty"
         description={
-          canEdit
-            ? 'Add a widget to start charting your machine readings.'
-            : 'No widgets have been added yet.'
+          canEdit ? 'Add a widget to start charting your device readings.' : 'No widgets have been added yet.'
         }
         action={
           canEdit ? (

@@ -44,7 +44,6 @@ export function LocationsTreePage() {
     <PageContainer>
       <PageHeader
         title="Locations"
-        description="Sites, buildings and areas where your machines are installed."
         actions={
           can.create && (
             <Button size="sm" onClick={() => openCreate()}>
@@ -74,7 +73,6 @@ export function LocationsTreePage() {
           onClearQuery={() => setSearch('')}
           empty={{
             title: 'No locations yet',
-            description: 'Create your first location.',
             action: can.create && (
               <Button onClick={() => openCreate()}>
                 <PlusIcon aria-hidden="true" />

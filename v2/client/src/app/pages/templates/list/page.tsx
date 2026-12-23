@@ -16,6 +16,29 @@ import { useTextFilter } from '@/app/shared/hooks/use-text-filter';
 
 const getSearchText = (template: TemplateSummary) => [template.name, template.description];
 
+/** Same columns as TemplatesTable, so nothing moves when the templates arrive. */
+const SKELETON_COLUMNS = [
+  { id: 'name', header: 'Template', skeletonClassName: 'w-36' },
+  {
+    id: 'devices',
+    header: 'Devices',
+    className: 'w-24 text-right',
+    skeletonClassName: 'w-6 ml-auto',
+  },
+  {
+    id: 'parameters',
+    header: 'Fields',
+    className: 'w-28 text-right max-sm:hidden',
+    skeletonClassName: 'w-6 ml-auto',
+  },
+  {
+    id: 'actions',
+    header: <span className="sr-only">Actions</span>,
+    className: 'w-14 text-right',
+    skeletonClassName: 'w-6 ml-auto',
+  },
+];
+
 export function TemplatesListPage() {
   const { organisation } = useOrganisationContext();
 
@@ -35,22 +58,11 @@ export function TemplatesListPage() {
     filtered: visibleTemplates,
   } = useTextFilter(templates, getSearchText);
 
-  const templateSkeletonColumns = [
-    { id: 'name', header: 'Name', skeletonClassName: 'w-36' },
-    { id: 'description', header: 'Description', skeletonClassName: 'w-64' },
-    {
-      id: 'actions',
-      header: <span className="sr-only">Actions</span>,
-      className: 'w-14 text-right',
-      skeletonClassName: 'w-6 ml-auto',
-    },
-  ];
-
   return (
     <PageContainer>
       <PageHeader
         title="Templates"
-        description="One template for each type of machine."
+        description="One template for each type of device."
         actions={
           can.create && (
             <Button size="sm" onClick={openCreate}>
@@ -74,14 +86,14 @@ export function TemplatesListPage() {
           isError={isError}
           isFetching={isFetching}
           onRetry={() => void refetch()}
-          skeleton={<TableSkeleton columns={templateSkeletonColumns} rowCount={5} />}
+          skeleton={<TableSkeleton columns={SKELETON_COLUMNS} rowCount={5} />}
           total={templates.length}
           shown={visibleTemplates.length}
           query={search}
           onClearQuery={() => setSearch('')}
           empty={{
             title: 'No templates yet',
-            description: 'A template lists what a type of machine sends and what your team fills in.',
+            description: 'A template lists what a type of device sends and what your team fills in.',
             action: can.create && (
               <Button onClick={openCreate}>
                 <PlusIcon /> Create template

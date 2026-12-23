@@ -9,7 +9,7 @@ export function RuleState({ isPending, error }: { isPending: boolean; error: unk
 
   return (
     <div className="text-muted-foreground flex h-full items-center justify-center p-4 text-center text-sm">
-      {error ? getErrorMessage(error) : 'Set a running rule on the machine template to see this.'}
+      {error ? getErrorMessage(error) : 'Set a running rule on the device template to see this.'}
     </div>
   );
 }

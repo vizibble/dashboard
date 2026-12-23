@@ -1,8 +1,8 @@
 import { MAX_REPORT_RECIPIENTS, type RecipientKind } from '@vizibble/shared/reports';
 import { useState } from 'react';
 
-import { useFetchMembers } from '@/app/pages/(organisation)/members/hooks/use-member-queries';
 import type { ReportBuilder } from '@/app/pages/reports/builder/hooks/use-report-builder';
+import { useFetchMembers } from '@/app/pages/settings/organisation/hooks/use-member-queries';
 import { EmailChipsField } from '@/app/shared/components/builder/email-chips-field';
 import { Button } from '@/app/shared/components/ui/button';
 

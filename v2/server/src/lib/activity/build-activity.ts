@@ -188,17 +188,11 @@ export function buildActivity(input: ActivityInput): Omit<Activity, 'has_rule' |
 
   const losses = new Map<string, number>();
 
-  // Minutes stopped for a planned reason don't count against availability.
-  let plannedStopMinutes = 0;
-
   for (const minute of planned) {
     if (minute.state !== 'running') {
-      const stop = stopAt(minute.at);
-
-      const reason = stop?.reason ?? 'No reason';
+      const reason = stopAt(minute.at)?.reason ?? 'No reason';
 
       losses.set(reason, (losses.get(reason) ?? 0) + 60);
-      plannedStopMinutes += stop?.planned ? 1 : 0;
     }
   }
 
@@ -216,7 +210,7 @@ export function buildActivity(input: ActivityInput): Omit<Activity, 'has_rule' |
   // Performance only counts minutes that have an ideal rate.
   const rated = plannedRunning.filter((minute) => minute.ideal !== null);
 
-  const availability = ratio(plannedRunning.length, planned.length - plannedStopMinutes);
+  const availability = ratio(plannedRunning.length, planned.length);
 
   const performance = isCounter
     ? ratio(

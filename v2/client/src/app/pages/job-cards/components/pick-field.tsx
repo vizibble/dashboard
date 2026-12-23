@@ -2,6 +2,8 @@ import { CaretUpDownIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
+import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { useListOptions } from '@/app/pages/shifts-and-lists/shared/hooks/use-lists';
 import { Button } from '@/app/shared/components/ui/button';
 import {
   Command,
@@ -12,20 +14,24 @@ import {
 } from '@/app/shared/components/ui/command';
 import { Popover, PopoverContent, PopoverTrigger } from '@/app/shared/components/ui/popover';
 
-/** Picks a name from a searchable list. */
+/** Picks a name from the organisation's list for `listKey`. */
 export function PickField({
   id,
   label,
+  listKey,
   value,
-  options,
   onChange,
 }: {
   id: string;
   label: string;
   value: string;
-  options: string[];
+  listKey: string;
   onChange: (value: string) => void;
 }) {
+  const { organisation } = useOrganisationContext();
+
+  const options = useListOptions(organisation.id, listKey);
+
   const [open, setOpen] = useState(false);
 
   const choose = (next: string) => {
@@ -49,15 +55,15 @@ export function PickField({
           <CommandList>
             <CommandEmpty>
               Not in the list. Add it in{' '}
-              <Link to="/production-setup" className="text-primary underline underline-offset-4">
-                Production setup
+              <Link to="/shifts-and-lists" className="text-primary underline underline-offset-4">
+                Shifts and lists
               </Link>
               .
             </CommandEmpty>
             {value && <CommandItem onSelect={() => choose('')}>Clear</CommandItem>}
-            {options.map((option) => (
-              <CommandItem key={option} value={option} onSelect={() => choose(option)}>
-                {option}
+            {options.map(({ id: optionId, name }) => (
+              <CommandItem key={optionId} value={name} onSelect={() => choose(name)}>
+                {name}
               </CommandItem>
             ))}
           </CommandList>

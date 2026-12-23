@@ -7,7 +7,7 @@ const LOCATION_TYPES = {
   },
   spot: {
     label: 'Spot',
-    hint: 'Where machines are installed',
+    hint: 'Where devices are installed',
   },
 } as const;
 

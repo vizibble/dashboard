@@ -603,6 +603,34 @@
       "when": 1798017784995,
       "tag": "0085_drop_old_flags",
       "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798029460092,
+      "tag": "0086_one_list_mechanism",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798029888991,
+      "tag": "0087_key_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798030769919,
+      "tag": "0088_keys_on_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1798032029881,
+      "tag": "0089_device_wording",
+      "breakpoints": true
     }
   ]
 }

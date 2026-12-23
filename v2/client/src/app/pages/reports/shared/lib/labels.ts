@@ -6,6 +6,7 @@ import type {
 } from '@vizibble/shared/reports';
 
 import type { ReportRun, ReportSummary } from '@/app/pages/reports/shared/types';
+import { to12Hour } from '@/app/shared/utils/time/clock';
 
 export const FREQUENCY_LABELS: Record<ReportFrequency, string> = {
   daily: 'Daily',
@@ -82,17 +83,19 @@ function weekdayList(weekdays: readonly number[]) {
   return sorted.map((day) => WEEKDAYS[day].short).join(', ');
 }
 
-/** "Weekly on Mon, Thu at 08:30" */
+/** "Weekly on Mon, Thu at 8:30 AM" */
 export function describeSchedule(
   schedule: Pick<ReportSummary, 'frequency' | 'send_time' | 'weekdays' | 'day_of_month'>,
 ) {
+  const time = to12Hour(schedule.send_time);
+
   switch (schedule.frequency) {
     case 'daily':
-      return `Daily at ${schedule.send_time}`;
+      return `Daily at ${time}`;
     case 'weekly':
-      return `Weekly on ${weekdayList(schedule.weekdays)} at ${schedule.send_time}`;
+      return `Weekly on ${weekdayList(schedule.weekdays)} at ${time}`;
     case 'monthly':
-      return `Monthly on the ${ordinal(schedule.day_of_month ?? 1)} at ${schedule.send_time}`;
+      return `Monthly on the ${ordinal(schedule.day_of_month ?? 1)} at ${time}`;
   }
 }
 

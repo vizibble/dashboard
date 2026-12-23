@@ -4,7 +4,9 @@ import { useState } from 'react';
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { RejectFields } from '@/app/pages/job-cards/components/reject-fields';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
-import { formatCount, machineRejects, operatorsOf } from '@/app/pages/job-cards/shared/lib/job';
+import { useFetchDeviceContext } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
+import { useKeyValues } from '@/app/pages/job-cards/shared/hooks/use-key-values';
+import { deviceRejects, formatCount, operatorsOf } from '@/app/pages/job-cards/shared/lib/job';
 import { DateTimeField } from '@/app/shared/components/forms/date-time-field';
 import { Button } from '@/app/shared/components/ui/button';
 import {
@@ -17,26 +19,20 @@ import {
 } from '@/app/shared/components/ui/dialog';
 import { toast, toastError } from '@/app/shared/hooks/use-toast';
 
-export function RejectDialog({
-  job,
-  reasons,
-  onClose,
-}: {
-  job: JobCard;
-  reasons: string[];
-  onClose: () => void;
-}) {
+export function RejectDialog({ job, onClose }: { job: JobCard; onClose: () => void }) {
   const { organisation } = useOrganisationContext();
 
   const { addReject } = useJobCardMutations(organisation.id);
 
   const [quantity, setQuantity] = useState('');
 
-  const [reason, setReason] = useState('');
+  const { data: context } = useFetchDeviceContext(organisation.id, job.device_id);
+
+  const details = useKeyValues(context?.reject ?? []);
 
   const operators = operatorsOf(job);
 
-  const machine = machineRejects(job);
+  const device = deviceRejects(job);
 
   const [operator, setOperator] = useState(operators.at(-1) ?? '');
 
@@ -50,8 +46,8 @@ export function RejectDialog({
         <DialogHeader>
           <DialogTitle>Add rejection on {job.device_name}</DialogTitle>
           <DialogDescription>
-            {machine > 0
-              ? `Machine counted ${formatCount(machine)}. Say why here; these are not added on top unless they pass that count.`
+            {device > 0
+              ? `Device counted ${formatCount(device)}. Say why here; these are not added on top unless they pass that count.`
               : 'Adds to what is already recorded for this job.'}
           </DialogDescription>
         </DialogHeader>
@@ -59,9 +55,14 @@ export function RejectDialog({
           className="grid gap-4"
           onSubmit={(event) => {
             event.preventDefault();
+            const complete = details.check();
+
             if (!(Number(quantity) > 0)) {
               setQuantityError('Enter how many pieces were rejected.');
 
+              return;
+            }
+            if (!complete) {
               return;
             }
             addReject.mutate(
@@ -69,7 +70,7 @@ export function RejectDialog({
                 id: job.id,
                 values: {
                   quantity: Number(quantity),
-                  reason: reason.trim() || null,
+                  values: details.changes,
                   operator: operators.length > 1 ? operator : null,
                   at: at ?? undefined,
                 },
@@ -89,22 +90,20 @@ export function RejectDialog({
             operator={operator}
             onOperator={setOperator}
             quantity={quantity}
-            reason={reason}
-            reasons={reasons}
+            fields={details.fields}
             onQuantity={(value) => {
               setQuantity(value);
               setQuantityError(null);
             }}
             quantityRequired
             quantityError={quantityError}
-            onReason={setReason}
           />
           <DateTimeField id="reject-time" label="Time of rejection, if not now" value={at} onChange={setAt} />
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={addReject.isPending} onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" loading={addReject.isPending}>
+            <Button type="submit" loading={addReject.isPending} disabled={!context}>
               Add rejection
             </Button>
           </DialogFooter>

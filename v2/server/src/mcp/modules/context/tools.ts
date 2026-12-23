@@ -5,23 +5,26 @@ import { idInput, nameOf, organisationIdInput, resolveOrganisation } from '@/mcp
 
 export const getContext = defineTool({
   name: 'get_context',
-  title: 'Machine context',
+  title: 'Device context',
   description:
-    "A machine's context: each key its template has (operator, item, grade, target, ideal_rate, counts_per_unit…) with its value now, and its changes from 7 days ago, including planned ones (in the future).",
-  input: z.object({ organisation_id: organisationIdInput, device_id: idInput('Machine') }).strict(),
+    "A device's context: each key its template has (operator, item, grade, target, ideal_rate, counts_per_unit…) with its value now, and its changes from 7 days ago, including planned ones (in the future). A required key must be filled in to start a job. `reject` lists what a reject entry asks for.",
+  input: z.object({ organisation_id: organisationIdInput, device_id: idInput('Device') }).strict(),
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
 
     const context = await ctx.api.deviceContext(ctx.delegation, organisationId, input.device_id);
 
     return {
-      current: context.current.map(({ key, label, data_type, value, since }) => ({
+      current: context.current.map(({ key, label, data_type, uses_list, required, value, since }) => ({
         key,
         label,
         type: data_type,
+        uses_list,
+        required,
         value,
         since: since?.toISOString() ?? null,
       })),
+      reject: context.reject.map(({ key, label, required }) => ({ key, label, required })),
       changes: context.changes.slice(0, 50).map((change) => ({
         key: change.key,
         value: change.value,
@@ -34,14 +37,14 @@ export const getContext = defineTool({
 
 export const setContext = defineTool({
   name: 'set_context',
-  title: 'Set machine context',
+  title: 'Set device context',
   access: 'write',
   description:
-    "Sets one or more context keys on a machine, now or at another time: a past time corrects history, a future time plans the change ('Ravi on Loom 3 from 2pm, grade A, target 500'). Keys must be from get_context; null clears a key. Only the keys given change.",
+    "Sets one or more context keys on a device, now or at another time: a past time corrects history, a future time plans the change ('Ravi on Loom 3 from 2pm, grade A, target 500'). Keys must be from get_context; a key with uses_list only takes names from list_pick_lists; null clears a key. Only the keys given change.",
   input: z
     .object({
       organisation_id: organisationIdInput,
-      device_id: idInput('Machine'),
+      device_id: idInput('Device'),
       values: z
         .array(
           z

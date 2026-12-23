@@ -31,7 +31,7 @@ export function TemplatesTable({ templates }: { templates: TemplateSummary[] }) 
     },
     {
       id: 'devices',
-      header: 'Machines',
+      header: 'Devices',
       className: 'w-24 text-right tabular-nums',
       cell: (template) => <CountCell value={template.device_count} />,
     },

@@ -131,7 +131,7 @@ function WidgetEditorForm({ dashboard, editing, onClose }: WidgetEditorFormProps
                         {item.label}
                         {item.symbol ? ` (${item.symbol})` : ''}
                         <span className="text-muted-foreground ml-1 text-xs">
-                          · {pluralise(item.device_count, 'machine')}
+                          · {pluralise(item.device_count, 'device')}
                         </span>
                       </SelectItem>
                     ))}
@@ -139,9 +139,9 @@ function WidgetEditorForm({ dashboard, editing, onClose }: WidgetEditorFormProps
                 </Select>
                 {!isMetricsPending && metrics.length === 0 && (
                   <p className="text-muted-foreground text-xs">
-                    No machines here send readings yet.{' '}
+                    No devices here send readings yet.{' '}
                     <Link to="/devices" className="underline underline-offset-4">
-                      Connect a machine first
+                      Connect a device first
                     </Link>
                     .
                   </p>

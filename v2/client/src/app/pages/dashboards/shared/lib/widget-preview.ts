@@ -50,7 +50,7 @@ function sampleNumber(step: number, device: number, span: { low: number; high: n
   return Math.round((span.low + level * (span.high - span.low)) * 10) / 10;
 }
 
-/** On/off in uneven runs, as a machine would cycle. */
+/** On/off in uneven runs, as a device would cycle. */
 function sampleState(step: number, device: number) {
   return Math.sin((step + device * 11) / 4) + 0.4 * Math.sin(step / 1.7) > -0.2;
 }
@@ -91,7 +91,7 @@ export function previewResult(values: WidgetInput, metric: DiscoveredMetric | un
 
   const devices = Array.from({ length: deviceCount }, (_, index) => ({
     device_id: `sample-${index + 1}`,
-    device_name: deviceCount > 1 ? `Machine ${index + 1}` : (metric?.label ?? 'All machines'),
+    device_name: deviceCount > 1 ? `Device ${index + 1}` : (metric?.label ?? 'All devices'),
   }));
 
   const to = new Date();

@@ -29,7 +29,7 @@ async function assertLeafLocation(organisationId: string, locationId: string) {
     throw new ApiError(400, 'The spot must belong to this organisation.');
   }
   if (location.can_have_children) {
-    throw new ApiError(400, 'Machines can only be assigned to spots.');
+    throw new ApiError(400, 'Devices can only be assigned to spots.');
   }
 }
 
@@ -43,7 +43,7 @@ async function deviceOrThrow(id: string, organisationId: string) {
   const row = await findDeviceQuery(id, organisationId);
 
   if (!row) {
-    throw new ApiError(404, 'Machine not found.');
+    throw new ApiError(404, 'Device not found.');
   }
 
   return row;
@@ -84,7 +84,7 @@ export async function createDeviceController(req: Request, res: Response) {
   });
 
   if (!created) {
-    throw new Error('Failed to create machine');
+    throw new Error('Failed to create device');
   }
 
   return sendData(
@@ -98,7 +98,7 @@ export async function createDeviceController(req: Request, res: Response) {
 export async function getDeviceController(req: Request, res: Response) {
   const organisationId = currentOrganisationId(req);
 
-  const id = uuidParam(req.params.deviceId, 'machine id');
+  const id = uuidParam(req.params.deviceId, 'device id');
 
   const device = await deviceOrThrow(id, organisationId);
 
@@ -108,7 +108,7 @@ export async function getDeviceController(req: Request, res: Response) {
 export async function updateDeviceController(req: Request, res: Response) {
   const organisationId = currentOrganisationId(req);
 
-  const id = uuidParam(req.params.deviceId, 'machine id');
+  const id = uuidParam(req.params.deviceId, 'device id');
 
   const values = parse(updateDeviceSchema, body(req));
 
@@ -136,7 +136,7 @@ export async function updateDeviceController(req: Request, res: Response) {
   const updated = await updateDeviceQuery(id, organisationId, patch);
 
   if (!updated) {
-    throw new ApiError(404, 'Machine not found.');
+    throw new ApiError(404, 'Device not found.');
   }
 
   return sendData(res, await deviceOrThrow(id, organisationId), 200, deviceSchema);
@@ -145,12 +145,12 @@ export async function updateDeviceController(req: Request, res: Response) {
 export async function deleteDeviceController(req: Request, res: Response) {
   const organisationId = currentOrganisationId(req);
 
-  const id = uuidParam(req.params.deviceId, 'machine id');
+  const id = uuidParam(req.params.deviceId, 'device id');
 
   const deleted = await removeDeviceQuery(id, organisationId);
 
   if (!deleted) {
-    throw new ApiError(404, 'Machine not found.');
+    throw new ApiError(404, 'Device not found.');
   }
 
   return res.status(204).send();
@@ -160,7 +160,7 @@ export async function deleteDeviceController(req: Request, res: Response) {
 export async function rotateDeviceKeyController(req: Request, res: Response) {
   const organisationId = currentOrganisationId(req);
 
-  const id = uuidParam(req.params.deviceId, 'machine id');
+  const id = uuidParam(req.params.deviceId, 'device id');
 
   const current = await deviceOrThrow(id, organisationId);
 

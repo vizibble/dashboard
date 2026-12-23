@@ -11,7 +11,7 @@ type SeriesPoint = AnalyticsResult['series'][number]['points'][number];
 const PALETTE = ['var(--chart-1)', 'var(--chart-3)', 'var(--chart-2)', 'var(--chart-4)', 'var(--chart-5)'];
 
 /**
- * Only the readings where the state changes. A machine reporting "Running" every second for a
+ * Only the readings where the state changes. A device reporting "Running" every second for a
  * day is one segment, not 86,400 elements with a tooltip each.
  */
 function stateChanges(points: readonly SeriesPoint[]) {

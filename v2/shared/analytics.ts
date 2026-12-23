@@ -305,7 +305,7 @@ export function buildWidgetQuery(
     aggregation,
     mode: queryMode(widget),
     bucket_size: widget.bucket_size ?? 'auto',
-    // Activity widgets need every machine, whatever was saved.
+    // Activity widgets need every device, whatever was saved.
     split_by_device: ['oee', 'activity', 'breakdown'].includes(widget.type)
       ? true
       : SINGLE_VALUE_TYPES.includes(widget.type)

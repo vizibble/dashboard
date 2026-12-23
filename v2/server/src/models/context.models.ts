@@ -1,18 +1,19 @@
-import { and, asc, desc, eq, gte, isNull, lt, or, sql } from 'drizzle-orm';
+import type { RecordedOn } from '@vizibble/shared/context';
+import { and, asc, desc, eq, gte, inArray, isNull, lt, or, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
-import { deviceContext, parameter, user } from '@/db/schema';
-import { listTemplateParametersOfKindQuery } from '@/models/templates.models';
+import { device, deviceContext, parameter, templateParameter, user } from '@/db/schema';
+import { contextKeyColumns, listTemplateParametersOfKindQuery } from '@/models/templates.models';
 
-/** The keys a device can have: its template's context parameters. */
-export function listDeviceContextKeysQuery(templateId: string) {
-  return listTemplateParametersOfKindQuery(templateId, 'context');
+/** What a template asks its devices for: on the device itself, or on each stop or reject entry. */
+export function listDeviceContextKeysQuery(templateId: string, recordedOn: RecordedOn = 'device') {
+  return listTemplateParametersOfKindQuery(templateId, 'context', recordedOn);
 }
 
-/** Every context parameter the organisation can use. */
-export function listContextCatalogueQuery(organisationId: string) {
+/** Every context key, built-in or the organisation's own. */
+export function listContextKeysQuery(organisationId: string) {
   return db
-    .select({ id: parameter.id, key: parameter.key, label: parameter.label, data_type: parameter.dataType })
+    .select(contextKeyColumns)
     .from(parameter)
     .where(
       and(
@@ -20,7 +21,7 @@ export function listContextCatalogueQuery(organisationId: string) {
         or(isNull(parameter.organizationId), eq(parameter.organizationId, organisationId)),
       ),
     )
-    .orderBy(asc(parameter.label));
+    .orderBy(asc(parameter.position), asc(parameter.label));
 }
 
 // Changes
@@ -81,6 +82,7 @@ const changeColumns = {
   definition_id: deviceContext.parameterId,
   key: parameter.key,
   label: parameter.label,
+  position: parameter.position,
   at: deviceContext.at,
   value_text: deviceContext.valueText,
   value_number: deviceContext.valueNumber,
@@ -97,6 +99,27 @@ export function listContextChangesQuery(deviceId: string, from: Date, to: Date) 
     .leftJoin(user, eq(deviceContext.setBy, user.id))
     .where(and(eq(deviceContext.deviceId, deviceId), gte(deviceContext.at, from), lt(deviceContext.at, to)))
     .orderBy(desc(deviceContext.at));
+}
+
+/** The value one key has now on each of these devices whose template asks for it. */
+export function listContextNowQuery(deviceIds: string[], key: string) {
+  if (deviceIds.length === 0) {
+    return Promise.resolve([]);
+  }
+
+  return db
+    .select({
+      deviceId: device.id,
+      deviceName: device.name,
+      text: sql<string | null>`(select coalesce(c.value_text, c.value_number::text) from device_context c
+        where c.device_id = ${device.id} and c.parameter_id = ${parameter.id} and c.at <= now()
+        order by c.at desc limit 1)`,
+    })
+    .from(device)
+    .innerJoin(templateParameter, eq(templateParameter.templateId, device.templateId))
+    .innerJoin(parameter, eq(templateParameter.parameterId, parameter.id))
+    .where(and(inArray(device.id, deviceIds), eq(parameter.kind, 'context'), eq(parameter.key, key)))
+    .orderBy(asc(device.name));
 }
 
 /** The last change of each key before `at`: the context in force at that moment. */

@@ -12,21 +12,20 @@ import {
 } from '@/app/pages/activity/shared/hooks/use-activity-queries';
 import { useFetchDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
 import { ContinueDialog } from '@/app/pages/job-cards/components/continue-dialog';
+import { DeviceDrawer } from '@/app/pages/job-cards/components/device-drawer';
+import { DeviceTile } from '@/app/pages/job-cards/components/device-tile';
 import { EndJobDialog } from '@/app/pages/job-cards/components/end-job-dialog';
 import { JobCardItem } from '@/app/pages/job-cards/components/job-card-item';
 import { JobDialog } from '@/app/pages/job-cards/components/job-dialog';
-import { MachineDrawer } from '@/app/pages/job-cards/components/machine-drawer';
-import { MachineTile } from '@/app/pages/job-cards/components/machine-tile';
 import { RejectDialog } from '@/app/pages/job-cards/components/reject-dialog';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
 import {
   useFetchDeviceContexts,
   useFetchJobCards,
 } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
-import { formatCount, namesDuring } from '@/app/pages/job-cards/shared/lib/job';
-import { type MachineAction, machineNow } from '@/app/pages/job-cards/shared/lib/machine';
-import { useFetchPickLists } from '@/app/pages/production-setup/shared/hooks/use-lists';
-import { useFetchStopReasons } from '@/app/pages/production-setup/shared/hooks/use-stop-reason-queries';
+import { type DeviceAction, deviceNow } from '@/app/pages/job-cards/shared/lib/device-now';
+import { formatCount } from '@/app/pages/job-cards/shared/lib/job';
+import { useFetchPickLists } from '@/app/pages/shifts-and-lists/shared/hooks/use-lists';
 import { SearchInput } from '@/app/shared/components/forms/search-input';
 import { PageContainer } from '@/app/shared/components/layout/page-container';
 import { PageHeader } from '@/app/shared/components/layout/page-header';
@@ -37,12 +36,12 @@ import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 const VIEWS = [
-  { id: 'machines', label: 'Machines' },
+  { id: 'devices', label: 'Devices' },
   { id: 'paused', label: 'Paused' },
   { id: 'history', label: 'History' },
 ] as const;
 
-/** Filters above the tiles; a machine with no signal counts as off. */
+/** Filters above the tiles; a device with no signal counts as off. */
 const FILTERS = [
   { id: 'all', label: 'All' },
   { id: 'action', label: 'Needs action' },
@@ -54,8 +53,8 @@ const FILTERS = [
 const CHOICE =
   'text-muted-foreground hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground focus-visible:ring-ring min-h-9 cursor-pointer rounded-full px-3 text-sm focus-visible:ring-2 focus-visible:outline-none aria-pressed:shadow-sm';
 
-/** The form open for a machine. */
-type Open = { deviceId: string; action: MachineAction; job?: JobCard; remaining: number | null };
+/** The form open for a device. */
+type Open = { deviceId: string; action: DeviceAction; job?: JobCard; remaining: number | null };
 
 type Stopping = { deviceId: string; detected: DetectedStop };
 
@@ -66,7 +65,7 @@ export function JobCardsPage() {
 
   const [searchParams] = useSearchParams();
 
-  const [view, setView] = useState<(typeof VIEWS)[number]['id']>('machines');
+  const [view, setView] = useState<(typeof VIEWS)[number]['id']>('devices');
 
   const [search, setSearch] = useState('');
 
@@ -79,7 +78,7 @@ export function JobCardsPage() {
     linked ? { action: 'start', deviceId: linked, remaining: null } : undefined,
   );
 
-  // The machine shown in the drawer.
+  // The device shown in the drawer.
   const [selected, setSelected] = useState<string>();
 
   const [stopping, setStopping] = useState<Stopping>();
@@ -88,27 +87,25 @@ export function JobCardsPage() {
 
   const [rejecting, setRejecting] = useState<JobCard>();
 
-  const devices = useFetchDevices(organisation.id);
+  const deviceQuery = useFetchDevices(organisation.id);
 
   const cards = useFetchJobCards(organisation.id);
-
-  const { data: reasons = [] } = useFetchStopReasons(organisation.id);
 
   const { data: lists } = useFetchPickLists(organisation.id);
 
   const { update } = useJobCardMutations(organisation.id);
 
-  const machines = devices.data ?? [];
+  const devices = deviceQuery.data ?? [];
 
   const activities = useFetchActivities(
     organisation.id,
-    machines.map((machine) => machine.id),
+    devices.map((device) => device.id),
     { timeRange: 'today' },
   );
 
   const contexts = useFetchDeviceContexts(
     organisation.id,
-    machines.map((machine) => machine.id),
+    devices.map((device) => device.id),
   );
 
   const canEdit = can({ context: ['update'] });
@@ -124,10 +121,10 @@ export function JobCardsPage() {
 
   const sinceStarts = useFetchActivitiesSince(
     organisation.id,
-    machines.map((machine) => ({ deviceId: machine.id, from: runningOn(machine.id)?.started_at })),
+    devices.map((device) => ({ deviceId: device.id, from: runningOn(device.id)?.started_at })),
   );
 
-  const tiles = machines.map(({ id, name }, index) => {
+  const tiles = devices.map(({ id, name }, index) => {
     const context = contexts[index];
 
     return {
@@ -135,7 +132,7 @@ export function JobCardsPage() {
       name,
       // A template without job details (a meter, a sensor) has nothing to enter.
       hasDetails: context?.data?.current.length !== 0,
-      machine: machineNow({
+      device: deviceNow({
         job: runningOn(id),
         activity: activities[index]?.data,
         sinceStart: sinceStarts[index]?.data,
@@ -147,25 +144,25 @@ export function JobCardsPage() {
 
   type Tile = (typeof tiles)[number];
 
-  const production = tiles.filter((tile) => tile.hasDetails || tile.machine.job);
+  const production = tiles.filter((tile) => tile.hasDetails || tile.device.job);
 
   const inFilter = (id: typeof filter) =>
     production.filter(
-      ({ machine }) =>
-        id === 'all' || (id === 'action' ? machine.needsAction : (machine.state ?? 'off') === id),
+      ({ device }) => id === 'all' || (id === 'action' ? device.needsAction : (device.state ?? 'off') === id),
     );
 
   const shown = inFilter(filter).filter((tile) =>
     tile.name.toLowerCase().includes(search.trim().toLowerCase()),
   );
 
-  const free = machines.filter((machine) => !runningOn(machine.id));
+  const free = devices.filter((device) => !runningOn(device.id));
+
+  // A job needs names to pick from; lists for stops and rejects don't count.
+  const needsLists = lists
+    ?.filter((list) => list.recorded_on === 'device')
+    .every(({ options }) => options.length === 0);
 
   const paused = all.filter((card) => card.paused);
-
-  const rejectReasons = [
-    ...new Set(all.flatMap((card) => card.rejects.flatMap((entry) => (entry.reason ? [entry.reason] : [])))),
-  ];
 
   const patch = (card: JobCard, values: Parameters<typeof update.mutate>[0]['values'], done: string) =>
     update.mutate(
@@ -183,34 +180,36 @@ export function JobCardsPage() {
 
   const current = tiles.find((tile) => tile.id === selected);
 
-  const act = ({ id, machine }: Tile, action: MachineAction) => {
+  const act = ({ id, device }: Tile, action: DeviceAction) => {
     if (action !== 'why') {
-      setOpen({ action, deviceId: id, job: machine.job, remaining: machine.remaining });
-    } else if (machine.unexplained) {
-      setStopping({ deviceId: id, detected: machine.unexplained });
+      setOpen({ action, deviceId: id, job: device.job, remaining: device.remaining });
+    } else if (device.unexplained) {
+      setStopping({ deviceId: id, detected: device.unexplained });
     }
   };
 
   let content = <LoadingState label="Loading" variant="inline" />;
 
-  if (devices.isError || cards.isError) {
+  if (deviceQuery.isError || cards.isError) {
     content = (
       <EmptyState
-        title="Couldn't load the shop floor"
+        title="Couldn't load jobs"
         action={
-          <Button onClick={() => void Promise.all([devices.refetch(), cards.refetch()])}>Try again</Button>
+          <Button onClick={() => void Promise.all([deviceQuery.refetch(), cards.refetch()])}>
+            Try again
+          </Button>
         }
       />
     );
-  } else if (devices.data && cards.data && view === 'machines') {
+  } else if (deviceQuery.data && cards.data && view === 'devices') {
     content =
       production.length === 0 ? (
         <EmptyState
-          title={tiles.length === 0 ? 'No machines yet' : 'No machines with job details'}
+          title={tiles.length === 0 ? 'No devices yet' : 'No devices with job details'}
           action={
             <Button asChild>
               {tiles.length === 0 ? (
-                <Link to="/devices">Add machine</Link>
+                <Link to="/devices">Add device</Link>
               ) : (
                 <Link to="/templates">Set up a template</Link>
               )}
@@ -220,7 +219,7 @@ export function JobCardsPage() {
       ) : (
         <div className="grid gap-4">
           <div className="flex flex-wrap items-center justify-between gap-3">
-            <div role="group" aria-label="Show machines" className="bg-muted flex flex-wrap rounded-3xl p-1">
+            <div role="group" aria-label="Show devices" className="bg-muted flex flex-wrap rounded-3xl p-1">
               {FILTERS.map(({ id, label }) => (
                 <button
                   key={id}
@@ -236,8 +235,8 @@ export function JobCardsPage() {
             {production.length > 6 && (
               <SearchInput
                 size="compact"
-                placeholder="Find a machine"
-                aria-label="Find a machine"
+                placeholder="Find a device"
+                aria-label="Find a device"
                 value={search}
                 onChange={(event) => setSearch(event.target.value)}
                 onClear={() => setSearch('')}
@@ -248,15 +247,15 @@ export function JobCardsPage() {
 
           {shown.length === 0 ? (
             <EmptyState
-              title={filter === 'action' && !search ? 'Nothing needs action' : 'No machines match'}
+              title={filter === 'action' && !search ? 'Nothing needs action' : 'No devices match'}
             />
           ) : (
             <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4">
               {shown.map((tile) => (
-                <MachineTile
+                <DeviceTile
                   key={tile.id}
                   name={tile.name}
-                  machine={tile.machine}
+                  device={tile.device}
                   canEdit={canEdit}
                   onOpen={() => setSelected(tile.id)}
                   onAction={(action) => act(tile, action)}
@@ -266,7 +265,7 @@ export function JobCardsPage() {
           )}
         </div>
       );
-  } else if (devices.data && cards.data && view === 'paused') {
+  } else if (deviceQuery.data && cards.data && view === 'paused') {
     content =
       paused.length === 0 ? (
         <EmptyState title="No paused jobs" />
@@ -275,7 +274,9 @@ export function JobCardsPage() {
           {paused.map((card) => (
             <li key={card.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
               <span>
-                {[namesDuring(card, 'item').at(-1)?.value, card.device_name].filter(Boolean).join(' on ')}
+                {[card.values.find((value) => value.starts_job)?.value, card.device_name]
+                  .filter(Boolean)
+                  .join(' on ')}
                 {card.remaining !== null && (
                   <span className="text-muted-foreground">, {formatCount(card.remaining)} left</span>
                 )}
@@ -289,7 +290,7 @@ export function JobCardsPage() {
           ))}
         </ul>
       );
-  } else if (devices.data && cards.data) {
+  } else if (deviceQuery.data && cards.data) {
     const sorted = [...all].sort((a, b) => b.started_at.getTime() - a.started_at.getTime());
 
     content =
@@ -312,7 +313,7 @@ export function JobCardsPage() {
   return (
     <PageContainer size="wide">
       <PageHeader
-        title="Shop floor"
+        title="Jobs"
         actions={
           <div role="group" aria-label="View" className="bg-muted flex rounded-full p-1">
             {VIEWS.map(({ id, label }) => (
@@ -332,9 +333,9 @@ export function JobCardsPage() {
           </div>
         }
       />
-      {canEdit && view === 'machines' && lists?.every((entry) => entry.options.length === 0) && (
+      {canEdit && view === 'devices' && needsLists && (
         <p className="text-muted-foreground text-sm">
-          <Link to="/production-setup" className="text-foreground underline underline-offset-4">
+          <Link to="/shifts-and-lists" className="text-foreground underline underline-offset-4">
             Add your operators and items
           </Link>{' '}
           once, then pick them for every job.
@@ -343,15 +344,15 @@ export function JobCardsPage() {
       {content}
 
       {current && (
-        <MachineDrawer
+        <DeviceDrawer
           key={current.id}
           name={current.name}
-          machine={current.machine}
+          device={current.device}
           canEdit={canEdit}
           onAction={(action) => act(current, action)}
           onStop={(detected) => setStopping({ deviceId: current.id, detected })}
           onPause={() => {
-            const { job, remaining } = current.machine;
+            const { job, remaining } = current.device;
 
             if (job) {
               patch(job, { ended_at: new Date().toISOString(), paused: true, remaining }, 'Job paused');
@@ -370,19 +371,14 @@ export function JobCardsPage() {
           onClose={close}
         />
       )}
-      {open?.action === 'end' && open.job && (
-        <EndJobDialog card={open.job} reasons={rejectReasons} onClose={close} />
-      )}
-      {open?.action === 'rejects' && open.job && (
-        <RejectDialog job={open.job} reasons={rejectReasons} onClose={close} />
-      )}
+      {open?.action === 'end' && open.job && <EndJobDialog card={open.job} onClose={close} />}
+      {open?.action === 'rejects' && open.job && <RejectDialog job={open.job} onClose={close} />}
       {open?.action === 'move' && open.job && (
-        <ContinueDialog job={open.job} remaining={open.remaining} machines={free} onClose={close} />
+        <ContinueDialog job={open.job} remaining={open.remaining} devices={free} onClose={close} />
       )}
       {stopping && (
         <StopDialog
           deviceId={stopping.deviceId}
-          reasons={reasons}
           stop={stopping.detected.stop ?? undefined}
           draft={stopping.detected}
           canDelete={can({ context: ['delete'] })}
@@ -393,13 +389,11 @@ export function JobCardsPage() {
         <ContinueDialog
           job={continuing}
           remaining={continuing.remaining}
-          machines={free}
+          devices={free}
           onClose={() => setContinuing(undefined)}
         />
       )}
-      {rejecting && (
-        <RejectDialog job={rejecting} reasons={rejectReasons} onClose={() => setRejecting(undefined)} />
-      )}
+      {rejecting && <RejectDialog job={rejecting} onClose={() => setRejecting(undefined)} />}
     </PageContainer>
   );
 }

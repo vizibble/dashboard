@@ -330,17 +330,17 @@ function renderEmail(job: TemplateEmailJob): RenderedEmail {
         text: plainText([
           greeting(job.name),
           '',
-          "Your password was just changed, and you've been signed out on all machines.",
+          "Your password was just changed, and you've been signed out on all devices.",
           '',
           `If you didn't make this change, reset your password now: ${job.resetUrl}`,
         ]),
         html: layout({
-          preheader: "You've been signed out on all machines.",
+          preheader: "You've been signed out on all devices.",
           kicker: 'Security alert',
           heading: 'Your password was changed',
           paragraphs: [
             escapeHtml(greeting(job.name)),
-            "Your password was just changed, and you've been signed out on all machines.",
+            "Your password was just changed, and you've been signed out on all devices.",
             "If you didn't make this change, reset your password now.",
           ],
           action: { label: 'Reset password', url: job.resetUrl },

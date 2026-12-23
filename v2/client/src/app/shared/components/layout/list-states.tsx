@@ -19,7 +19,7 @@ type ListStatesProps = {
   shown: number;
   query: string;
   onClearQuery: () => void;
-  empty: { title: string; description: string; action?: React.ReactNode };
+  empty: { title: string; description?: string; action?: React.ReactNode };
   /** The list, shown when there is something to show. */
   children: React.ReactNode;
 };

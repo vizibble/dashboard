@@ -25,12 +25,12 @@ export function DeviceKeyPanel({ deviceKey, onDone }: { deviceKey: string; onDon
   return (
     <>
       <DialogHeader>
-        <DialogTitle>Copy the machine key</DialogTitle>
+        <DialogTitle>Copy the device key</DialogTitle>
         <DialogDescription>It won&apos;t be shown again, so copy it now.</DialogDescription>
       </DialogHeader>
       <ol className="text-muted-foreground list-decimal space-y-1 pl-5 text-sm">
-        <li>Enter this key in the machine&apos;s settings and save.</li>
-        <li>Each input appears on the machine&apos;s page as soon as it sends data.</li>
+        <li>Enter this key in the device&apos;s settings and save.</li>
+        <li>Each input appears on the device&apos;s page as soon as it sends data.</li>
         <li>Inputs marked &quot;Ignored&quot; need a reading with the same name in the template.</li>
       </ol>
       <div className="bg-muted overflow-x-auto rounded-md p-3 font-mono text-sm break-all select-all">

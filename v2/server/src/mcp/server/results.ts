@@ -127,7 +127,7 @@ export function toToolError(error: unknown): ToolError {
       case 'delegation_revoked':
         return new ToolError(
           'unauthorised',
-          'This Vizibble connection is no longer authorised. Reconnect it from Vizibble → Integrations.',
+          'This Vizibble connection is no longer authorised. Reconnect it from Vizibble → My account.',
         );
       case 'forbidden':
         return new ToolError('forbidden', "You don't have access to that in Vizibble.");
@@ -200,8 +200,8 @@ export function describeRange(result: AnalyticsResult) {
 
 export function describeMissing(result: AnalyticsResult) {
   const reasons = {
-    metric_not_in_template: "this machine doesn't measure this metric",
-    incompatible_type: 'this machine records the metric with a different data type',
+    metric_not_in_template: "this device doesn't measure this metric",
+    incompatible_type: 'this device records the metric with a different data type',
     no_data: 'no readings in this period',
   } as const;
 

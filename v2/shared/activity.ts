@@ -1,27 +1,15 @@
 import { z } from 'zod';
 
-import { idSchema, timestampSchema } from './common';
+import { timestampSchema } from './common';
+import { entryValueSchema, entryValuesSchema } from './context';
 import { timeRanges } from './dashboards';
 
-const text = (max: number) => z.string().trim().min(1).max(max);
-
-// Stop reasons and stops
-
-export const createStopReasonSchema = z
-  .object({
-    name: text(80),
-    /** Lunch, maintenance…: time stopped for it doesn't lower availability. */
-    planned: z.boolean().optional(),
-  })
-  .strict();
-
-export const updateStopReasonSchema = createStopReasonSchema;
-
-export const stopReasonSchema = z.object({ id: z.string(), name: z.string(), planned: z.boolean() });
+// Stops
 
 export const createStopSchema = z
   .object({
-    reason_id: idSchema,
+    /** The stop keys of the device's template: its reason, who fixed it… */
+    values: entryValuesSchema,
     starts_at: timestampSchema,
     ends_at: timestampSchema,
     note: z.string().trim().max(500).nullable().optional(),
@@ -35,9 +23,8 @@ export const updateStopSchema = createStopSchema
 
 export const stopSchema = z.object({
   id: z.string(),
-  reason_id: z.string(),
-  reason: z.string(),
-  planned: z.boolean(),
+  reason: z.string().nullable(),
+  values: z.array(entryValueSchema),
   starts_at: z.coerce.date(),
   ends_at: z.coerce.date(),
   note: z.string().nullable(),
@@ -71,7 +58,7 @@ export const activitySchema = z.object({
   made: z.number().nullable(),
   /** Units rejected in shift time, from the template's reject counter; null without one. */
   rejected: z.number().nullable(),
-  /** Rejects by the reason recorded; "No reason" includes totals sent by the machine. */
+  /** Rejects by the reason recorded; "No reason" includes totals sent by the device. */
   rejects_by_reason: z.array(z.object({ reason: z.string(), quantity: z.number() })),
   oee: z.object({ availability: ratio, performance: ratio, quality: ratio, oee: ratio }),
   /** Stops of 5 minutes or more in shift time, with the recorded stop if there is one. */
@@ -99,9 +86,6 @@ export const activitySchema = z.object({
   ),
 });
 
-export type StopReason = z.infer<typeof stopReasonSchema>;
-export type CreateStopReasonInput = z.input<typeof createStopReasonSchema>;
-export type UpdateStopReasonInput = z.infer<typeof updateStopReasonSchema>;
 export type Stop = z.infer<typeof stopSchema>;
 export type CreateStopInput = z.infer<typeof createStopSchema>;
 export type UpdateStopInput = z.infer<typeof updateStopSchema>;

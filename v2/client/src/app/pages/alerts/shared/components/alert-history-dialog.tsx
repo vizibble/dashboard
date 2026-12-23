@@ -23,10 +23,17 @@ function EventRow({ event }: { event: AlertEvent }) {
     <li className="flex flex-col gap-1 py-3">
       <div className="flex flex-wrap items-center justify-between gap-2">
         <span className="text-sm font-medium">{event.device_name}</span>
-        <Indicator tone={triggered ? 'red' : 'green'}>{triggered ? 'Triggered' : 'Back to normal'}</Indicator>
+        {event.text === null ? (
+          <Indicator tone={triggered ? 'red' : 'green'}>
+            {triggered ? 'Triggered' : 'Back to normal'}
+          </Indicator>
+        ) : (
+          <Indicator tone="gray">Changed</Indicator>
+        )}
       </div>
       <p className="text-muted-foreground text-xs">
         {formatDateTime(event.occurred_at)}
+        {event.text !== null && ` · Now ${event.text}`}
         {event.value !== null && ` · Value ${formatDecimal(event.value)}`}
         {event.threshold !== null && ` · Limit ${formatDecimal(event.threshold)}`}
         {event.period_from &&

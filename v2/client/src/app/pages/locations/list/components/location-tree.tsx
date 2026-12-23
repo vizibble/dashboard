@@ -10,11 +10,16 @@ import type { KeyboardEvent } from 'react';
 import { useRef, useState } from 'react';
 import { Link, useNavigate } from 'react-router-dom';
 
+import { useDeviceCounts } from '@/app/pages/locations/shared/hooks/use-device-counts';
 import { useLocationActions } from '@/app/pages/locations/shared/hooks/use-location-actions';
 import type { LocationTreeNode } from '@/app/pages/locations/shared/lib/build-location-tree';
+import { deviceCountLabel } from '@/app/pages/locations/shared/lib/count-devices';
 import { getLocationType } from '@/app/pages/locations/shared/lib/location-type';
+import { Indicator } from '@/app/shared/components/layout/page-header';
 import { RowActions } from '@/app/shared/components/table/row-actions';
 import { Button } from '@/app/shared/components/ui/button';
+import { cn } from '@/app/shared/utils/cn';
+import { pluralise } from '@/app/shared/utils/pluralise';
 
 interface LocationTreeProps {
   nodes: LocationTreeNode[];
@@ -35,6 +40,8 @@ interface VisibleItem {
  */
 export function LocationTree({ nodes, forceExpanded = false }: LocationTreeProps) {
   const navigate = useNavigate();
+
+  const counts = useDeviceCounts();
 
   const { openCreate, openRename, openDelete, can } = useLocationActions();
 
@@ -150,6 +157,8 @@ export function LocationTree({ nodes, forceExpanded = false }: LocationTreeProps
 
       const isTabbable = tabbableId === location.id;
 
+      const count = counts.get(location.id);
+
       const canAddChild = can.create && location.can_have_children;
 
       return (
@@ -170,13 +179,18 @@ export function LocationTree({ nodes, forceExpanded = false }: LocationTreeProps
           aria-level={level}
           aria-setsize={items.length}
           aria-posinset={index + 1}
-          aria-label={`${location.name}, ${getLocationType(location).label.toLowerCase()}`}
+          aria-label={[location.name, getLocationType(location).label.toLowerCase(), deviceCountLabel(count)]
+            .filter(Boolean)
+            .join(', ')}
           onFocus={(event) => {
             if (event.target === event.currentTarget) {
               setActiveId(location.id);
             }
           }}
-          className="group/item relative list-none focus-visible:outline-none"
+          className={cn(
+            'group/item relative list-none focus-visible:outline-none',
+            level === 1 && 'bg-card/80 rounded-xl p-2',
+          )}
         >
           <div className="hover:bg-muted/50 group-focus-visible/item:bg-muted/50 group-focus-visible/item:ring-ring flex min-h-10 items-center gap-1.5 rounded-md px-2 py-1 transition-colors group-focus-visible/item:ring-2 group-focus-visible/item:ring-inset">
             {hasChildren ? (
@@ -203,10 +217,25 @@ export function LocationTree({ nodes, forceExpanded = false }: LocationTreeProps
             <Link
               to={`/locations/${location.id}`}
               tabIndex={-1}
-              className="text-foreground hover:text-primary group-focus-visible/item:text-primary inline-flex min-w-0 flex-1 items-center text-sm font-medium transition-colors"
+              className={cn(
+                'text-foreground hover:text-primary group-focus-visible/item:text-primary inline-flex min-w-0 flex-1 items-center transition-colors',
+                level === 1 ? 'text-base font-medium' : 'text-sm',
+              )}
             >
               <span className="min-w-0 truncate">{location.name}</span>
             </Link>
+
+            {count && count.offline > 0 && <Indicator tone="red">{count.offline} offline</Indicator>}
+            {count && (
+              <span
+                className={cn(
+                  'text-muted-foreground shrink-0 text-xs tabular-nums sm:w-24 sm:text-right',
+                  count.offline > 0 && 'max-sm:hidden',
+                )}
+              >
+                {pluralise(count.total, 'device')}
+              </span>
+            )}
 
             <RowActions
               label={location.name}
@@ -257,7 +286,7 @@ export function LocationTree({ nodes, forceExpanded = false }: LocationTreeProps
     });
 
   return (
-    <ul role="tree" aria-label="Location hierarchy" className="space-y-0.5 p-2" onKeyDown={handleKeyDown}>
+    <ul role="tree" aria-label="Location hierarchy" className="space-y-1.5 p-2" onKeyDown={handleKeyDown}>
       {renderNodes(nodes, 1)}
     </ul>
   );

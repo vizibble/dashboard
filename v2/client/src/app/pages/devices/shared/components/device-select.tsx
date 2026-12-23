@@ -32,10 +32,10 @@ export function DeviceSelect({ id, value, onChange, disabled, allowNone = false 
       onValueChange={(next) => onChange(next === NONE ? null : next)}
     >
       <SelectTrigger id={id} className="w-full">
-        <SelectValue placeholder="Select a machine" />
+        <SelectValue placeholder="Select a device" />
       </SelectTrigger>
       <SelectContent>
-        {allowNone && <SelectItem value={NONE}>No machine (linked inputs only)</SelectItem>}
+        {allowNone && <SelectItem value={NONE}>No device (linked inputs only)</SelectItem>}
         {devices.map((device) => (
           <SelectItem key={device.id} value={device.id}>
             {device.name}

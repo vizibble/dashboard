@@ -1,3 +1,4 @@
+import type { RecordedOn } from '@vizibble/shared/context';
 import { and, asc, eq, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
@@ -29,6 +30,8 @@ const parameterColumns = {
   unit: parameter.unit,
   symbol: parameter.symbol,
   formula: parameter.formula,
+  recorded_on: parameter.recordedOn,
+  required: templateParameter.required,
 };
 
 const liveTemplate = (id: string, organisationId: string) =>
@@ -83,10 +86,12 @@ export async function countActiveDevicesQuery(templateId: string) {
   return row?.count ?? 0;
 }
 
+export type TemplateParameterValues = { parameterId: string; required: boolean };
+
 /** Creates a template with these parameters. */
 export function createTemplateQuery(
   values: { organizationId: string; name: string; description: string | null },
-  parameterIds: string[],
+  parameters: TemplateParameterValues[],
 ) {
   return db.transaction(async (tx) => {
     const id = crypto.randomUUID();
@@ -96,12 +101,10 @@ export function createTemplateQuery(
       .values({ id, ...values })
       .returning(publicTemplateColumns);
 
-    if (parameterIds.length > 0) {
+    if (parameters.length > 0) {
       await tx
         .insert(templateParameter)
-        .values(
-          parameterIds.map((parameterId) => ({ id: crypto.randomUUID(), templateId: id, parameterId })),
-        );
+        .values(parameters.map((values) => ({ ...values, id: crypto.randomUUID(), templateId: id })));
     }
     if (!created) {
       throw new Error('The template could not be created');
@@ -112,13 +115,13 @@ export function createTemplateQuery(
 }
 
 /** Replaces a template's parameters; applies to all its devices at once. */
-export function replaceParametersQuery(templateId: string, parameterIds: string[]) {
+export function replaceParametersQuery(templateId: string, parameters: TemplateParameterValues[]) {
   return db.transaction(async (tx) => {
     await tx.delete(templateParameter).where(eq(templateParameter.templateId, templateId));
-    if (parameterIds.length > 0) {
+    if (parameters.length > 0) {
       await tx
         .insert(templateParameter)
-        .values(parameterIds.map((parameterId) => ({ id: crypto.randomUUID(), templateId, parameterId })));
+        .values(parameters.map((values) => ({ ...values, id: crypto.randomUUID(), templateId })));
     }
   });
 }
@@ -153,23 +156,37 @@ export async function removeTemplateQuery(id: string, organisationId: string) {
   return row;
 }
 
-/** The parameters of a template of one kind, for telemetry and context ingestion. */
+/** A parameter with its rules for jobs and lists. */
+export const contextKeyColumns = {
+  id: parameter.id,
+  key: parameter.key,
+  label: parameter.label,
+  data_type: parameter.dataType,
+  recorded_on: parameter.recordedOn,
+  uses_list: parameter.usesList,
+  starts_job: parameter.startsJob,
+  filled_by: parameter.filledById,
+  outlasts_job: parameter.outlastsJob,
+};
+
+/** The parameters of a template of one kind; context can be narrowed to where it is recorded. */
 export function listTemplateParametersOfKindQuery(
   templateId: string,
   kind: 'reading' | 'context' | 'calculated',
+  recordedOn?: RecordedOn,
 ) {
   return db
-    .select({
-      id: parameter.id,
-      key: parameter.key,
-      label: parameter.label,
-      data_type: parameter.dataType,
-      formula: parameter.formula,
-    })
+    .select({ ...contextKeyColumns, formula: parameter.formula, required: templateParameter.required })
     .from(templateParameter)
     .innerJoin(parameter, eq(templateParameter.parameterId, parameter.id))
-    .where(and(eq(templateParameter.templateId, templateId), eq(kindColumn, kind)))
-    .orderBy(asc(parameter.label));
+    .where(
+      and(
+        eq(templateParameter.templateId, templateId),
+        eq(kindColumn, kind),
+        recordedOn ? eq(parameter.recordedOn, recordedOn) : undefined,
+      ),
+    )
+    .orderBy(asc(parameter.position), asc(parameter.label));
 }
 
 // Parameter catalogue
@@ -184,13 +201,17 @@ const catalogueColumns = {
   data_type: parameter.dataType,
   is_counter: sql<boolean>`${parameter.kind} = 'counter'`,
   formula: parameter.formula,
+  recorded_on: parameter.recordedOn,
+  uses_list: parameter.usesList,
+  starts_job: parameter.startsJob,
+  filled_by: parameter.filledById,
   is_built_in: sql<boolean>`${parameter.organizationId} is null`,
 };
 
 const visibleTo = (organisationId: string) =>
   or(isNull(parameter.organizationId), eq(parameter.organizationId, organisationId));
 
-/** Built-in parameters plus the organisation's own. */
+/** What a template can use: built-in parameters plus the organisation's own. */
 export function listCatalogueQuery(organisationId: string) {
   return db
     .select(catalogueColumns)
@@ -234,7 +255,10 @@ export async function insertCatalogueEntryQuery(
 export function updateCatalogueEntryQuery(
   id: string,
   organisationId: string,
-  values: Pick<typeof parameter.$inferInsert, 'label' | 'unit' | 'symbol' | 'formula'>,
+  values: Pick<
+    typeof parameter.$inferInsert,
+    'label' | 'unit' | 'symbol' | 'formula' | 'usesList' | 'startsJob' | 'filledById'
+  >,
 ) {
   return db
     .update(parameter)

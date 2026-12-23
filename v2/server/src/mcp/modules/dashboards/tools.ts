@@ -60,7 +60,7 @@ export const createDashboard = defineTool({
   title: 'Create dashboard',
   access: 'write',
   description:
-    "Creates a dashboard for the whole organisation, one location, one machine, or every machine of one template. Shared with the organisation unless visibility is 'private'. Add charts with add_dashboard_widget.",
+    "Creates a dashboard for the whole organisation, one location, one device, or every device of one template. Shared with the organisation unless visibility is 'private'. Add charts with add_dashboard_widget.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -81,7 +81,7 @@ export const createDashboard = defineTool({
         (v.scope === 'template') === Boolean(v.template_id),
       {
         message:
-          'A location dashboard needs location_id, a machine dashboard device_id, a template dashboard template_id; an organisation dashboard needs none.',
+          'A location dashboard needs location_id, a device dashboard device_id, a template dashboard template_id; an organisation dashboard needs none.',
       },
     ),
   describe(input) {
@@ -157,7 +157,7 @@ const widgetFields = {
   type: z
     .enum(widgetTypes)
     .describe(
-      'Current value: kpi (one number, or one per machine), gauge, donut. Over time: line, bar, state (on/off timeline). Also table. status (each machine running, idle or off), activity (running timeline), oee, losses (top stop and reject reasons) and breakdown (by operator or item) need a running rule on the machine template.',
+      'Current value: kpi (one number, or one per device), gauge, donut. Over time: line, bar, state (on/off timeline). Also table. status (each device running, idle or off), activity (running timeline), oee, losses (top stop and reject reasons) and breakdown (by operator or item) need a running rule on the device template.',
     ),
   metric_key: metricKeyInput,
   aggregation: z
@@ -172,7 +172,7 @@ const widgetFields = {
     .max(10)
     .optional()
     .describe("Includes sub-locations. Omit all sources to follow the dashboard's scope."),
-  template_ids: z.array(z.uuid()).max(10).optional().describe('Every machine of these templates.'),
+  template_ids: z.array(z.uuid()).max(10).optional().describe('Every device of these templates.'),
 };
 
 function widgetBody(input: {

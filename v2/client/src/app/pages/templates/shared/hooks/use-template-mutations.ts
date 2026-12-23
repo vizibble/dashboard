@@ -2,6 +2,8 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { analyticsQueries, dashboardQueries } from '@/app/pages/dashboards/shared/queries';
 import { deviceQueries } from '@/app/pages/devices/shared/queries';
+import { contextQueries, jobCardQueries } from '@/app/pages/job-cards/shared/queries';
+import { listQueries } from '@/app/pages/shifts-and-lists/shared/queries';
 import {
   createParameter,
   createTemplate,
@@ -106,7 +108,13 @@ export function useUpdateParameter(organisationId: string) {
   return useMutation({
     mutationFn: ({ id, values }: { id: string; values: UpdateParameterInput }) =>
       updateParameter(organisationId, id, values),
-    onSuccess: () => queryClient.invalidateQueries({ queryKey: templateQueries.all(organisationId) }),
+    // The name and list show on the Jobs page too.
+    onSuccess: () =>
+      Promise.all(
+        [templateQueries, listQueries, contextQueries, jobCardQueries].map((queries) =>
+          queryClient.invalidateQueries({ queryKey: queries.all(organisationId) }),
+        ),
+      ),
   });
 }
 
@@ -121,7 +129,10 @@ export function useCreateParameter(organisationId: string) {
       queryClient.setQueryData(templateQueries.catalogue(organisationId).queryKey, (current) =>
         current ? [...current, definition] : current,
       );
-      await queryClient.invalidateQueries({ queryKey: templateQueries.catalogue(organisationId).queryKey });
+      await Promise.all([
+        queryClient.invalidateQueries({ queryKey: templateQueries.catalogue(organisationId).queryKey }),
+        queryClient.invalidateQueries({ queryKey: listQueries.all(organisationId) }),
+      ]);
     },
   });
 }

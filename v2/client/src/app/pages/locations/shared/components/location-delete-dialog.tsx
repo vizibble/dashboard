@@ -105,9 +105,9 @@ export function LocationDeleteDialog() {
         </BlockedAlert>
       )}
       {deviceCount > 0 && (
-        <BlockedAlert title="This location still has machines">
+        <BlockedAlert title="This location still has devices">
           Move or delete the{' '}
-          <span className="text-foreground font-semibold">{pluralise(deviceCount, 'machine')}</span> here
+          <span className="text-foreground font-semibold">{pluralise(deviceCount, 'device')}</span> here
           first.
         </BlockedAlert>
       )}

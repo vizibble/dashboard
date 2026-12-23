@@ -9,9 +9,6 @@ import {
   SelectValue,
 } from '@/app/shared/components/ui/select';
 
-const isNumeric = (metric: DiscoveredMetric) =>
-  metric.data_type === 'number' || metric.data_type === 'integer';
-
 type MetricSelectProps = {
   id: string;
   label?: string;
@@ -19,8 +16,6 @@ type MetricSelectProps = {
   onChange: (metric: DiscoveredMetric) => void;
   metrics: DiscoveredMetric[];
   isLoading: boolean;
-  /** Charts can only plot numbers. */
-  numericOnly?: boolean;
   error?: string;
 };
 
@@ -31,11 +26,8 @@ export function MetricSelect({
   onChange,
   metrics,
   isLoading,
-  numericOnly = false,
   error,
 }: MetricSelectProps) {
-  const options = numericOnly ? metrics.filter(isNumeric) : metrics;
-
   const placeholder = isLoading ? 'Loading readings…' : 'Choose a reading';
 
   return (
@@ -46,10 +38,10 @@ export function MetricSelect({
       <Select
         value={value}
         onValueChange={(key) => {
-          const metric = options.find((option) => option.key === key);
+          const chosen = metrics.find((metric) => metric.key === key);
 
-          if (metric) {
-            onChange(metric);
+          if (chosen) {
+            onChange(chosen);
           }
         }}
       >
@@ -57,7 +49,7 @@ export function MetricSelect({
           <SelectValue placeholder={placeholder} />
         </SelectTrigger>
         <SelectContent>
-          {options.map((metric) => (
+          {metrics.map((metric) => (
             <SelectItem key={metric.key} value={metric.key}>
               {metric.label}
               {metric.symbol || metric.unit ? ` (${metric.symbol ?? metric.unit})` : ''}

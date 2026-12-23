@@ -1,9 +1,11 @@
-import type { Stop, StopReason } from '@vizibble/shared/activity';
+import type { Stop } from '@vizibble/shared/activity';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useDeleteStop, useSaveStop } from '@/app/pages/activity/shared/hooks/use-activity-mutations';
+import { KeyFields } from '@/app/pages/job-cards/components/key-fields';
+import { useFetchDeviceContext } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
+import { useKeyValues } from '@/app/pages/job-cards/shared/hooks/use-key-values';
 import { ConfirmDialog } from '@/app/shared/components/feedback/confirm-dialog';
 import { DateTimeField } from '@/app/shared/components/forms/date-time-field';
 import { Button } from '@/app/shared/components/ui/button';
@@ -17,27 +19,19 @@ import {
 } from '@/app/shared/components/ui/dialog';
 import { Field, FieldError, FieldLabel } from '@/app/shared/components/ui/field';
 import { Input } from '@/app/shared/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/app/shared/components/ui/select';
+import { Spinner } from '@/app/shared/components/ui/spinner';
 import { toast, toastError } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 /** Says why a device stopped, or corrects that (`stop`). The times default to the detected stop. */
 export function StopDialog({
   deviceId,
-  reasons,
   stop,
   draft,
   canDelete,
   onClose,
 }: {
   deviceId: string;
-  reasons: StopReason[];
   stop?: Stop;
   draft?: { from: Date; to: Date };
   canDelete: boolean;
@@ -45,7 +39,9 @@ export function StopDialog({
 }) {
   const { organisation } = useOrganisationContext();
 
-  const [reasonId, setReasonId] = useState(stop?.reason_id ?? '');
+  const context = useFetchDeviceContext(organisation.id, deviceId);
+
+  const details = useKeyValues(context.data?.stop ?? [], stop?.values);
 
   const [startsAt, setStartsAt] = useState<string | null>(
     (stop?.starts_at ?? draft?.from ?? new Date()).toISOString(),
@@ -82,27 +78,28 @@ export function StopDialog({
           <DialogTitle>{action}</DialogTitle>
           <DialogDescription>Pick the reason. Adjust the times if they are not right.</DialogDescription>
         </DialogHeader>
-        {reasons.length === 0 ? (
-          <p className="text-muted-foreground text-sm">
-            No stop reasons yet. Add them under{' '}
-            <Link to="/production-setup" className="text-primary hover:underline">
-              Production setup
-            </Link>
-            .
-          </p>
-        ) : (
+        {context.isPending && <Spinner className="mx-auto" />}
+        {context.isError && (
+          <div className="flex items-center justify-between gap-2">
+            <p className="text-destructive text-sm">Couldn&apos;t load the form.</p>
+            <Button variant="outline" size="sm" onClick={() => void context.refetch()}>
+              Try again
+            </Button>
+          </div>
+        )}
+        {context.data && (
           <form
             className="space-y-4"
             noValidate
             onSubmit={(event) => {
               event.preventDefault();
               setSubmitted(true);
-              if (reasonId && startsAt && endsAt && !endError) {
+              if (details.check() && startsAt && endsAt && !endError) {
                 save.mutate(
                   {
                     stopId: stop?.id,
                     values: {
-                      reason_id: reasonId,
+                      values: details.changes,
                       starts_at: startsAt,
                       ends_at: endsAt,
                       note: note.trim() || null,
@@ -113,24 +110,7 @@ export function StopDialog({
               }
             }}
           >
-            <Field>
-              <FieldLabel htmlFor="stop-reason" required>
-                Reason
-              </FieldLabel>
-              <Select value={reasonId} disabled={isPending} onValueChange={setReasonId}>
-                <SelectTrigger id="stop-reason" className="w-full">
-                  <SelectValue placeholder="Select a reason" />
-                </SelectTrigger>
-                <SelectContent>
-                  {reasons.map((reason) => (
-                    <SelectItem key={reason.id} value={reason.id}>
-                      {reason.name}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-              <FieldError>{submitted && !reasonId ? 'Choose a reason.' : null}</FieldError>
-            </Field>
+            <KeyFields idPrefix="stop" {...details.fields} />
             <div className="grid gap-4">
               <DateTimeField
                 id="stop-from"

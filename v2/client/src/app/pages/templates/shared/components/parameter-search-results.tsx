@@ -3,7 +3,11 @@ import { useEffect, useRef } from 'react';
 
 import { ParameterLabel } from '@/app/pages/templates/shared/components/parameter-label';
 import { useParameterSearchContext } from '@/app/pages/templates/shared/context/parameter-search-context';
-import { PARAMETER_RESULTS_ID, parameterOptionId } from '@/app/pages/templates/shared/lib/parameters';
+import {
+  PARAMETER_RESULTS_ID,
+  parameterOptionId,
+  RECORDED_ON_LABELS,
+} from '@/app/pages/templates/shared/lib/parameters';
 import type { Parameter } from '@/app/pages/templates/shared/types';
 import { Spinner } from '@/app/shared/components/ui/spinner';
 import { cn } from '@/app/shared/utils/cn';
@@ -79,7 +83,7 @@ function DefinitionOption({ definition, index }: { definition: Parameter; index:
       <ParameterLabel
         label={definition.label}
         symbol={definition.symbol}
-        unit={definition.kind === 'context' ? 'Job detail' : definition.unit}
+        unit={definition.kind === 'context' ? RECORDED_ON_LABELS[definition.recorded_on] : definition.unit}
         className="flex-1"
       />
 
@@ -118,10 +122,6 @@ function CustomParameterOption() {
           Add <span className="text-foreground font-semibold">&ldquo;{listbox.query}&rdquo;</span> as a new
           field
         </span>
-      </span>
-
-      <span className="bg-primary/20 text-primary rounded px-1.5 py-0.5 text-[10px] font-semibold tracking-wider uppercase">
-        New
       </span>
     </button>
   );

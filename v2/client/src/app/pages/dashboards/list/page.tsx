@@ -7,7 +7,7 @@ export function DashboardsListPage() {
       target={{ scope: 'organisation' }}
       variant="page"
       title="Dashboards"
-      description="Live views of your machines and readings."
+      description="Live views of your devices and readings."
     />
   );
 }

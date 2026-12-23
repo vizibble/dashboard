@@ -16,7 +16,7 @@ import { adminAc, defaultStatements, memberAc, ownerAc } from 'better-auth/plugi
 export const statements = {
   ...defaultStatements,
   settings: ['read', 'update'],
-  // Time zone, day start, shifts and stop reasons.
+  // Time zone, day start and shifts.
   production: ['read', 'update'],
   location: ['read', 'create', 'update', 'delete'],
   device: ['read', 'create', 'update', 'delete'],
@@ -27,7 +27,7 @@ export const statements = {
   alert: ['read', 'create', 'update', 'delete'],
   // Device context (operator, grade…) and recorded stops.
   context: ['read', 'update', 'delete'],
-  // The operator, item and other pick lists.
+  // The operator, item, stop reason and other pick lists.
   list: ['update'],
 } as const;
 
@@ -38,7 +38,7 @@ export const ac = createAccessControl(statements);
  * the plant and a few more watch it:
  *   owner    – proprietor / director. Everything, including deleting the organisation.
  *   admin    – shown as "Manager": plant manager. Runs the team and settings alongside the owner.
- *   engineer   – technician or maintenance engineer. Sets up machines, sensors and dashboards.
+ *   engineer   – technician or maintenance engineer. Sets up devices, sensors and dashboards.
  *   supervisor – shift or line supervisor. Records jobs and stops and keeps the pick lists.
  *   member     – shown as "Viewer": quality, accounts and others. Only looks.
  *                It is Better Auth's default role (the schema default for member.role), so
@@ -133,8 +133,8 @@ export const roleLabels: Record<RoleName, string> = {
 export const roleDescriptions: Record<AssignableRole, string> = {
   owner: 'Full control, including deleting the organisation.',
   admin: 'Manages the team, settings and everything in the plant.',
-  engineer: 'Sets up machines, sensors, templates and dashboards.',
-  supervisor: 'Records jobs and stops, and manages operator and item lists.',
+  engineer: 'Sets up devices, sensors, templates and dashboards.',
+  supervisor: 'Records jobs and stops, and manages the lists people pick from.',
   member: "Watches dashboards and live readings. Can't change anything.",
 };
 

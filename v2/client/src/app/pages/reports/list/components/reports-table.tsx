@@ -12,11 +12,12 @@ import { Link, useNavigate } from 'react-router-dom';
 
 import { useReportDialogs, useReportQuickActions } from '@/app/pages/reports/shared/hooks/use-report-actions';
 import { useReportTimezone } from '@/app/pages/reports/shared/hooks/use-report-timezone';
-import { describeSchedule, formatInTimezone, RUN_STATUS } from '@/app/pages/reports/shared/lib/labels';
+import { describeSchedule, formatInTimezone } from '@/app/pages/reports/shared/lib/labels';
 import type { ReportSummary } from '@/app/pages/reports/shared/types';
 import { Indicator } from '@/app/shared/components/layout/page-header';
 import { DataTable, type DataTableColumn } from '@/app/shared/components/table/data-table';
 import { RowActions } from '@/app/shared/components/table/row-actions';
+import { Button } from '@/app/shared/components/ui/button';
 
 function RecipientsCell({ report }: { report: ReportSummary }) {
   const [first, ...rest] = report.recipients;
@@ -36,21 +37,20 @@ function RecipientsCell({ report }: { report: ReportSummary }) {
   );
 }
 
-function StatusCell({ report }: { report: ReportSummary }) {
-  const run = report.last_run;
+function StatusCell({ report, onSeeWhy }: { report: ReportSummary; onSeeWhy: () => void }) {
+  if (!report.enabled) {
+    return <Indicator tone="gray">Paused</Indicator>;
+  }
+  if (report.last_run?.status !== 'failed') {
+    return <Indicator tone="green">Active</Indicator>;
+  }
 
   return (
-    <div className="flex flex-col items-start gap-1">
-      {report.enabled ? (
-        <Indicator tone="green">Active</Indicator>
-      ) : (
-        <Indicator tone="gray">Paused</Indicator>
-      )}
-      {run && (
-        <span className="text-muted-foreground text-xs">
-          Last run: {RUN_STATUS[run.status].label.toLowerCase()}
-        </span>
-      )}
+    <div className="flex flex-wrap items-center gap-x-3 gap-y-1">
+      <Indicator tone="red">Failed</Indicator>
+      <Button variant="link" size="sm" className="h-auto p-0" onClick={onSeeWhy}>
+        See why
+      </Button>
     </div>
   );
 }
@@ -72,14 +72,12 @@ export function ReportsTable({ reports }: { reports: ReportSummary[] }) {
         <div className="flex min-w-0 flex-col">
           <Link
             to={`/reports/${report.id}`}
-            className="text-foreground group-hover:text-primary group-focus-within:text-primary truncate font-medium transition-colors"
+            className="text-foreground group-hover:text-primary group-focus-within:text-primary font-medium transition-colors sm:truncate"
           >
             {report.name}
           </Link>
-          <span className="text-muted-foreground truncate text-xs">{report.subject}</span>
-          <span className="text-muted-foreground truncate text-xs lg:hidden">
+          <span className="text-muted-foreground text-xs sm:truncate lg:hidden">
             {describeSchedule(report)}
-            {report.next_run_at && ` · next ${formatInTimezone(report.next_run_at, timezone)}`}
           </span>
         </div>
       ),
@@ -94,11 +92,7 @@ export function ReportsTable({ reports }: { reports: ReportSummary[] }) {
       id: 'schedule',
       header: 'Schedule',
       className: 'hidden lg:table-cell',
-      cell: (report) => (
-        <div className="flex flex-col">
-          <span>{describeSchedule(report)}</span>
-        </div>
-      ),
+      cell: (report) => describeSchedule(report),
     },
     {
       id: 'next',
@@ -108,10 +102,15 @@ export function ReportsTable({ reports }: { reports: ReportSummary[] }) {
         report.next_run_at ? (
           <span className="tabular-nums">{formatInTimezone(report.next_run_at, timezone)}</span>
         ) : (
-          <span className="text-muted-foreground">Paused</span>
+          <span className="text-muted-foreground">—</span>
         ),
     },
-    { id: 'status', header: 'Status', cell: (report) => <StatusCell report={report} /> },
+    {
+      id: 'status',
+      className: 'max-sm:whitespace-nowrap',
+      header: 'Status',
+      cell: (report) => <StatusCell report={report} onSeeWhy={() => openHistory(report.id)} />,
+    },
     {
       id: 'actions',
       header: <span className="sr-only">Actions</span>,

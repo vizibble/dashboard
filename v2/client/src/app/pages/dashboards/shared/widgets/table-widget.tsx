@@ -50,7 +50,7 @@ export function TableWidget({ presentation, result }: WidgetViewProps) {
       <Table>
         <TableHeader className="bg-card sticky top-0 z-10 shadow-[0_1px_0_var(--border)]">
           <TableRow>
-            <TableHead className="h-8 px-4 text-xs">Machine</TableHead>
+            <TableHead className="h-8 px-4 text-xs">Device</TableHead>
             <TableHead className="hidden h-8 px-2 text-xs @[22rem]:table-cell">Time</TableHead>
             <TableHead className="h-8 px-4 text-right text-xs">{result.metric?.label ?? 'Value'}</TableHead>
           </TableRow>

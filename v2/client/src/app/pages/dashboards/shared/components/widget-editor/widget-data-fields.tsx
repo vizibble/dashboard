@@ -157,7 +157,7 @@ export function WidgetDataFields({
           checked={values.split_by_device ?? true}
           onCheckedChange={(checked) => set('split_by_device', checked)}
         >
-          {values.type === 'kpi' ? 'Separate value for each machine' : 'Separate line for each machine'}
+          {values.type === 'kpi' ? 'Separate value for each device' : 'Separate line for each device'}
         </CheckboxField>
       )}
     </div>

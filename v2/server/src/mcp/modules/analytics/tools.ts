@@ -76,7 +76,7 @@ async function numericSeries(
 
 const seriesInput = {
   organisation_id: organisationIdInput,
-  device_id: idInput('Machine'),
+  device_id: idInput('Device'),
   metric_key: metricKeyInput,
   bucket_size: bucketInput,
   ...periodInput,
@@ -198,7 +198,7 @@ const seriesStats = defineTool({
   name: 'series_stats',
   title: 'Series statistics',
   description:
-    'Mean, median, percentiles, standard deviation, minimum, maximum and rate of change (per hour) of one metric on one machine over a period. Computed from the data in code. Buckets without readings are skipped and reported, never counted as zero.',
+    'Mean, median, percentiles, standard deviation, minimum, maximum and rate of change (per hour) of one metric on one device over a period. Computed from the data in code. Buckets without readings are skipped and reported, never counted as zero.',
   input: z
     .object({
       ...seriesInput,
@@ -261,7 +261,7 @@ const timeInState = defineTool({
   name: 'time_in_state',
   title: 'Time in state',
   description:
-    "How long one metric on one machine was above, below or between thresholds, as hours and a percentage of the period; or `uptime` for how much of the period the machine was reporting data. Use for 'how long was it over 80 °C' or 'how much of today was it running'. Time is counted in whole buckets, so precision equals the bucket size.",
+    "How long one metric on one device was above, below or between thresholds, as hours and a percentage of the period; or `uptime` for how much of the period the device was reporting data. Use for 'how long was it over 80 °C' or 'how much of today was it running'. Time is counted in whole buckets, so precision equals the bucket size.",
   input: z
     .object({
       ...seriesInput,

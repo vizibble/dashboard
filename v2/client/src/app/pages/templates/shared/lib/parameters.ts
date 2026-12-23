@@ -1,3 +1,4 @@
+import type { RecordedOn } from '@vizibble/shared/context';
 import { metricDataTypeSchema } from '@vizibble/shared/templates';
 
 import type {
@@ -7,6 +8,30 @@ import type {
   TemplateParameter,
   TemplateParameterInput,
 } from '@/app/pages/templates/shared/types';
+
+/** How a detail the team fills in behaves. */
+export type DetailRules = Pick<Parameter, 'recorded_on' | 'uses_list' | 'starts_job' | 'filled_by'>;
+
+export const NO_RULES: DetailRules = {
+  recorded_on: 'device',
+  uses_list: false,
+  starts_job: false,
+  filled_by: null,
+};
+
+/** Where the team fills a detail in. */
+export const RECORDED_ON_LABELS: Record<RecordedOn, string> = {
+  device: 'On the job',
+  stop: 'On a stop',
+  reject: 'On a rejection',
+};
+
+/** A template's details, grouped by the form that asks for them. */
+export const DETAIL_GROUPS: { recordedOn: RecordedOn; title: string }[] = [
+  { recordedOn: 'device', title: 'Job details' },
+  { recordedOn: 'stop', title: 'Stop details' },
+  { recordedOn: 'reject', title: 'Rejection details' },
+];
 
 export const DATA_TYPE_LABELS: Record<MetricDataType, string> = {
   number: 'Number',
@@ -58,7 +83,7 @@ export function toParameterKey(label: string) {
 
 type ParameterFields = Pick<
   TemplateParameterInput,
-  'key' | 'label' | 'kind' | 'data_type' | 'unit' | 'symbol' | 'formula'
+  'key' | 'label' | 'kind' | 'data_type' | 'unit' | 'symbol' | 'formula' | 'recorded_on' | 'required'
 >;
 
 function buildParameterInput(parameterId: string, source: ParameterFields) {
@@ -71,6 +96,8 @@ function buildParameterInput(parameterId: string, source: ParameterFields) {
     unit: source.unit,
     symbol: source.symbol,
     formula: source.formula,
+    recorded_on: source.recorded_on,
+    required: source.required,
   };
 
   return parameter;
@@ -129,18 +156,26 @@ export function countRemovedParameters(saved: TemplateParameter[], edited: Templ
   return saved.filter((parameter) => !editedKeys.has(parameter.key)).length;
 }
 
-/** One sentence describing a template's running rule. */
+/** A template's running rule in words, or null when it is not set. */
 export function describeRunRule(template: Template) {
-  const label = template.parameters.find((item) => item.key === template.run_metric_key)?.label;
+  const metric = template.parameters.find((item) => item.key === template.run_metric_key);
 
-  if (!label || !template.run_rule) {
-    return 'Not set. Set it to see running, idle and off time, stops and OEE for these machines.';
+  if (!metric || !template.run_rule) {
+    return null;
   }
-  const off = `No data for ${template.off_after_minutes} minutes means off.`;
+
+  const off = `Off after ${template.off_after_minutes} minutes without data`;
+
+  // Saved as "above 0.5", which means nothing to a reader.
+  if (metric.data_type === 'boolean') {
+    return { running: `Running while ${metric.label} is on`, off };
+  }
 
   if (template.run_rule === 'above') {
-    return `Running while ${label} is above ${template.run_threshold ?? 0}. ${off}`;
+    const limit = [template.run_threshold ?? 0, metric.unit].filter((part) => part !== null).join(' ');
+
+    return { running: `Running while ${metric.label} is above ${limit}`, off };
   }
 
-  return `Running while ${label} keeps counting up. ${off}`;
+  return { running: `Running while ${metric.label} keeps counting up`, off };
 }

@@ -59,12 +59,14 @@ export function emailHeader(organisationName: string, logo: string | null) {
     ? `<mj-image src="${escapeHtml(logo)}" alt="${escapeHtml(organisationName)}" width="140px" align="left" padding="0" />`
     : `<mj-text padding="0" font-size="16px" line-height="24px" font-weight="700" color="${EMAIL_COLOR.text}">${escapeHtml(organisationName)}</mj-text>`;
 
-  return `<mj-section padding="32px 24px 16px"><mj-column>${content}</mj-column></mj-section>`;
+  return `<mj-section css-class="vz-pad" padding="32px 32px 16px"><mj-column>${content}</mj-column></mj-section>`;
 }
+
+export const EMAIL_SIGN_OFF = "Powered by Vizibble. Please don't reply to this email.";
 
 /** Quiet footer below the card. Lines are trusted HTML; escape user values before passing them in. */
 export function emailFooter(lines: string[]) {
-  const all = [...lines, "Sent by Vizibble. This is an automated message, please don't reply."];
+  const all = [...lines, EMAIL_SIGN_OFF];
 
   return `<mj-section padding="20px 24px 40px"><mj-column>${all
     .map(

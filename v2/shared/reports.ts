@@ -79,7 +79,7 @@ const sourceInputSchema = z
   })
   .strict()
   .refine((value) => [value.device_id, value.location_id, value.template_id].filter(Boolean).length === 1, {
-    message: 'Each source is exactly one machine, location or template',
+    message: 'Each source is exactly one device, location or template',
   });
 
 /** Empty sources = every device in the organisation. */

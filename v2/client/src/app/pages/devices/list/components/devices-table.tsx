@@ -66,7 +66,7 @@ export function DevicesTable({ devices, statusById }: DevicesTableProps) {
     },
     {
       id: 'location',
-      header: 'Spot',
+      header: 'Location',
       className: 'text-muted-foreground max-sm:hidden',
       cell: (device) => {
         const location = locationsById.get(device.location_id);

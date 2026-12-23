@@ -1,4 +1,4 @@
-import { machineStateMetrics, type AlertSource, type ParsedAlertInput } from '@vizibble/shared/alerts';
+import { deviceStateMetrics, type AlertSource, type ParsedAlertInput } from '@vizibble/shared/alerts';
 import { and, asc, desc, eq, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
@@ -123,14 +123,19 @@ export async function listEnabledAlertsQuery(
   if (filter.organisationId) {
     conditions.push(eq(alertRule.organizationId, filter.organisationId));
   }
-  // "instant" runs when readings arrive; "periodic" is the minute sweep, which also checks machine state.
-  const stateKeys = machineStateMetrics.map((metric) => metric.key);
+  // "instant" runs when readings arrive; "periodic" is the minute sweep, which also checks what changes
+  // without one: device state, and job details set by people or planned ahead.
+  const stateKeys = deviceStateMetrics.map((metric) => metric.key);
 
   if (filter.frequency === 'instant') {
     conditions.push(eq(alertRule.frequency, 'instant'), notInArray(alertRule.metricKey, stateKeys));
   }
   if (filter.frequency === 'periodic') {
-    const periodic = or(ne(alertRule.frequency, 'instant'), inArray(alertRule.metricKey, stateKeys));
+    const periodic = or(
+      ne(alertRule.frequency, 'instant'),
+      eq(alertRule.operator, 'changed'),
+      inArray(alertRule.metricKey, stateKeys),
+    );
 
     if (periodic) {
       conditions.push(periodic);
@@ -163,7 +168,7 @@ function ruleColumns(input: ParsedAlertInput) {
     name: input.name,
     metricKey: input.metric_key,
     operator: input.operator,
-    threshold: String(input.threshold),
+    threshold: input.threshold === null ? null : String(input.threshold),
     frequency: input.frequency,
     calculation: input.calculation,
     // An edited rule is judged afresh, starting with the next finished period.
@@ -263,6 +268,8 @@ export type DeviceCheck = {
   deviceName: string;
   /** The reading or summary. Null means nothing to judge, so state is left alone. */
   value: number | null;
+  /** The job detail a rule on a change watches; null while nothing is set. */
+  text: string | null;
   /** The alert condition holds. */
   meets: boolean;
 };
@@ -371,6 +378,73 @@ export function applyEvaluationQuery(
     }
 
     return tx.insert(alertEvent).values(events).returning();
+  });
+}
+
+/**
+ * Records one check of a rule that watches a job detail for a new value, and returns the events it caused.
+ * The first look at a device only notes what it has. An empty value is not news: the last one is kept, so
+ * the same item on the next job is no change.
+ */
+export function recordChangesQuery(rule: Pick<AlertRuleRow, 'id' | 'organizationId'>, checks: DeviceCheck[]) {
+  return db.transaction(async (tx) => {
+    await tx.execute(sql`select pg_advisory_xact_lock(hashtext(${`alert:${rule.id}`}))`);
+    if (checks.length === 0) {
+      return [];
+    }
+    const previous = await tx
+      .select({ deviceId: alertState.deviceId, text: alertState.valueText })
+      .from(alertState)
+      .where(eq(alertState.ruleId, rule.id));
+
+    const seen = new Map(previous.map((row) => [row.deviceId, row.text]));
+
+    const now = new Date();
+
+    const changed = checks.filter(
+      ({ deviceId, text }) => text !== null && seen.has(deviceId) && seen.get(deviceId) !== text,
+    );
+
+    await tx
+      .insert(alertState)
+      .values(
+        checks.map(({ deviceId, text }) => ({
+          organizationId: rule.organizationId,
+          ruleId: rule.id,
+          deviceId,
+          status: 'ok',
+          valueText: text,
+          changedAt: now,
+          checkedAt: now,
+        })),
+      )
+      .onConflictDoUpdate({
+        target: [alertState.ruleId, alertState.deviceId],
+        set: {
+          valueText: sql`coalesce(excluded.value_text, ${alertState.valueText})`,
+          checkedAt: sql`excluded.checked_at`,
+          changedAt: sql`case when excluded.value_text <> ${alertState.valueText} then excluded.changed_at else ${alertState.changedAt} end`,
+        },
+      });
+    if (changed.length === 0) {
+      return [];
+    }
+
+    return tx
+      .insert(alertEvent)
+      .values(
+        changed.map(({ deviceId, deviceName, text }) => ({
+          id: crypto.randomUUID(),
+          organizationId: rule.organizationId,
+          ruleId: rule.id,
+          deviceId,
+          deviceName,
+          kind: 'triggered',
+          valueText: text,
+          occurredAt: now,
+        })),
+      )
+      .returning();
   });
 }
 

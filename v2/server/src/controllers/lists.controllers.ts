@@ -5,34 +5,74 @@ import {
   saveOptionSchema,
 } from '@vizibble/shared/lists';
 import type { Request, Response } from 'express';
+import type { z } from 'zod';
 
+import { matchLists, resolveContextChanges } from '@/lib/context/set-context';
 import { ApiError, body, isUniqueViolation, parse, sendData, uuidParam } from '@/lib/core/http';
 import { currentOrganisationId } from '@/middleware/require-organisation-member';
-import { listContextCatalogueQuery } from '@/models/context.models';
+import { listContextKeysQuery } from '@/models/context.models';
 import {
   deleteOptionQuery,
+  findOptionQuery,
   insertOptionQuery,
   listOptionsQuery,
   updateOptionQuery,
 } from '@/models/lists.models';
 
-/** Every text job detail has a list. */
-const textKeys = async (organisationId: string) =>
-  (await listContextCatalogueQuery(organisationId)).filter((key) => key.data_type === 'string');
-
 const duplicate = (name: string) => new ApiError(409, `"${name}" is already in the list.`);
+
+type SaveOptionValues = z.output<typeof saveOptionSchema>;
+
+type ContextKeys = Awaited<ReturnType<typeof listContextKeysQuery>>;
+
+/** The values of an entry, checked against the keys its list fills. */
+async function entryValues(
+  organisationId: string,
+  keys: ContextKeys,
+  listId: string,
+  sent: SaveOptionValues['values'],
+) {
+  const fills = keys.filter((key) => key.filled_by === listId);
+
+  const named = await matchLists(organisationId, fills, sent, true);
+
+  const at = new Date();
+
+  const { changes, skipped } = resolveContextChanges(
+    '',
+    fills,
+    named.map((value) => ({ ...value, at })),
+  );
+
+  if (skipped.length > 0) {
+    throw new ApiError(400, `This list can't set: ${skipped.join(', ')}.`);
+  }
+
+  return changes.map(({ definitionId, valueText, valueNumber }) => ({
+    parameterId: definitionId,
+    valueText,
+    valueNumber,
+  }));
+}
 
 export async function getListsController(req: Request, res: Response) {
   const organisationId = currentOrganisationId(req);
 
-  const [keys, options] = await Promise.all([textKeys(organisationId), listOptionsQuery(organisationId)]);
+  const [keys, options] = await Promise.all([
+    listContextKeysQuery(organisationId),
+    listOptionsQuery(organisationId),
+  ]);
 
-  const lists = keys.map((key) => ({
-    parameter_id: key.id,
-    key: key.key,
-    label: key.label,
-    options: options.filter((option) => option.parameter_id === key.id),
-  }));
+  const lists = keys
+    .filter((key) => key.uses_list)
+    .map((list) => ({
+      parameter_id: list.id,
+      key: list.key,
+      label: list.label,
+      recorded_on: list.recorded_on,
+      fills: keys.filter((key) => key.filled_by === list.id),
+      options: options.filter((option) => option.parameter_id === list.id),
+    }));
 
   return sendData(res, lists, 200, pickListSchema.array());
 }
@@ -42,46 +82,55 @@ export async function createOptionController(req: Request, res: Response) {
 
   const values = parse(createOptionSchema, body(req));
 
-  const keys = await textKeys(organisationId);
+  const keys = await listContextKeysQuery(organisationId);
 
-  if (!keys.some((key) => key.id === values.parameter_id)) {
+  if (!keys.some((key) => key.uses_list && key.id === values.parameter_id)) {
     throw new ApiError(404, 'List not found.');
   }
-  const created = await insertOptionQuery({
-    id: crypto.randomUUID(),
-    organizationId: organisationId,
-    parameterId: values.parameter_id,
-    name: values.name,
-    idealRate: values.ideal_rate ?? null,
-    countsPerUnit: values.counts_per_unit ?? null,
-  });
+  const created = await insertOptionQuery(
+    {
+      id: crypto.randomUUID(),
+      organizationId: organisationId,
+      parameterId: values.parameter_id,
+      name: values.name,
+    },
+    await entryValues(organisationId, keys, values.parameter_id, values.values),
+  );
 
   if (!created) {
     throw duplicate(values.name);
   }
 
-  return sendData(res, created, 201, listOptionSchema);
+  return sendData(res, { ...created, values: values.values }, 201, listOptionSchema);
 }
 
 export async function updateOptionController(req: Request, res: Response) {
+  const organisationId = currentOrganisationId(req);
+
+  const id = uuidParam(req.params.optionId, 'entry id');
+
   const values = parse(saveOptionSchema, body(req));
 
+  const current = await findOptionQuery(id, organisationId);
+
+  if (!current) {
+    throw new ApiError(404, 'Entry not found.');
+  }
+  const filled = await entryValues(
+    organisationId,
+    await listContextKeysQuery(organisationId),
+    current.parameter_id,
+    values.values,
+  );
+
   try {
-    const row = await updateOptionQuery(
-      uuidParam(req.params.optionId, 'entry id'),
-      currentOrganisationId(req),
-      {
-        name: values.name,
-        idealRate: values.ideal_rate ?? null,
-        countsPerUnit: values.counts_per_unit ?? null,
-      },
-    );
+    const row = await updateOptionQuery(id, organisationId, values.name, filled);
 
     if (!row) {
       throw new ApiError(404, 'Entry not found.');
     }
 
-    return sendData(res, row, 200, listOptionSchema);
+    return sendData(res, { ...row, values: values.values }, 200, listOptionSchema);
   } catch (error) {
     if (isUniqueViolation(error)) {
       throw duplicate(values.name);

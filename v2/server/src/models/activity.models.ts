@@ -1,68 +1,11 @@
+import { entryKeys } from '@vizibble/shared/context';
 import { and, asc, eq, gt, isNull, lt, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
-import { device, deviceStop, deviceTemplate, stopReason } from '@/db/schema';
+import { device, deviceStop, deviceTemplate } from '@/db/schema';
 import type { MinuteData } from '@/lib/activity/build-activity';
-
-// Stop reasons
-
-const reasonColumns = { id: stopReason.id, name: stopReason.name, planned: stopReason.planned };
-
-export function listStopReasonsQuery(organisationId: string) {
-  return db
-    .select(reasonColumns)
-    .from(stopReason)
-    .where(eq(stopReason.organizationId, organisationId))
-    .orderBy(stopReason.name);
-}
-
-export async function findStopReasonQuery(id: string, organisationId: string) {
-  const [row] = await db
-    .select(reasonColumns)
-    .from(stopReason)
-    .where(and(eq(stopReason.id, id), eq(stopReason.organizationId, organisationId)));
-
-  return row;
-}
-
-/** Adds a reason; undefined when one with that name already exists. */
-export async function insertStopReasonQuery(values: typeof stopReason.$inferInsert) {
-  const [row] = await db.insert(stopReason).values(values).onConflictDoNothing().returning(reasonColumns);
-
-  return row;
-}
-
-export async function updateStopReasonQuery(
-  id: string,
-  organisationId: string,
-  values: Partial<Pick<typeof stopReason.$inferInsert, 'name' | 'planned'>>,
-) {
-  const [row] = await db
-    .update(stopReason)
-    .set(values)
-    .where(and(eq(stopReason.id, id), eq(stopReason.organizationId, organisationId)))
-    .returning(reasonColumns);
-
-  return row;
-}
-
-export async function countStopsWithReasonQuery(reasonId: string, organisationId: string) {
-  const [row] = await db
-    .select({ count: sql<number>`count(*)::int` })
-    .from(deviceStop)
-    .where(and(eq(deviceStop.reasonId, reasonId), eq(deviceStop.organizationId, organisationId)));
-
-  return row?.count ?? 0;
-}
-
-export async function deleteStopReasonQuery(id: string, organisationId: string) {
-  const [row] = await db
-    .delete(stopReason)
-    .where(and(eq(stopReason.id, id), eq(stopReason.organizationId, organisationId)))
-    .returning({ id: stopReason.id });
-
-  return row;
-}
+import type { ContextChangeValues } from '@/models/context.models';
+import { entryValuesColumn, setEntryValuesQuery, textOf } from '@/models/entries.models';
 
 // Stops
 
@@ -71,21 +14,24 @@ function selectStops() {
     .select({
       id: deviceStop.id,
       device_id: deviceStop.deviceId,
-      reason_id: deviceStop.reasonId,
-      reason: stopReason.name,
-      planned: stopReason.planned,
       starts_at: deviceStop.startsAt,
       ends_at: deviceStop.endsAt,
       note: deviceStop.note,
+      values: entryValuesColumn('stop'),
     })
-    .from(deviceStop)
-    .innerJoin(stopReason, eq(deviceStop.reasonId, stopReason.id));
+    .from(deviceStop);
 }
 
-export function listDeviceStopsQuery(deviceId: string, from: Date, to: Date) {
-  return selectStops()
+type StopRow = Awaited<ReturnType<typeof selectStops>>[number];
+
+const withReason = (row: StopRow) => ({ ...row, reason: textOf(row.values, entryKeys.stopReason) });
+
+export async function listDeviceStopsQuery(deviceId: string, from: Date, to: Date) {
+  const rows = await selectStops()
     .where(and(eq(deviceStop.deviceId, deviceId), lt(deviceStop.startsAt, to), gt(deviceStop.endsAt, from)))
     .orderBy(asc(deviceStop.startsAt));
+
+  return rows.map(withReason);
 }
 
 export async function findStopQuery(id: string, organisationId: string) {
@@ -93,22 +39,33 @@ export async function findStopQuery(id: string, organisationId: string) {
     and(eq(deviceStop.id, id), eq(deviceStop.organizationId, organisationId)),
   );
 
-  return row;
+  return row && withReason(row);
 }
 
-export function insertStopQuery(values: typeof deviceStop.$inferInsert) {
-  return db.insert(deviceStop).values(values);
+export function insertStopQuery(stop: typeof deviceStop.$inferInsert, values: ContextChangeValues[]) {
+  return db.transaction(async (tx) => {
+    await tx.insert(deviceStop).values(stop);
+    await setEntryValuesQuery({ stopId: stop.id }, values, tx);
+  });
 }
 
 export function updateStopQuery(
   id: string,
   organisationId: string,
-  values: Partial<Pick<typeof deviceStop.$inferInsert, 'reasonId' | 'startsAt' | 'endsAt' | 'note'>>,
+  stop: Pick<typeof deviceStop.$inferInsert, 'startsAt' | 'endsAt' | 'note'>,
+  values: ContextChangeValues[],
 ) {
-  return db
-    .update(deviceStop)
-    .set(values)
-    .where(and(eq(deviceStop.id, id), eq(deviceStop.organizationId, organisationId)));
+  return db.transaction(async (tx) => {
+    const [row] = await tx
+      .update(deviceStop)
+      .set(stop)
+      .where(and(eq(deviceStop.id, id), eq(deviceStop.organizationId, organisationId)))
+      .returning({ id: deviceStop.id });
+
+    if (row) {
+      await setEntryValuesQuery({ stopId: id }, values, tx);
+    }
+  });
 }
 
 export async function deleteStopQuery(id: string, organisationId: string) {

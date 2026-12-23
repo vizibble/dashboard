@@ -50,7 +50,7 @@ async function breakdownFor(
       { label: string; rows: Map<string, BreakdownData['groups'][0]['rows'][0]> }
     >();
 
-    // One machine at a time: a report can cover many, each a month of minutes.
+    // One device at a time: a report can cover many, each a month of minutes.
     for (const device of devices) {
       const activity = await deviceActivity(calendar.organisationId, device.id, window, calendar.timezone);
 
@@ -74,21 +74,14 @@ async function breakdownFor(
       }
     }
 
-    // Item and operator first, like the widget.
-    const order = ['item', 'operator'];
-
-    const rank = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length);
-
     return {
       error: null,
-      groups: [...keys]
-        .sort(([a], [b]) => rank(a) - rank(b))
-        .map(([, group]) => ({
-          label: group.label,
-          rows: [...group.rows.values()].sort(
-            (a, b) => (b.produced ?? 0) - (a.produced ?? 0) || b.running - a.running,
-          ),
-        })),
+      groups: [...keys].map(([, group]) => ({
+        label: group.label,
+        rows: [...group.rows.values()].sort(
+          (a, b) => (b.produced ?? 0) - (a.produced ?? 0) || b.running - a.running,
+        ),
+      })),
     };
   } catch (error) {
     return {
@@ -169,7 +162,7 @@ async function deviceStatusFor(
     };
   } catch (error) {
     return {
-      error: error instanceof ApiError ? error.message : "Machine status isn't available right now.",
+      error: error instanceof ApiError ? error.message : "Device status isn't available right now.",
       devices: [],
     };
   }

@@ -11,7 +11,7 @@ import { requirePermission } from '@/lib/auth/permissions';
 import { requireOrganisationMember } from '@/middleware/require-organisation-member';
 import { requireUser } from '@/middleware/require-user';
 
-/** Pick lists for text job details. */
+/** Pick lists (operator, item, stop reason…). */
 export const listsRouter = Router();
 
 const member = [requireUser, requireOrganisationMember] as const;

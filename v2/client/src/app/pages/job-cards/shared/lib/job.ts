@@ -8,9 +8,9 @@ export const formatCount = (value: number) => countFormatter.format(value);
 
 export const jobValue = (job: JobCard, key: string) => job.values.find((value) => value.key === key)?.value;
 
-export const machineRejects = (job: JobCard) => Number(jobValue(job, oeeContextKeys.rejected) ?? 0);
+export const deviceRejects = (job: JobCard) => Number(jobValue(job, oeeContextKeys.rejected) ?? 0);
 
-export const rejectedTotal = (job: JobCard) => rejectedCount(machineRejects(job), job.rejects);
+export const rejectedTotal = (job: JobCard) => rejectedCount(deviceRejects(job), job.rejects);
 
 /** Operators of the job, the latest last. */
 export function operatorsOf(job: JobCard) {

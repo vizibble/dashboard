@@ -5,27 +5,15 @@ import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { RejectFields } from '@/app/pages/job-cards/components/reject-fields';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
 import { useFetchDeviceContext } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
-import {
-  formatCount,
-  machineRejects,
-  operatorsOf,
-  rejectedTotal,
-} from '@/app/pages/job-cards/shared/lib/job';
+import { useKeyValues } from '@/app/pages/job-cards/shared/hooks/use-key-values';
+import { deviceRejects, formatCount, operatorsOf, rejectedTotal } from '@/app/pages/job-cards/shared/lib/job';
 import { takesRejects } from '@/app/pages/job-cards/shared/lib/job-fields';
 import { ConfirmDialog } from '@/app/shared/components/feedback/confirm-dialog';
 import { DateTimeField } from '@/app/shared/components/forms/date-time-field';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
-export function EndJobDialog({
-  card,
-  reasons,
-  onClose,
-}: {
-  card: JobCard;
-  reasons: string[];
-  onClose: () => void;
-}) {
+export function EndJobDialog({ card, onClose }: { card: JobCard; onClose: () => void }) {
   const { organisation } = useOrganisationContext();
 
   const { update, addReject } = useJobCardMutations(organisation.id);
@@ -36,7 +24,7 @@ export function EndJobDialog({
 
   const [quantity, setQuantity] = useState('');
 
-  const [reason, setReason] = useState('');
+  const details = useKeyValues(context?.reject ?? []);
 
   const operators = operatorsOf(card);
 
@@ -57,13 +45,16 @@ export function EndJobDialog({
 
       return;
     }
+    if (Number(quantity) > 0 && !details.check()) {
+      return;
+    }
     try {
       if (Number(quantity) > 0) {
         await addReject.mutateAsync({
           id: card.id,
           values: {
             quantity: Number(quantity),
-            reason: reason.trim() || null,
+            values: details.changes,
             operator: operators.length > 1 ? operator : null,
             at: at.toISOString(),
           },
@@ -87,7 +78,7 @@ export function EndJobDialog({
       title={`End job on ${card.device_name}`}
       description={
         rejects
-          ? `Rejected so far: ${formatCount(rejectedTotal(card))}${machineRejects(card) > 0 ? '. The machine counted these; anything entered here says why.' : ''}`
+          ? `Rejected so far: ${formatCount(rejectedTotal(card))}${deviceRejects(card) > 0 ? '. The device counted these; anything entered here says why.' : ''}`
           : ''
       }
       confirmLabel="End job"
@@ -99,10 +90,8 @@ export function EndJobDialog({
           operator={operator}
           onOperator={setOperator}
           quantity={quantity}
-          reason={reason}
-          reasons={reasons}
+          fields={details.fields}
           onQuantity={setQuantity}
-          onReason={setReason}
         />
       )}
       <DateTimeField

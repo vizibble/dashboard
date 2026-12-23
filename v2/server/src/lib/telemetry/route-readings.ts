@@ -49,7 +49,7 @@ export type DeviceRouting = {
 /** Why a reading can't be stored, or null when it can. */
 function problem({ key, value }: Reading, dataType: DataType | undefined) {
   if (!dataType) {
-    return `The machine has no "${key}" reading in its template`;
+    return `The device has no "${key}" reading in its template`;
   }
   if (value === null) {
     return `"${key}" has no value`;

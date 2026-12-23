@@ -150,7 +150,7 @@ export function DeleteDashboardDialog({ open, dashboard, onClose, onDeleted }: D
       onClose={onClose}
       onConfirm={() => void remove()}
       title="Delete dashboard?"
-      description={`"${dashboard?.name ?? ''}" and its widgets will be deleted for everyone. Machine data is not affected.`}
+      description={`"${dashboard?.name ?? ''}" and its widgets will be deleted for everyone. Device data is not affected.`}
       confirmLabel="Delete dashboard"
       destructive
       isPending={isPending}
@@ -190,7 +190,7 @@ export function RemoveWidgetDialog({ dashboardId, widget, onClose }: RemoveWidge
       onClose={onClose}
       onConfirm={() => void remove()}
       title="Remove widget?"
-      description={`"${widget?.title ?? ''}" will be removed from this dashboard. Machine data is not affected.`}
+      description={`"${widget?.title ?? ''}" will be removed from this dashboard. Device data is not affected.`}
       confirmLabel="Remove widget"
       destructive
       isPending={isPending}

@@ -23,7 +23,7 @@ type LinkListSectionProps = {
   isError?: boolean;
   isFetching?: boolean;
   onRetry?: () => void;
-  empty: { title: string; description: string; action?: React.ReactNode };
+  empty: { title: string; description?: string; action?: React.ReactNode };
 };
 
 /** Linked, filterable list for a detail page (devices in a spot, sub-locations in an area). */

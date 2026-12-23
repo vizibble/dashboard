@@ -1,15 +1,57 @@
-import { oeeContextKeys, type ContextChange } from '@vizibble/shared/context';
+import type { ContextChange } from '@vizibble/shared/context';
 
+import { ApiError } from '@/lib/core/http';
 import {
   listDeviceContextKeysQuery,
   setContextQuery,
   type ContextChangeValues,
 } from '@/models/context.models';
-import { findItemDefaultsQuery } from '@/models/lists.models';
+import { listOptionsQuery } from '@/models/lists.models';
 
 type Incoming = { key: string; value: string | number | null; at: Date };
 
-type Key = { id: string; key: string; data_type: string };
+type Key = {
+  id: string;
+  key: string;
+  label: string;
+  data_type: string;
+  uses_list: boolean;
+  filled_by: string | null;
+};
+
+const isSet = (change: Pick<ContextChangeValues, 'valueText' | 'valueNumber'>) =>
+  change.valueText !== null || change.valueNumber !== null;
+
+/** Refuses when a required key has no value among `changes` or the ids already `held`. */
+export function assertRequired(
+  keys: (Key & { required: boolean })[],
+  changes: ContextChangeValues[],
+  held: string[] = [],
+) {
+  const has = (key: Key) => {
+    const change = changes.find((entry) => entry.definitionId === key.id);
+
+    return change ? isSet(change) : held.includes(key.id);
+  };
+
+  const missing = keys.filter((key) => key.required && !has(key));
+
+  const [first] = missing;
+
+  if (!first) {
+    return;
+  }
+  const source = keys.find((key) => key.id === first.filled_by);
+
+  // Its source is chosen, so the empty value is on the list entry, not on the form.
+  if (source && has(source)) {
+    throw new ApiError(
+      400,
+      `${first.label} is not set for this ${source.label.toLowerCase()}. Add it in Shifts and lists.`,
+    );
+  }
+  throw new ApiError(400, `Fill in: ${missing.map((key) => key.label).join(', ')}.`);
+}
 
 /**
  * Turns incoming values into changes for one device. Keys it doesn't have and values of the
@@ -43,34 +85,109 @@ export function resolveContextChanges(deviceId: string, keys: Key[], incoming: I
   return { changes, skipped };
 }
 
+type Options = Awaited<ReturnType<typeof listOptionsQuery>>;
+
+const optionOf = (options: Options, listId: string, value: string | number | null) =>
+  options.find(
+    (option) =>
+      option.parameter_id === listId && option.name.toLowerCase() === String(value).trim().toLowerCase(),
+  );
+
 /**
- * Adds the chosen item's ideal rate and counts per unit, unless they are sent too. An item on the
- * list without them empties them, so the last item's speed isn't used.
+ * Adds what each chosen list entry sets on the keys it fills, unless they are sent too. A filled key can
+ * be a list itself, so this follows the chain; a key is set once, so it always ends. What an entry leaves
+ * empty is emptied, so the last entry's value isn't used.
  */
-export async function withItemDefaults(organisationId: string, keys: Key[], incoming: Incoming[]) {
-  const item = incoming.find((value) => value.key === 'item');
+export function fillFrom(options: Options, keys: Key[], incoming: Incoming[]) {
+  const values = [...incoming];
 
-  if (!item || typeof item.value !== 'string') {
-    return incoming;
-  }
-  const found = await findItemDefaultsQuery(organisationId, item.value);
+  // `values` grows while it is read: a filled key is looked at in turn.
+  for (const [index, { key, value, at }] of values.entries()) {
+    const list = keys.find((known) => known.key === key && known.uses_list);
 
-  const defaults = [
-    { key: oeeContextKeys.idealRate, value: found?.ideal_rate },
-    { key: oeeContextKeys.countsPerUnit, value: found?.counts_per_unit },
-  ];
+    const option = list && optionOf(options, list.id, value);
 
-  const added: Incoming[] = [];
-
-  for (const { key, value } of defaults) {
-    const onTemplate = keys.some((known) => known.key === key);
-
-    if (found && onTemplate && !incoming.some((sent) => sent.key === key)) {
-      added.push({ key, value: value ?? null, at: item.at });
+    // An unknown name says nothing about the keys it would fill, and a person may clear only this one.
+    if (!list || (!option && !(value === null && index >= incoming.length))) {
+      continue;
+    }
+    for (const filled of keys) {
+      if (filled.filled_by === list.id && !values.some((sent) => sent.key === filled.key)) {
+        values.push({
+          key: filled.key,
+          value: option?.values.find((entry) => entry.key === filled.key)?.value ?? null,
+          at,
+        });
+      }
     }
   }
 
-  return [...incoming, ...added];
+  return values;
+}
+
+export async function withFilled(organisationId: string, keys: Key[], incoming: Incoming[]) {
+  return keys.some((key) => key.filled_by) && incoming.length > 0
+    ? fillFrom(await listOptionsQuery(organisationId), keys, incoming)
+    : incoming;
+}
+
+/**
+ * Gives values of list keys the list's spelling, so "ravi" and "Ravi" are one operator. A name that
+ * isn't on the list is refused when `strict`; what a device sends is kept as sent, never lost.
+ */
+export async function matchLists<T extends { key: string; value: string | number | null }>(
+  organisationId: string,
+  keys: Key[],
+  incoming: T[],
+  strict: boolean,
+): Promise<T[]> {
+  const listed = new Map(keys.filter((key) => key.uses_list).map((key) => [key.key, key]));
+
+  if (!incoming.some(({ key, value }) => value !== null && listed.has(key))) {
+    return incoming;
+  }
+  const options = await listOptionsQuery(organisationId);
+
+  return incoming.map((entry) => {
+    const list = listed.get(entry.key);
+
+    if (!list || entry.value === null) {
+      return entry;
+    }
+    const name = String(entry.value).trim();
+
+    const option = optionOf(options, list.id, name);
+
+    if (!option && strict) {
+      throw new ApiError(400, `"${name}" is not in the ${list.label.toLowerCase()} list.`);
+    }
+
+    return { ...entry, value: option?.name ?? name };
+  });
+}
+
+/**
+ * What a person entered on a form as changes, with what the chosen list entries fill in. A key the form
+ * doesn't have is refused, and so is a name not on its list unless `strict` is off.
+ */
+export async function enteredChanges(
+  organisationId: string,
+  deviceId: string,
+  keys: Key[],
+  incoming: Incoming[],
+  strict = true,
+) {
+  const { changes, skipped } = resolveContextChanges(
+    deviceId,
+    keys,
+    await withFilled(organisationId, keys, await matchLists(organisationId, keys, incoming, strict)),
+  );
+
+  if (skipped.length > 0) {
+    throw new ApiError(400, `Not asked for on this device: ${skipped.join(', ')}.`);
+  }
+
+  return changes;
 }
 
 /** Sets context keys on one device. A person gets all or nothing; a device keeps its good keys, like its readings. */
@@ -81,11 +198,13 @@ export async function setDeviceContext(
 ) {
   const keys = await listDeviceContextKeysQuery(device.templateId);
 
-  // Per moment: a device's offline backlog can hold several item changes, each with its own defaults.
-  const moments = [...Map.groupBy(incoming, (value) => value.at.getTime()).values()];
+  const named = await matchLists(device.organizationId, keys, incoming, by.source === 'user');
+
+  // Per moment: a device's offline backlog can hold several item changes, each filling its own values.
+  const moments = [...Map.groupBy(named, (value) => value.at.getTime()).values()];
 
   const values = (
-    await Promise.all(moments.map((moment) => withItemDefaults(device.organizationId, keys, moment)))
+    await Promise.all(moments.map((moment) => withFilled(device.organizationId, keys, moment)))
   ).flat();
 
   const { changes, skipped } = resolveContextChanges(device.id, keys, values);

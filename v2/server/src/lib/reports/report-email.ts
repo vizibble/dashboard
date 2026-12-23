@@ -8,6 +8,7 @@ import {
   cardSection,
   EMAIL_COLOR,
   EMAIL_FONT,
+  EMAIL_SIGN_OFF,
   emailButton,
   emailCard,
   emailFooter,
@@ -43,8 +44,6 @@ type ReportEmailInput = {
   /** Image src per chart block: `cid:` references when sending, data URIs in previews. */
   chartSources: Map<string, string>;
   manageUrl: string;
-  /** Previews tag each block's sections so a click in the preview can select the block. */
-  markBlocks?: boolean;
 };
 
 const color = {
@@ -53,8 +52,6 @@ const color = {
   muted: EMAIL_COLOR.muted,
   border: EMAIL_COLOR.border,
   surface: EMAIL_COLOR.soft,
-  up: EMAIL_COLOR.green.fg,
-  down: EMAIL_COLOR.red.fg,
 };
 
 /** The card is 600px wide with 32px padding each side. */
@@ -131,7 +128,7 @@ function metricLabel(item: ReportMetricItem, result: AnalyticsResult | undefined
   return item.aggregation === 'latest' ? name : `${name} (${item.aggregation})`;
 }
 
-/** "▲ 4.2% vs previous period", or null when there is nothing to compare. */
+/** "▲ 4.2%", or null when there is nothing to compare. */
 function deltaOf(current: unknown, previous: unknown) {
   if (typeof current !== 'number' || typeof previous !== 'number' || previous === 0) {
     return null;
@@ -143,7 +140,7 @@ function deltaOf(current: unknown, previous: unknown) {
   }
   const rounded = Math.abs(change) < 10 ? change.toFixed(1) : change.toFixed(0);
 
-  return { up: change >= 0, text: `${change >= 0 ? '▲' : '▼'} ${rounded.replace('-', '')}%` };
+  return `${change >= 0 ? '▲' : '▼'} ${rounded.replace('-', '')}%`;
 }
 
 type Rendered = { mjml: string; text: string };
@@ -168,74 +165,70 @@ function errorOf(results: AnalyticsResult[] | undefined) {
   return results?.find((result) => result.error)?.error ?? null;
 }
 
-function renderKpi(
-  block: Extract<IdentifiedBlock, { type: 'kpi' }>,
-  data: ReportData,
+type KpiBlock = Extract<IdentifiedBlock, { type: 'kpi' }>;
+
+function kpiCard(
+  item: ReportMetricItem,
+  result: AnalyticsResult | undefined,
   /** The report's first number card is filled with the brand colour, as on the app's dashboards. */
-  highlight: string | null,
-): Rendered {
-  const results = data.results.get(block.id) ?? [];
+  fill: string | null,
+) {
+  const summary = result?.values[0];
 
-  const width = `${Math.floor(100 / block.items.length)}%`;
+  const label = metricLabel(item, result);
 
-  // Four or more cards share 536px, so a 28px value like "1,234.5 kWh" would wrap.
-  const valueSize = block.items.length >= 4 ? 22 : 28;
+  const value = result?.error
+    ? 'Unavailable'
+    : formatValue(summary?.value, result, item.decimals ?? null, item.aggregation !== 'count');
 
-  const anyDelta = block.items.some((item, index) => {
-    const summary = results[index]?.values[0];
+  const delta = item.compare_previous ? deltaOf(summary?.value, summary?.previous) : null;
 
-    return item.compare_previous && deltaOf(summary?.value, summary?.previous) !== null;
-  });
+  const ink = fill ? readableOn(fill) : color.text;
 
-  const lines: string[] = block.title ? [block.title.toUpperCase()] : [];
+  const quiet = fill ? ink : color.muted;
 
-  const columns = block.items
-    .map((item, index) => {
-      const result = results[index];
+  // No green or red: more output is good, more rejects are not, and the report can't tell which it is.
+  // The blank line keeps cards side by side the same height.
+  const change = delta ? `${escape(delta)} vs previous` : '&nbsp;';
 
-      const summary = result?.values[0];
+  return {
+    mjml: `<mj-text padding="16px 18px" container-background-color="${fill ?? color.surface}" css-class="kpi-card">
+      <div style="font-size:12px;line-height:16px;color:${quiet};font-weight:500;">${escape(label)}</div>
+      <div style="font-size:26px;line-height:34px;color:${ink};font-weight:500;letter-spacing:-0.5px;padding:6px 0 2px;word-break:break-word;">${escape(value)}</div>
+      <div style="font-size:12px;line-height:18px;color:${quiet};">${change}</div>
+    </mj-text>`,
+    text: `${label}: ${value}${delta ? ` (${delta} vs previous period)` : ''}`,
+  };
+}
 
-      const label = metricLabel(item, result);
+/** Neighbouring numbers, two per row on every screen. An odd one out goes first, full width. */
+function renderKpis(blocks: KpiBlock[], data: ReportData, highlight: string | null): Rendered {
+  const cards = blocks
+    .flatMap((block) =>
+      block.items.map((item, index) => ({ item, result: data.results.get(block.id)?.[index] })),
+    )
+    .map(({ item, result }, index) => kpiCard(item, result, index === 0 ? highlight : null));
 
-      const value = result?.error
-        ? 'Unavailable'
-        : formatValue(summary?.value, result, item.decimals ?? null, item.aggregation !== 'count');
+  const odd = cards.length % 2;
 
-      const delta = item.compare_previous ? deltaOf(summary?.value, summary?.previous) : null;
+  const rows = cards.slice(0, odd).map((card) => [card]);
 
-      lines.push(`${label}: ${value}${delta ? ` (${delta.text} vs previous period)` : ''}`);
+  for (let index = odd; index < cards.length; index += 2) {
+    rows.push(cards.slice(index, index + 2));
+  }
 
-      const filled = highlight !== null && index === 0;
+  const mjml = rows
+    .map((row, index) => {
+      const columns = row
+        .map((card) => `<mj-column width="${100 / row.length}%" padding="4px">${card.mjml}</mj-column>`)
+        .join('');
 
-      const ink = filled ? readableOn(highlight) : color.text;
-
-      const quiet = filled ? ink : color.muted;
-
-      const deltaColor = delta?.up ? color.up : color.down;
-
-      // A blank line keeps cards the same height when another card in the row shows a change.
-      const blankLine = anyDelta ? '<div style="font-size:12px;line-height:18px;">&nbsp;</div>' : '';
-
-      const deltaHtml = delta
-        ? `<div style="font-size:12px;line-height:18px;color:${filled ? ink : deltaColor};font-weight:600;">${escape(delta.text)} <span style="color:${quiet};font-weight:400;">vs previous</span></div>`
-        : blankLine;
-
-      return `<mj-column width="${width}" padding="4px">
-        <mj-text padding="16px 18px" container-background-color="${filled ? highlight : color.surface}" css-class="kpi-card">
-          <div style="font-size:12px;line-height:16px;color:${quiet};font-weight:500;">${escape(label)}</div>
-          <div style="font-size:${valueSize}px;line-height:${valueSize + 8}px;color:${ink};font-weight:500;letter-spacing:-0.5px;padding:6px 0 2px;word-break:break-word;">${escape(value)}</div>
-          ${deltaHtml}
-        </mj-text>
-      </mj-column>`;
+      // A group keeps its columns side by side on phones.
+      return `<mj-section css-class="vz-kpis" padding="0 28px ${index === rows.length - 1 ? 20 : 0}px"><mj-group>${columns}</mj-group></mj-section>`;
     })
     .join('');
 
-  const title = block.title ? section(blockTitle(block.title), '0 32px 0') : '';
-
-  return {
-    mjml: `${title}<mj-section css-class="vz-pad" padding="0 28px 20px">${columns}</mj-section>`,
-    text: lines.join('\n'),
-  };
+  return { mjml, text: cards.map((card) => card.text).join('\n') };
 }
 
 function seriesSummary(result: AnalyticsResult, decimals: number | null) {
@@ -244,7 +237,7 @@ function seriesSummary(result: AnalyticsResult, decimals: number | null) {
       .map((point) => point.value)
       .filter((value): value is number => typeof value === 'number');
 
-    const name = series.device_name ?? result.metric?.label ?? 'All machines';
+    const name = series.device_name ?? result.metric?.label ?? 'All devices';
 
     if (values.length === 0) {
       return { name, min: '–', avg: '–', max: '–' };
@@ -279,7 +272,11 @@ function renderChart(
   }
   const summary = seriesSummary(result, block.decimals ?? null);
 
-  const text = summary.map((row) => `${row.name}: avg ${row.avg}, min ${row.min}, max ${row.max}`);
+  const numbers = (row: (typeof summary)[number]) =>
+    `Average ${row.avg}, lowest ${row.min}, highest ${row.max}`;
+
+  // One line is named by the title already.
+  const text = summary.map((row) => (summary.length > 1 ? `${row.name}: ${numbers(row)}` : numbers(row)));
 
   if (!src) {
     return {
@@ -298,7 +295,7 @@ function renderChart(
 
   const table = block.show_data_table
     ? `<mj-spacer height="10px" />${emailTable(
-        ['Machine', 'Lowest', 'Average', 'Highest'],
+        ['Device', 'Lowest', 'Average', 'Highest'],
         summary.map((row) => [row.name, row.min, row.avg, row.max]),
         [false, true, true, true],
       )}`
@@ -325,14 +322,14 @@ function renderTable(block: Extract<IdentifiedBlock, { type: 'table' }>, data: R
   for (const result of results) {
     for (const value of result.values) {
       if (value.device_id) {
-        devices.set(value.device_id, value.device_name ?? 'Machine');
+        devices.set(value.device_id, value.device_name ?? 'Device');
       }
     }
   }
   if (devices.size === 0) {
     return { mjml: section(blockTitle(block.title) + notice('No data for this period.')), text: '' };
   }
-  const headers = ['Machine', ...block.items.map((item, index) => metricLabel(item, results[index]))];
+  const headers = ['Device', ...block.items.map((item, index) => metricLabel(item, results[index]))];
 
   const rows = [...devices.entries()]
     .sort((a, b) => a[1].localeCompare(b[1], undefined, { numeric: true }))
@@ -375,11 +372,11 @@ function renderDeviceStatus(
   status: DeviceStatusData | undefined,
   timezone: string,
 ): Rendered {
-  const title = block.title || 'Machine status';
+  const title = block.title || 'Device status';
 
   if (!status || status.error) {
     return {
-      mjml: section(blockTitle(title) + notice(status?.error ?? "Machine status isn't available right now.")),
+      mjml: section(blockTitle(title) + notice(status?.error ?? "Device status isn't available right now.")),
       text: '',
     };
   }
@@ -398,15 +395,22 @@ function renderDeviceStatus(
   const stat = (key: keyof typeof counts) => {
     const tone = counts[key] > 0 ? tint[key] : { bg: color.surface, fg: color.muted };
 
-    return `<td width="33%" style="padding:14px 16px;background:${tone.bg};border-radius:14px;">
+    return `<td style="padding:14px 16px;background:${tone.bg};border-radius:14px;">
       <div style="font-size:12px;line-height:16px;color:${tone.fg};font-weight:500;">${STATUS_LABEL[key]}</div>
       <div style="font-size:26px;line-height:34px;color:${tone.fg};font-weight:600;">${counts[key] > 0 ? STATUS_MARK[key] : ''}${counts[key]}</div>
     </td>`;
   };
 
-  const gap = '<td width="8" style="width:8px;font-size:0;">&nbsp;</td>';
+  const gap =
+    '<td width="8" style="width:8px;padding:0;font-size:0;"><div style="width:8px;">&nbsp;</div></td>';
 
-  const summary = `<mj-table padding="0" width="100%" font-family="${EMAIL_FONT}"><tr>${stat('online')}${gap}${stat('offline')}${gap}${stat('never')}</tr></mj-table>`;
+  const stats = [stat('online'), stat('offline')];
+
+  if (counts.never > 0) {
+    stats.push(stat('never'));
+  }
+
+  const summary = `<mj-table padding="0" width="100%" font-family="${EMAIL_FONT}"><tr>${stats.join(gap)}</tr></mj-table>`;
 
   const attention = status.devices.filter((device) => device.status !== 'online');
 
@@ -436,7 +440,7 @@ function renderDeviceStatus(
 
   return {
     mjml: section(blockTitle(title) + summary + list),
-    text: `${title}: ${counts.online} online, ${counts.offline} offline, ${counts.never} never connected`,
+    text: `${title}: ${counts.online} online, ${counts.offline} offline${counts.never > 0 ? `, ${counts.never} never connected` : ''}`,
   };
 }
 
@@ -505,7 +509,7 @@ function renderBreakdown(block: Extract<IdentifiedBlock, { type: 'breakdown' }>,
   };
 }
 
-function renderBlock(block: IdentifiedBlock, input: ReportEmailInput, highlightId: string | null): Rendered {
+function renderBlock(block: Exclude<IdentifiedBlock, KpiBlock>, input: ReportEmailInput): Rendered {
   const { brandColor } = input.branding;
 
   switch (block.type) {
@@ -537,8 +541,6 @@ function renderBlock(block: IdentifiedBlock, input: ReportEmailInput, highlightI
         text: `Image: ${block.alt}`,
       };
     }
-    case 'kpi':
-      return renderKpi(block, input.data, block.id === highlightId ? brandColor : null);
     case 'chart':
       return renderChart(block, input.data, input.chartSources.get(block.id));
     case 'table':
@@ -573,7 +575,7 @@ function header(input: ReportEmailInput) {
     `${emailPill(input.periodLabel, EMAIL_COLOR.cyan)}
     <mj-text css-class="vz-title" padding="0 0 6px" font-size="26px" line-height="34px" font-weight="700" letter-spacing="-0.3px" color="${color.text}">${escape(branding.title)}</mj-text>
     <mj-text padding="0" font-size="13px" line-height="20px" color="${color.muted}">Times in ${escape(input.timezone)}</mj-text>`,
-    '0 32px 28px',
+    '0 32px 20px',
   );
 }
 
@@ -582,25 +584,35 @@ function footer(input: ReportEmailInput) {
 
   return emailFooter([
     ...custom,
-    `You're receiving this because ${escape(input.organisationName)} shared this report with you. <a href="${escape(input.manageUrl)}" style="color:${color.muted};text-decoration:underline;">Manage this report</a>`,
+    `Sent to you by ${escape(input.organisationName)}. <a href="${escape(input.manageUrl)}" style="color:${color.muted};text-decoration:underline;">Manage this report</a>`,
   ]);
 }
 
 export async function renderReportEmail(input: ReportEmailInput): Promise<{ html: string; text: string }> {
-  const highlightId = input.blocks.find((block) => block.type === 'kpi')?.id ?? null;
+  const rendered: Rendered[] = [];
 
-  const rendered = input.blocks.map((block, index) => {
-    const { mjml, text } = renderBlock(block, input, highlightId);
+  // Each number on a dashboard is its own block; neighbours share rows.
+  let numbers: KpiBlock[] = [];
 
-    if (!input.markBlocks) {
-      return { mjml, text };
+  let highlight: string | null = input.branding.brandColor;
+
+  const flushNumbers = () => {
+    if (numbers.length > 0) {
+      rendered.push(renderKpis(numbers, input.data, highlight));
+      numbers = [];
+      highlight = null;
     }
+  };
 
-    return {
-      mjml: mjml.replaceAll('css-class="vz-pad"', `css-class="vz-pad vz-block vz-block-${index}"`),
-      text,
-    };
-  });
+  for (const block of input.blocks) {
+    if (block.type === 'kpi') {
+      numbers.push(block);
+      continue;
+    }
+    flushNumbers();
+    rendered.push(renderBlock(block, input));
+  }
+  flushNumbers();
 
   const empty = rendered.length === 0 ? section(notice('This report has no content yet.')) : '';
 
@@ -611,7 +623,7 @@ export async function renderReportEmail(input: ReportEmailInput): Promise<{ html
     ${MJML_SHARED_HEAD}
     <mj-style>
       td.kpi-card { border-radius: 16px; }
-      @media only screen and (max-width: 480px) { .kpi-card { padding-bottom: 8px !important; } }
+      @media only screen and (max-width: 480px) { .vz-kpis > table > tbody > tr > td { padding-left: 16px !important; padding-right: 16px !important; } }
     </mj-style>
   </mj-head>
   <mj-body background-color="${EMAIL_COLOR.page}" width="600px">
@@ -640,9 +652,9 @@ export async function renderReportEmail(input: ReportEmailInput): Promise<{ html
     ...rendered.map((block) => block.text).filter(Boolean),
     '',
     input.branding.footerText ?? '',
-    `You're receiving this because ${input.organisationName} shared this report with you.`,
+    `Sent to you by ${input.organisationName}.`,
     `Manage this report: ${input.manageUrl}`,
-    "Sent by Vizibble. This is an automated message, please don't reply.",
+    EMAIL_SIGN_OFF,
   ]
     .join('\n\n')
     .replace(/\n{3,}/g, '\n\n');

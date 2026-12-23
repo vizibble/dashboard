@@ -172,7 +172,7 @@ export async function createDashboardController(req: Request, res: Response) {
     throw new ApiError(400, 'Location must belong to this organisation.');
   }
   if (values.device_id && !(await findDeviceQuery(values.device_id, organisationId))) {
-    throw new ApiError(400, 'Machine must belong to this organisation.');
+    throw new ApiError(400, 'Device must belong to this organisation.');
   }
   if (values.template_id && !(await findTemplateQuery(values.template_id, organisationId))) {
     throw new ApiError(400, 'Template must belong to this organisation.');
@@ -290,7 +290,7 @@ async function validateWidget(dashboard: DashboardRow, values: WidgetInput) {
     const metric = discoveredMetrics.find((row) => row.key === key);
 
     if (!metric) {
-      throw new ApiError(400, "No machine in this widget's scope records the chosen parameter");
+      throw new ApiError(400, "No device in this widget's scope records the chosen parameter");
     }
     if (
       !isCompatible(

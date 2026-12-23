@@ -65,10 +65,10 @@ export function useDeviceEdit() {
         await update({ deviceId: device.id, values: changes });
       }
       closeDialog();
-      toast({ variant: 'success', title: 'Machine updated' });
+      toast({ variant: 'success', title: 'Device updated' });
     } catch (cause: unknown) {
       form.setError('root', {
-        message: getErrorMessage(cause, "Couldn't save machine."),
+        message: getErrorMessage(cause, "Couldn't save device."),
       });
     }
   };

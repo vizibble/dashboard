@@ -13,7 +13,7 @@ import { spring } from '@/app/shared/utils/motion';
 
 const MotionNavLink = motion.create(NavLink);
 
-import { MAIN_NAV_ITEMS, visibleNavItems, visibleSettingsGroups, type Can, type NavItem } from './nav-items';
+import { MAIN_NAV_ITEMS, SETTINGS_NAV_ITEMS, visibleNavItems, type Can, type NavItem } from './nav-items';
 
 type NavigationProps = {
   theme: Theme;
@@ -223,13 +223,13 @@ function ThemeToggle({
 }
 
 /**
- * Settings button with a menu of every settings page, grouped as in the settings sidebar. On phones
+ * Settings button with a menu of every settings page. On phones
  * the menu also holds the theme switch, since the top bar has no room for it.
  */
 function SettingsMenu({ theme, onToggleTheme, can }: NavigationProps) {
   const [open, setOpen] = useState(false);
 
-  const groups = visibleSettingsGroups(can);
+  const settingsItems = visibleNavItems(SETTINGS_NAV_ITEMS, can);
 
   const setupItems = visibleNavItems(MAIN_NAV_ITEMS, can).filter((item) => item.group === 'setup');
 
@@ -275,32 +275,27 @@ function SettingsMenu({ theme, onToggleTheme, can }: NavigationProps) {
           </nav>
         )}
         <nav aria-label="Settings">
-          {groups.map((group, index) => (
-            <div key={group.label} className={cn(index > 0 && 'mt-1.5 border-t pt-1.5')}>
-              <p className="text-muted-foreground px-3 pt-1.5 pb-1 text-xs font-medium">{group.label}</p>
-              <ul className="space-y-0.5">
-                {group.links.map((link) => (
-                  <li key={link.path}>
-                    <NavLink
-                      to={link.path}
-                      onClick={() => setOpen(false)}
-                      className={({ isActive }) =>
-                        cn(
-                          rowClass,
-                          isActive
-                            ? 'bg-accent text-accent-foreground font-medium'
-                            : 'text-muted-foreground hover:bg-accent hover:text-foreground',
-                        )
-                      }
-                    >
-                      <link.icon size={18} aria-hidden="true" />
-                      {link.label}
-                    </NavLink>
-                  </li>
-                ))}
-              </ul>
-            </div>
-          ))}
+          <ul className="space-y-0.5">
+            {settingsItems.map((item) => (
+              <li key={item.id}>
+                <NavLink
+                  to={item.path}
+                  onClick={() => setOpen(false)}
+                  className={({ isActive }) =>
+                    cn(
+                      rowClass,
+                      isActive
+                        ? 'bg-accent text-accent-foreground font-medium'
+                        : 'text-muted-foreground hover:bg-accent hover:text-foreground',
+                    )
+                  }
+                >
+                  <item.icon size={18} aria-hidden="true" />
+                  {item.label}
+                </NavLink>
+              </li>
+            ))}
+          </ul>
         </nav>
         <div className="bg-border m-1.5 h-px md:hidden" />
         <button

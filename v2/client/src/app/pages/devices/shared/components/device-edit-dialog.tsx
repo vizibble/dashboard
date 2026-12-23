@@ -23,7 +23,7 @@ export function DeviceEditDialog() {
     <Dialog open={isOpen} onOpenChange={(open) => !open && !isUpdating && closeDialog()}>
       <DialogContent>
         <DialogHeader>
-          <DialogTitle>Edit machine</DialogTitle>
+          <DialogTitle>Edit device</DialogTitle>
         </DialogHeader>
 
         <form onSubmit={(event) => void handleSubmit(submit)(event)} className="space-y-4" noValidate>
@@ -31,7 +31,7 @@ export function DeviceEditDialog() {
 
           {isTemplateChanged && (
             <p className="text-muted-foreground rounded-md border border-amber-500/30 bg-amber-500/5 p-3 text-xs">
-              The machine will start reporting the new template&apos;s readings. Readings already recorded are
+              The device will start reporting the new template&apos;s readings. Readings already recorded are
               kept.
             </p>
           )}
@@ -43,7 +43,7 @@ export function DeviceEditDialog() {
               Cancel
             </Button>
             <Button type="submit" loading={isUpdating} loadingText="Saving…">
-              Save machine
+              Save device
             </Button>
           </DialogFooter>
         </form>

@@ -1,4 +1,5 @@
 import { PencilSimpleIcon, TrashIcon } from '@phosphor-icons/react';
+import { canBeRequired } from '@vizibble/shared/context';
 import { useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
@@ -6,11 +7,13 @@ import { EditFieldDialog } from '@/app/pages/templates/shared/components/edit-fi
 import { ParameterLabel } from '@/app/pages/templates/shared/components/parameter-label';
 import { useParameterSearchContext } from '@/app/pages/templates/shared/context/parameter-search-context';
 import { useFetchParameters } from '@/app/pages/templates/shared/hooks/use-template-queries';
+import { DETAIL_GROUPS } from '@/app/pages/templates/shared/lib/parameters';
 import type { Parameter, TemplateParameterInput } from '@/app/pages/templates/shared/types';
+import { CheckboxField } from '@/app/shared/components/builder/checkbox-field';
 import { Button } from '@/app/shared/components/ui/button';
 
 export function SelectedParameterList({ parameters }: { parameters: TemplateParameterInput[] }) {
-  const { disabled, remove: onRemove } = useParameterSearchContext();
+  const { disabled, setRequired, remove: onRemove } = useParameterSearchContext();
 
   const { organisation } = useOrganisationContext();
 
@@ -28,8 +31,14 @@ export function SelectedParameterList({ parameters }: { parameters: TemplatePara
   }
 
   const groups = [
-    { title: 'Machine readings', items: parameters.filter((parameter) => parameter.kind !== 'context') },
-    { title: 'Job details', items: parameters.filter((parameter) => parameter.kind === 'context') },
+    { title: 'Device readings', items: parameters.filter((parameter) => parameter.kind === 'reading') },
+    { title: 'Calculated', items: parameters.filter((parameter) => parameter.kind === 'calculated') },
+    ...DETAIL_GROUPS.map(({ recordedOn, title }) => ({
+      title,
+      items: parameters.filter(
+        (parameter) => parameter.kind === 'context' && parameter.recorded_on === recordedOn,
+      ),
+    })),
   ].filter((group) => group.items.length > 0);
 
   return (
@@ -53,6 +62,18 @@ export function SelectedParameterList({ parameters }: { parameters: TemplatePara
                     className="hover:bg-muted/30 flex items-center justify-between gap-3 px-3.5 py-2.5 transition-colors"
                   >
                     <ParameterLabel label={label} symbol={symbol} unit={unit} className="flex-1" />
+
+                    {canBeRequired(parameter) && (
+                      <CheckboxField
+                        id={`required-${parameter.key}`}
+                        className="w-auto shrink-0"
+                        checked={parameter.required ?? false}
+                        onCheckedChange={(checked) => setRequired(parameter.key, checked)}
+                        disabled={disabled}
+                      >
+                        Required<span className="sr-only">: {label}</span>
+                      </CheckboxField>
+                    )}
 
                     {definition && !definition.is_built_in && (
                       <Button

@@ -30,18 +30,23 @@ export function useParameterSearch({ value, onChange, containerRef }: ParameterS
 
   const [query, setQuery] = useState('');
 
+  /** Clicked with nothing typed: every field is listed. */
+  const [isBrowsing, setIsBrowsing] = useState(false);
+
   const [isDialogOpen, setIsDialogOpen] = useState(false);
 
   const selectedKeys = new Set(value.map(({ key }) => key));
 
   const trimmedQuery = query.trim();
 
-  const isOpen = trimmedQuery.length > 0;
+  const isOpen = isBrowsing || trimmedQuery.length > 0;
 
   const results = isOpen ? searchDefinitions(definitions, trimmedQuery, selectedKeys) : [];
 
   // "Speed" must be creatable even when "Spindle speed" matches.
-  const canCreate = !results.some((result) => result.label.toLowerCase() === trimmedQuery.toLowerCase());
+  const canCreate =
+    trimmedQuery.length > 0 &&
+    !results.some((result) => result.label.toLowerCase() === trimmedQuery.toLowerCase());
 
   const optionCount = isOpen ? results.length + (canCreate ? 1 : 0) : 0;
 
@@ -60,7 +65,7 @@ export function useParameterSearch({ value, onChange, containerRef }: ParameterS
 
   const { highlightedIndex, resetHighlight, handleKeyDown } = useListboxNavigation({
     optionCount,
-    onEscape: () => setQuery(''),
+    onEscape: clear,
     onSelect: (index) => {
       const definition = results[index];
 
@@ -74,6 +79,7 @@ export function useParameterSearch({ value, onChange, containerRef }: ParameterS
 
   function clear() {
     setQuery('');
+    setIsBrowsing(false);
     resetHighlight();
   }
 
@@ -89,7 +95,13 @@ export function useParameterSearch({ value, onChange, containerRef }: ParameterS
         setQuery(event.target.value);
         resetHighlight();
       },
-      onKeyDown: handleKeyDown,
+      onClick: () => setIsBrowsing(true),
+      onKeyDown: (event: React.KeyboardEvent<HTMLInputElement>) => {
+        if (event.key === 'ArrowDown') {
+          setIsBrowsing(true);
+        }
+        handleKeyDown(event);
+      },
       onClear: clear,
       'aria-autocomplete': 'list',
       'aria-expanded': isOpen,
@@ -114,6 +126,9 @@ export function useParameterSearch({ value, onChange, containerRef }: ParameterS
       takenKeys: selectedKeys,
       onCreated: add,
     },
+
+    setRequired: (key: string, required: boolean) =>
+      onChange(value.map((parameter) => (parameter.key === key ? { ...parameter, required } : parameter))),
 
     remove: (key: string) => onChange(value.filter((parameter) => parameter.key !== key)),
   };

@@ -1,8 +1,10 @@
+import { entryKeys } from '@vizibble/shared/context';
 import { and, asc, desc, eq, gt, gte, inArray, isNotNull, isNull, lt, or, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
 import { device, deviceContext, jobCard, jobReject, parameter, user } from '@/db/schema';
 import { setContextQuery, type ContextChangeValues, type Executor } from '@/models/context.models';
+import { entryValuesColumn, setEntryValuesQuery, textOf } from '@/models/entries.models';
 
 const cardColumns = {
   id: jobCard.id,
@@ -87,7 +89,7 @@ export function listJobRejectsQuery(cardIds: string[]) {
       id: jobReject.id,
       at: jobReject.at,
       quantity: jobReject.quantity,
-      reason: jobReject.reason,
+      values: entryValuesColumn('reject'),
       operator: jobReject.operator,
       by: user.name,
     })
@@ -97,8 +99,11 @@ export function listJobRejectsQuery(cardIds: string[]) {
     .orderBy(asc(jobReject.at));
 }
 
-export function insertJobRejectQuery(values: typeof jobReject.$inferInsert) {
-  return db.insert(jobReject).values(values);
+export function insertJobRejectQuery(reject: typeof jobReject.$inferInsert, values: ContextChangeValues[]) {
+  return db.transaction(async (tx) => {
+    await tx.insert(jobReject).values(reject);
+    await setEntryValuesQuery({ rejectId: reject.id }, values, tx);
+  });
 }
 
 export async function deleteJobRejectQuery(id: string, jobCardId: string) {
@@ -115,7 +120,7 @@ type Writer = { organisationId: string; userId: string };
 export function insertJobCardQuery(
   card: { id: string; deviceId: string; startedAt: Date },
   changes: ContextChangeValues[],
-  fromMachine: ContextChangeValues[],
+  fromDevice: ContextChangeValues[],
   by: Writer,
   continues?: string,
 ) {
@@ -140,7 +145,7 @@ export function insertJobCardQuery(
     );
     await setContextQuery(
       { organisationId: by.organisationId, source: 'device', setBy: null, keepSame: true },
-      fromMachine,
+      fromDevice,
       tx,
     );
   });
@@ -180,6 +185,7 @@ async function moveStartQuery(deviceId: string, from: Date, to: Date, executor: 
     await executor.execute(sql`
       update device_context set at = ${at(to)}
       where device_id = ${deviceId} and at >= ${at(from)} and at < ${at(to)}`);
+    await clearAfterEndQuery(deviceId, from, executor);
   } else {
     await executor.execute(sql`
       delete from device_context where device_id = ${deviceId} and at >= ${at(to)} and at < ${at(from)}
@@ -190,6 +196,26 @@ async function moveStartQuery(deviceId: string, from: Date, to: Date, executor: 
   }
 }
 
+/**
+ * Empties a device's details where a job ended. The next job may have started at that very moment and
+ * overwritten the emptying, so once it moves or goes, the ended job's values would come back.
+ * Keys that outlast a job stay, as when it ends.
+ */
+async function clearAfterEndQuery(deviceId: string, at: Date, executor: Executor) {
+  const time = sql`${at.toISOString()}::timestamptz`;
+
+  await executor.execute(sql`
+    insert into device_context (id, organization_id, device_id, parameter_id, at, source)
+    select gen_random_uuid()::text, held.organization_id, ${deviceId}, held.parameter_id, ${time}, 'user'
+    from (select distinct on (parameter_id) * from device_context
+      where device_id = ${deviceId} and at < ${time} order by parameter_id, at desc) held
+    join parameters p on p.id = held.parameter_id
+    where (held.value_text is not null or held.value_number is not null)
+      and not p.outlasts_job
+      and exists (select 1 from job_cards where device_id = ${deviceId} and ended_at = ${time})
+    on conflict do nothing`);
+}
+
 async function moveEndQuery(deviceId: string, from: Date, to: Date, executor: Executor) {
   const at = (time: Date) => sql`${time.toISOString()}::timestamptz`;
 
@@ -197,11 +223,13 @@ async function moveEndQuery(deviceId: string, from: Date, to: Date, executor: Ex
 
   await executor.execute(sql`
     delete from device_context where device_id = ${deviceId} and at > ${at(low)} and at < ${at(high)}`);
-  // A value already at the new end belongs to the next job, so it stays.
+  // Values at the new end, or where the next job starts, belong to that job, so they stay.
   await executor.execute(sql`
     update device_context c set at = ${at(to)} where c.device_id = ${deviceId} and c.at = ${at(from)}
       and not exists (select 1 from device_context n
-        where n.device_id = c.device_id and n.parameter_id = c.parameter_id and n.at = ${at(to)})`);
+        where n.device_id = c.device_id and n.parameter_id = c.parameter_id and n.at = ${at(to)})
+      and not exists (select 1 from job_cards where device_id = ${deviceId} and started_at = ${at(from)})`);
+  await clearAfterEndQuery(deviceId, to, executor);
 }
 
 /** The state after an update, or undefined when it stays. A job without an end is always running. */
@@ -291,12 +319,13 @@ export function deleteJobCardQuery(card: StoredCard) {
         ),
       );
     await tx.delete(jobCard).where(eq(jobCard.id, card.id));
+    await clearAfterEndQuery(card.device_id, card.started_at, tx);
   });
 }
 
 /**
  * The device's jobs that overlap [from, to), with their text details, the rejected totals the
- * machine sent and the entries people made.
+ * device sent and the entries people made.
  */
 export async function listJobRejectFactsQuery(deviceId: string, from: Date, to: Date) {
   const cards = await db
@@ -322,6 +351,7 @@ export async function listJobRejectFactsQuery(deviceId: string, from: Date, to: 
         card_id: jobCard.id,
         key: parameter.key,
         label: parameter.label,
+        position: parameter.position,
         value_text: deviceContext.valueText,
         value_number: deviceContext.valueNumber,
       })
@@ -342,12 +372,19 @@ export async function listJobRejectFactsQuery(deviceId: string, from: Date, to: 
       .select({
         card_id: jobReject.jobCardId,
         quantity: jobReject.quantity,
-        reason: jobReject.reason,
+        values: entryValuesColumn('reject'),
         operator: jobReject.operator,
       })
       .from(jobReject)
       .where(inArray(jobReject.jobCardId, ids)),
   ]);
 
-  return { cards, context, entries };
+  return {
+    cards,
+    context,
+    entries: entries.map(({ values, ...entry }) => ({
+      ...entry,
+      reason: textOf(values, entryKeys.rejectReason),
+    })),
+  };
 }

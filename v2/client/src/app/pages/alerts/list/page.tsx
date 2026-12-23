@@ -3,6 +3,7 @@ import { useCallback } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { AlertingNow } from '@/app/pages/alerts/list/components/alerting-now';
 import { AlertsTable } from '@/app/pages/alerts/list/components/alerts-table';
 import { AlertDialogs } from '@/app/pages/alerts/shared/components/alert-dialogs';
 import { useAlertPermissions } from '@/app/pages/alerts/shared/hooks/use-alert-actions';
@@ -49,6 +50,14 @@ export function AlertsListPage() {
     filtered: visibleAlerts,
   } = useTextFilter(alerts, getSearchText);
 
+  const isAlerting = (alert: AlertSummary) => alert.enabled && alert.firing_count > 0;
+
+  const alerting = visibleAlerts.filter(isAlerting);
+
+  const others = visibleAlerts.filter((alert) => !isAlerting(alert));
+
+  const otherTotal = alerts.filter((alert) => !isAlerting(alert)).length;
+
   const content = getContent();
 
   function getContent() {
@@ -72,11 +81,7 @@ export function AlertsListPage() {
     if (alerts.length === 0) {
       return (
         <ListMessage>
-          <EmptyState
-            title="No alerts yet"
-            description="Get an email when a reading crosses a limit, as it happens or every hour, day or week."
-            action={can.create ? <NewAlertButton /> : undefined}
-          />
+          <EmptyState title="No alerts yet" action={can.create ? <NewAlertButton /> : undefined} />
         </ListMessage>
       );
     }
@@ -85,19 +90,24 @@ export function AlertsListPage() {
       return <ListNoMatch query={search} onClear={() => setSearch('')} />;
     }
 
-    return <AlertsTable alerts={visibleAlerts} />;
+    if (others.length === 0) {
+      return (
+        <ListMessage>
+          <p className="text-muted-foreground text-sm">No other alerts{search && ' match'}.</p>
+        </ListMessage>
+      );
+    }
+
+    return <AlertsTable alerts={others} />;
   }
 
   return (
     <PageContainer>
-      <PageHeader
-        title="Alerts"
-        description="Emails that tell your team when a reading crosses a limit."
-        actions={can.create && <NewAlertButton size="sm" />}
-      />
+      <PageHeader title="Alerts" actions={can.create && <NewAlertButton size="sm" />} />
+      {alerting.length > 0 && <AlertingNow alerts={alerting} />}
       <ListView
         search={{ value: search, onChange: setSearch, placeholder: 'Search alerts…' }}
-        count={{ shown: visibleAlerts.length, total: alerts.length }}
+        count={{ shown: others.length, total: otherTotal }}
         isRefetching={!isLoading && isFetching}
       >
         {content}

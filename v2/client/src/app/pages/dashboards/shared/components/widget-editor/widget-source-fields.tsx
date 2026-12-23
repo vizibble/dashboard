@@ -83,7 +83,7 @@ export function WidgetSourceFields({
     <>
       {dashboard.scope !== 'device' && (
         <Field>
-          <FieldLabel htmlFor="widget-source">Machines</FieldLabel>
+          <FieldLabel htmlFor="widget-source">Devices</FieldLabel>
           <Select
             value={sourceMode}
             onValueChange={(value) => isOneOf(SOURCE_MODES, value) && chooseSourceMode(value)}
@@ -95,12 +95,12 @@ export function WidgetSourceFields({
               <SelectItem value="dashboard">
                 {dashboardDevicesLabel(dashboard.scope, dashboardLocationLabel)}
               </SelectItem>
-              <SelectItem value="devices">Specific machines</SelectItem>
+              <SelectItem value="devices">Specific devices</SelectItem>
               {dashboard.scope !== 'template' && (
-                <SelectItem value="location">Machines in a location</SelectItem>
+                <SelectItem value="location">Devices in a location</SelectItem>
               )}
               {dashboard.scope === 'organisation' && (
-                <SelectItem value="template">Machines using a template</SelectItem>
+                <SelectItem value="template">Devices using a template</SelectItem>
               )}
             </SelectContent>
           </Select>
@@ -109,18 +109,18 @@ export function WidgetSourceFields({
 
       {sourceMode === 'devices' && (
         <fieldset>
-          <legend className="mb-1.5 text-sm font-medium">Pick machines</legend>
+          <legend className="mb-1.5 text-sm font-medium">Pick devices</legend>
           {scopeDevices.length > FILTER_FROM && (
             <Input
               className="mb-2"
-              aria-label="Filter machines"
-              placeholder="Filter machines"
+              aria-label="Filter devices"
+              placeholder="Filter devices"
               value={search}
               onChange={(event) => setSearch(event.target.value)}
             />
           )}
           {scopeDevices.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No machines yet.</p>
+            <p className="text-muted-foreground text-sm">No devices yet.</p>
           ) : (
             <div className="grid max-h-40 gap-1 overflow-y-auto rounded-md border p-2 sm:grid-cols-2">
               {shownDevices.map((device) => (
@@ -184,11 +184,11 @@ export function WidgetSourceFields({
 
 function dashboardDevicesLabel(scope: DashboardDetail['scope'], locationLabel: string) {
   if (scope === 'location') {
-    return `All machines in this ${locationLabel}`;
+    return `All devices in this ${locationLabel}`;
   }
   if (scope === 'template') {
-    return 'All machines using this template';
+    return 'All devices using this template';
   }
 
-  return 'All machines';
+  return 'All devices';
 }

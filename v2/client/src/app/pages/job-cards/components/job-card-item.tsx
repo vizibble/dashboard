@@ -7,8 +7,7 @@ import { JobTimes } from '@/app/pages/job-cards/components/job-times';
 import { PickField } from '@/app/pages/job-cards/components/pick-field';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
 import { formatCount, namesDuring, rejectedTotal } from '@/app/pages/job-cards/shared/lib/job';
-import { isEntered } from '@/app/pages/job-cards/shared/lib/job-fields';
-import { useFetchPickLists } from '@/app/pages/production-setup/shared/hooks/use-lists';
+import { isEntered, isFilled } from '@/app/pages/job-cards/shared/lib/job-fields';
 import { ConfirmDialog } from '@/app/shared/components/feedback/confirm-dialog';
 import { Indicator } from '@/app/shared/components/layout/page-header';
 import { Button } from '@/app/shared/components/ui/button';
@@ -29,13 +28,6 @@ function ValueField({ cardId, value, canEdit }: { cardId: string; value: JobCard
   const saved = value.value?.toString() ?? '';
 
   const [text, setText] = useState(saved);
-
-  const { data: lists } = useFetchPickLists(organisation.id);
-
-  const options =
-    value.data_type === 'string'
-      ? (lists?.find((list) => list.key === value.key)?.options.map((option) => option.name) ?? [])
-      : [];
 
   const save = (input = text) => {
     if (input === saved) {
@@ -59,8 +51,8 @@ function ValueField({ cardId, value, canEdit }: { cardId: string; value: JobCard
   return (
     <div className="grid gap-1">
       <Label htmlFor={id}>{value.label}</Label>
-      {options.length > 0 && canEdit ? (
-        <PickField id={id} label={value.label} value={text} options={options} onChange={save} />
+      {value.uses_list && canEdit ? (
+        <PickField id={id} label={value.label} value={text} listKey={value.key} onChange={save} />
       ) : (
         <Input
           id={id}
@@ -114,13 +106,13 @@ export function JobCardItem({
 
   const state = status(card);
 
-  const item = namesDuring(card, 'item').at(-1)?.value;
-
-  const operators = [...new Set(namesDuring(card, 'operator').map((change) => change.value))];
+  const names = card.values
+    .filter((value) => value.uses_list && !isFilled(value, card.values))
+    .flatMap(({ key }) => [...new Set(namesDuring(card, key).map((change) => change.value))]);
 
   const rejected = rejectedTotal(card);
 
-  const summary = [item, operators.join(', '), rejected > 0 ? `${formatCount(rejected)} rejected` : '']
+  const summary = [...names, rejected > 0 ? `${formatCount(rejected)} rejected` : '']
     .filter(Boolean)
     .join(', ');
 
@@ -147,7 +139,7 @@ export function JobCardItem({
                 <JobTimes key={`${card.started_at.getTime()}-${card.ended_at?.getTime()}`} card={card} />
               )}
               {card.values
-                // The machine's total; editing it here would count rejects twice.
+                // The device's total; editing it here would count rejects twice.
                 .filter(isEntered)
                 .map((value) => (
                   <ValueField
@@ -177,7 +169,7 @@ export function JobCardItem({
                   <li key={entry.id} className="flex items-center justify-between gap-3 py-1.5">
                     <span>
                       {formatCount(entry.quantity)}
-                      {entry.reason ? `, ${entry.reason}` : ''}
+                      {entry.values.map(({ value }) => `, ${value}`)}
                       {entry.operator ? `, made by ${entry.operator}` : ''}
                       <span className="text-muted-foreground block text-xs">
                         {formatDateTime(entry.at)}
@@ -215,7 +207,7 @@ export function JobCardItem({
                         {change.label}: {change.value}
                       </span>
                       <span className="text-muted-foreground text-right text-xs">
-                        {change.by ?? 'Machine'}
+                        {change.by ?? 'Device'}
                         <span className="block">{formatDateTime(change.at)}</span>
                       </span>
                     </li>
@@ -246,7 +238,7 @@ export function JobCardItem({
           })
         }
         title={`Delete the job on ${card.device_name}?`}
-        description="Its details and rejects are also removed from the machine's history."
+        description="Its details and rejects are also removed from the device's history."
         confirmLabel="Delete job"
         destructive
         isPending={remove.isPending}

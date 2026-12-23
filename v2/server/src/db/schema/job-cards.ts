@@ -56,7 +56,7 @@ export const jobCard = pgTable(
   ],
 );
 
-/** Pieces rejected on a job, one row each time someone records some. */
+/** Pieces rejected on a job, one row each time someone records some. The reason is one of its `entry_values`. */
 export const jobReject = pgTable(
   'job_rejects',
   {
@@ -66,7 +66,6 @@ export const jobReject = pgTable(
       .references(() => jobCard.id, { onDelete: 'cascade' }),
     at: timestamp('at', { withTimezone: true }).notNull(),
     quantity: doublePrecision('quantity').notNull(),
-    reason: text('reason'),
     /** Who made them; only asked when the job had several operators. */
     operator: text('operator'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),

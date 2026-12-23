@@ -6,8 +6,8 @@ export type JobRejects = {
   share: number;
   /** Text details set during the job. */
   context: { key: string; value: string }[];
-  /** Latest total the machine sent during the job. */
-  machineTotal: number | null;
+  /** Latest total the device sent during the job. */
+  deviceTotal: number | null;
   entries: { quantity: number; reason: string | null; operator: string | null }[];
 };
 
@@ -34,11 +34,11 @@ export function attributeRejects(jobs: JobRejects[], keys: string[]) {
 
     let entries = job.entries;
 
-    // Pieces the machine counted that nobody has explained yet.
-    if (job.machineTotal !== null) {
+    // Pieces the device counted that nobody has explained yet.
+    if (job.deviceTotal !== null) {
       const explained = entries.reduce((sum, entry) => sum + entry.quantity, 0);
 
-      const rest = rejectedCount(job.machineTotal, entries) - explained;
+      const rest = rejectedCount(job.deviceTotal, entries) - explained;
 
       if (rest > 0 || entries.length === 0) {
         entries = [...entries, { quantity: rest, reason: null, operator: null }];

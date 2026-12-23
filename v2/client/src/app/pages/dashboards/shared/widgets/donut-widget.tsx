@@ -18,7 +18,7 @@ export function DonutWidget({ presentation, result }: WidgetViewProps) {
         ? [
             {
               key: item.device_id ?? `all-${index}`,
-              name: item.device_name ?? result.metric?.label ?? 'All machines',
+              name: item.device_name ?? result.metric?.label ?? 'All devices',
               value: item.value,
             },
           ]

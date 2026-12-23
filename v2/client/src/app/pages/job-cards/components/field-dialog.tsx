@@ -1,8 +1,10 @@
+import type { DeviceContext } from '@vizibble/shared/context';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
-import { useFetchPickLists } from '@/app/pages/production-setup/shared/hooks/use-lists';
+import { useListOptions } from '@/app/pages/shifts-and-lists/shared/hooks/use-lists';
 import { Button } from '@/app/shared/components/ui/button';
 import {
   Dialog,
@@ -16,28 +18,19 @@ import { Input } from '@/app/shared/components/ui/input';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
-export type Field = {
-  key: string;
-  label: string;
-  data_type: string;
-  value: string | number | null;
-};
+export type Field = DeviceContext['current'][number];
 
 /** Changes one detail of the running job from now: tap a saved name, or type a value. */
 export function FieldDialog({ jobId, field, onClose }: { jobId: string; field: Field; onClose: () => void }) {
   const { organisation } = useOrganisationContext();
 
-  const { data: lists } = useFetchPickLists(organisation.id);
+  const options = useListOptions(organisation.id, field.key);
 
   const { update } = useJobCardMutations(organisation.id);
 
   const [text, setText] = useState(field.value?.toString() ?? '');
 
   const isNumber = field.data_type === 'number';
-
-  const options = isNumber
-    ? []
-    : (lists?.find((list) => list.key === field.key)?.options.map((option) => option.name) ?? []);
 
   const save = (value: string) => {
     const trimmed = value.trim();
@@ -78,17 +71,26 @@ export function FieldDialog({ jobId, field, onClose }: { jobId: string; field: F
             save(text);
           }}
         >
-          {options.length > 0 ? (
+          {field.uses_list && options.length === 0 && (
+            <p className="text-muted-foreground text-sm">
+              Nothing to choose from yet. Add entries in{' '}
+              <Link to="/shifts-and-lists" className="text-primary underline underline-offset-4">
+                Shifts and lists
+              </Link>
+              .
+            </p>
+          )}
+          {field.uses_list ? (
             <div className="grid max-h-80 grid-cols-2 gap-2 overflow-y-auto">
-              {options.map((option) => (
+              {options.map(({ id, name }) => (
                 <Button
-                  key={option}
-                  variant={option === field.value ? 'default' : 'outline'}
+                  key={id}
+                  variant={name === field.value ? 'default' : 'outline'}
                   className="border-border h-14 rounded-lg whitespace-normal"
                   disabled={update.isPending}
-                  onClick={() => save(option)}
+                  onClick={() => save(name)}
                 >
-                  {option}
+                  {name}
                 </Button>
               ))}
             </div>
@@ -109,7 +111,7 @@ export function FieldDialog({ jobId, field, onClose }: { jobId: string; field: F
             <Button variant="ghost" disabled={update.isPending} onClick={onClose}>
               Cancel
             </Button>
-            {options.length === 0 && (
+            {!field.uses_list && (
               <Button type="submit" loading={update.isPending}>
                 Change {field.label}
               </Button>

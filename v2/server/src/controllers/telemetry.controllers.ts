@@ -8,6 +8,7 @@ import { logger } from '@/lib/core/logger';
 import { notifyTelemetry } from '@/lib/dashboards/dashboards-realtime';
 import { latestInputs, routeReadings, splitEntries, withCalculated } from '@/lib/telemetry/route-readings';
 import { currentOrganisationId } from '@/middleware/require-organisation-member';
+import { listDeviceContextKeysQuery } from '@/models/context.models';
 import {
   findDeviceByKeyHashQuery,
   listDeviceInputsQuery,
@@ -34,14 +35,14 @@ export async function ingestTelemetryController(req: Request, res: Response) {
   const device = await findDeviceByKeyHashQuery(hashKey(deviceKey));
 
   if (!device) {
-    throw new ApiError(401, 'Invalid machine key.');
+    throw new ApiError(401, 'Invalid device key.');
   }
 
   // The key belongs to one device, so only that device's template is needed for type checks.
   const [metrics, calculated, contextKeys] = await Promise.all([
     listTemplateParametersOfKindQuery(device.templateId, 'reading'),
     listTemplateParametersOfKindQuery(device.templateId, 'calculated'),
-    listTemplateParametersOfKindQuery(device.templateId, 'context'),
+    listDeviceContextKeysQuery(device.templateId),
   ]);
 
   const metricTypes = new Map([

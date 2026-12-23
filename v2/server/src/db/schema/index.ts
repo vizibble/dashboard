@@ -4,6 +4,7 @@ export * from './auth';
 export * from './context';
 export * from './dashboards';
 export * from './devices';
+export * from './entries';
 export * from './integrations';
 export * from './job-cards';
 export * from './lists';
@@ -27,9 +28,10 @@ import {
   defaultDashboard,
 } from './dashboards';
 import { device } from './devices';
+import { entryValue } from './entries';
 import { integrationGrant, integrationLinkCode } from './integrations';
 import { jobCard } from './job-cards';
-import { parameterOption } from './lists';
+import { parameterOption, parameterOptionValue } from './lists';
 import { location } from './locations';
 import {
   jwks,
@@ -68,6 +70,8 @@ export const databaseSchema = {
   deviceContext,
   jobCard,
   parameterOption,
+  parameterOptionValue,
+  entryValue,
   device,
   telemetry,
   dashboardShareLink,

@@ -46,7 +46,7 @@ function DataNote({ result }: { result: AnalyticsResult | undefined }) {
   const lines = result.missing.map((item) => `${item.device_name} ${MISSING_REASON_LABELS[item.reason]}`);
 
   if (result.truncated) {
-    lines.push('Only part of the data is shown. Narrow the machines or time range to see all of it.');
+    lines.push('Only part of the data is shown. Narrow the devices or time range to see all of it.');
   }
 
   return (

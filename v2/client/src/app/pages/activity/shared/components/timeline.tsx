@@ -71,10 +71,14 @@ export function Timeline({
                 </div>
                 {detected &&
                   (detected.stop ? (
-                    <div>
-                      Reason: {detected.stop.reason}
-                      {detected.stop.note && ` · ${detected.stop.note}`}
-                    </div>
+                    <>
+                      {detected.stop.values.map(({ key, label, value }) => (
+                        <div key={key}>
+                          {label}: {value}
+                        </div>
+                      ))}
+                      {detected.stop.note && <div>{detected.stop.note}</div>}
+                    </>
                   ) : (
                     <div>No reason yet{onStop ? ' · click to add one' : ''}</div>
                   ))}

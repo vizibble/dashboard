@@ -48,8 +48,8 @@ const chartInput = z.object({
   aggregation: z.enum(['avg', 'min', 'max', 'sum', 'count', 'increase']).default('avg'),
   chart_type: z.enum(['line', 'area', 'bar']).default('line'),
   device_ids: z.array(z.uuid()).max(MAX_DEVICES).optional(),
-  location_id: z.uuid().optional().describe('Every machine in this location and its sub-locations.'),
-  split_by_device: z.boolean().default(false).describe('One line per machine instead of one combined line.'),
+  location_id: z.uuid().optional().describe('Every device in this location and its sub-locations.'),
+  split_by_device: z.boolean().default(false).describe('One line per device instead of one combined line.'),
   caption: z.string().trim().max(300).optional().describe('Short text shown under the image.'),
   period: z
     .enum(RANGES)
@@ -101,7 +101,7 @@ export function chartTool(context: AssistantContext) {
   return tool({
     name: 'send_chart',
     description:
-      'Draws a chart of one metric over time (a line, area or bar chart; one line per machine when split_by_device is true) and sends it to the user in this chat as an image. Name the machines or the location. Use only when the user asks for a chart, graph or plot. For rankings across machines, answer in text.',
+      'Draws a chart of one metric over time (a line, area or bar chart; one line per device when split_by_device is true) and sends it to the user in this chat as an image. Name the devices or the location. Use only when the user asks for a chart, graph or plot. For rankings across devices, answer in text.',
     // Non-strict JSON Schema keeps optional fields optional; the input is validated below.
     parameters: jsonSchemaOf(chartInput),
     strict: false,
@@ -114,7 +114,7 @@ export function chartTool(context: AssistantContext) {
       const input = parsed.data;
 
       if (!input.device_ids?.length && !input.location_id) {
-        return { error: 'Name the machines or the location to chart.' };
+        return { error: 'Name the devices or the location to chart.' };
       }
       const organisationId =
         input.organisation_id ?? context.activeOrganisationId ?? context.defaultOrganisationId;

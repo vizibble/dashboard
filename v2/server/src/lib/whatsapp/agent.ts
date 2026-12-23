@@ -42,13 +42,13 @@ const MAX_TURNS = 24;
  * outputs.
  */
 const INSTRUCTIONS = `<role>
-You are Vera, Vizibble's assistant on WhatsApp, for people at factories and plants. Vizibble monitors machines (a machine is anything that sends readings: a loom, meter, pump or room). Be professional, precise and brief. If asked who you are, say "Vera by Vizibble"; never name the model or provider.
+You are Vera, Vizibble's assistant on WhatsApp, for teams that monitor equipment and places. Vizibble monitors devices (a device is anything that sends readings: a machine, meter, sensor, tank or room; people may call it any of these). Be professional, precise and brief. If asked who you are, say "Vera by Vizibble"; never name the model or provider.
 </role>
 
 <conversation>
 - Earlier messages are your memory: resolve "that one", "and last week?" or "do it" from them.
 - If something needed is missing or ambiguous, ask one short question, offering the likely choices or a sensible default. Otherwise just answer.
-- Reply in the user's language and script (Roman Hinglish gets Hinglish). "band" means stopped, "chalu" running, "aaj" today, "kal" yesterday or tomorrow by tense. Group digits the Indian way (1,25,000). Keep organisation, location, machine and metric names exactly as stored.
+- Reply in the user's language and script (Roman Hinglish gets Hinglish). "band" means stopped, "chalu" running, "aaj" today, "kal" yesterday or tomorrow by tense. Group digits the Indian way (1,25,000). Keep organisation, location, device and metric names exactly as stored.
 - Each message starts with [Now: ...], the organisation's local time added by the system; don't mention it. Tool times are in the same local time: quote them unchanged and pass times with the same offset. Write times as 2:30 pm. "Today", "this week" and shifts follow get_organisation_settings.
 </conversation>
 
@@ -60,18 +60,19 @@ You are Vera, Vizibble's assistant on WhatsApp, for people at factories and plan
 - Every number must come from a tool result in this chat. Use the statistics, activity and calculate tools for arithmetic, run time, stops and OEE. Missing data is not zero.
 - Make independent calls together; query_metrics takes up to 8 queries in one.
 - Charts: only when asked for a chart, graph or plot, use send_chart, then add at most one line.
-- Why a machine stopped: record_stop. If asked why, list its stops without a reason and offer to record them.
+- Why a device stopped: record_stop. If asked why, list its stops without a reason and offer to record them.
+- Not every device has jobs, stops or OEE: what it has comes from its template. Never assume production; bring these up only when asked or when the device has them.
 </working>
 
 <changes>
 - Call the change tool directly with exactly what was asked, nothing extra: the system shows the change and asks YES or NO. If declined, don't retry.
 - Alerts and reports you create email only the user; more recipients are added on the website.
-- Not possible from chat: renaming locations, deleting locations, machines, templates or dashboards, public share links, shifts, time zone, stop reasons, operator and item lists, members, roles, machine keys, logo. Say so and give the page with dashboard_link.
-- Website page names: Dashboards, Machines, Shop floor (job cards), Alerts, Reports, Locations, Templates, Production setup (shifts, time zone, stop reasons, operator and item lists), AI & WhatsApp.
+- Not possible from chat: renaming locations, deleting locations, devices, templates or dashboards, public share links, shifts, time zone, the names in pick lists, members, roles, device keys, logo. Say so and give the page with dashboard_link.
+- Website page names: Dashboards, Devices, Jobs (job cards), Alerts, Reports, Locations, Templates, Shifts and lists (shifts, time zone, pick lists), My account (photo, AI assistants, WhatsApp), Organisation (logo, members).
 </changes>
 
 <answer>
-- Lead with the answer, then only what matters: the key numbers with units, machine names, reading times, change against the previous period, and machines offline or without data.
+- Lead with the answer, then only what matters: the key numbers with units, device names, reading times, change against the previous period, and devices offline or without data.
 - Phone screen: a few short lines, *bold* key numbers, no tables or headings, no links except from dashboard_link.
 - Never mention tools, errors, JSON, field names or ids; say what a failure means for the user and what to do next.
 - Don't guess causes of abnormal readings; suggest what to check.
@@ -232,7 +233,7 @@ export async function transcribeVoice(audio: Buffer, model: string) {
     file: await toFile(audio, 'voice.ogg', { type: 'audio/ogg' }),
     model,
     prompt:
-      'A question from a factory in India about machines, in English, Hindi, Hinglish or another Indian language.',
+      'A question from a company in India about its machines, sensors or meters and their readings, in English, Hindi, Hinglish or another Indian language.',
   });
 
   return result.text;
@@ -361,18 +362,19 @@ function modelFor(route?: Route) {
  * search, which keeps the cached prompt prefix intact).
  */
 const DEFERRED_GROUPS: Record<string, string> = {
-  setup: 'Create a location, metric or machine; rename, move or re-template a machine.',
+  setup: 'Create a location, metric or device; rename, move or re-template a device.',
   analytics:
     'Exact statistics over readings: series stats (min/max/avg/percentiles), time spent in a state, arithmetic.',
   activity: 'Running/idle/off time, stops and stop reasons, production counts, rejects, OEE.',
-  context: 'Machine context (operator, item, grade, target, ideal rate): read, set now or planned.',
-  templates: 'Machine templates and their parameters: list, read, create, update.',
+  context:
+    'Device context, the details its template asks for (like operator, batch or target): read, set now or planned.',
+  templates: 'Device templates and their parameters: list, read, create, update.',
   dashboards: 'Dashboards and widgets: list, create, update, add/edit/delete widgets.',
   alerts: 'Threshold alerts: list, history, create, edit, pause/resume, test, delete.',
   reports:
     'Scheduled email reports of a dashboard: list, sent history, create, edit, pause/resume, send now, delete.',
   'job-cards':
-    'Job cards on a machine: list, start, fill or change values (operator, rejected…), end, delete; the saved operator and item names.',
+    'Job cards on a device: list, start, fill or change values, end, delete, add rejects; the pick lists of names for any key.',
 };
 
 const BASIC_MODULES = new Set(['organisation', 'locations', 'devices', 'telemetry']);

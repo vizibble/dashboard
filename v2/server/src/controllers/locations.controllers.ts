@@ -95,7 +95,7 @@ export async function deleteLocationController(req: Request, res: Response) {
     );
   }
   if (await hasLocationDevicesQuery(id, organisationId)) {
-    throw new ApiError(409, 'Cannot delete a location while machines are assigned to it.');
+    throw new ApiError(409, 'Cannot delete a location while devices are assigned to it.');
   }
   const deleted = await removeLocationQuery(id, organisationId);
 

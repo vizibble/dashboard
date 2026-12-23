@@ -132,7 +132,7 @@ export function removeDeviceQuery(id: string, organisationId: string) {
       .where(and(eq(device.id, id), eq(device.organizationId, organisationId), isNull(device.deletedAt)))
       .returning({ id: device.id });
 
-    // A job left running on a deleted machine could never be ended.
+    // A job left running on a deleted device could never be ended.
     if (row) {
       await tx
         .update(jobCard)

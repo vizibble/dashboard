@@ -1,3 +1,6 @@
+import type { ComponentProps } from 'react';
+
+import { KeyFields } from '@/app/pages/job-cards/components/key-fields';
 import { FieldError, FieldLabel } from '@/app/shared/components/ui/field';
 import { Input } from '@/app/shared/components/ui/input';
 import { Label } from '@/app/shared/components/ui/label';
@@ -9,7 +12,7 @@ import {
   SelectValue,
 } from '@/app/shared/components/ui/select';
 
-/** Quantity and reason of one reject entry. */
+/** One reject entry: how many, and what the template asks about them. */
 export function RejectFields({
   quantityRequired,
   quantityError,
@@ -17,10 +20,8 @@ export function RejectFields({
   operator,
   onOperator,
   quantity,
-  reason,
-  reasons,
+  fields,
   onQuantity,
-  onReason,
 }: {
   /** Ending a job may have no rejects; the Add rejects form needs a number. */
   quantityRequired?: boolean;
@@ -30,20 +31,17 @@ export function RejectFields({
   operator: string;
   onOperator: (value: string) => void;
   quantity: string;
-  reason: string;
-  /** Reasons used before, offered while typing. */
-  reasons: string[];
+  fields: Omit<ComponentProps<typeof KeyFields>, 'idPrefix'>;
   onQuantity: (value: string) => void;
-  onReason: (value: string) => void;
 }) {
   return (
     <>
       <div className="grid gap-2">
-        <FieldLabel htmlFor="reject-quantity" required={quantityRequired}>
+        <FieldLabel htmlFor="reject-pieces" required={quantityRequired}>
           Rejected pieces
         </FieldLabel>
         <Input
-          id="reject-quantity"
+          id="reject-pieces"
           type="number"
           inputMode="decimal"
           min="0"
@@ -54,26 +52,12 @@ export function RejectFields({
         />
         <FieldError>{quantityError}</FieldError>
       </div>
-      <div className="grid gap-2">
-        <Label htmlFor="reject-reason">Reason</Label>
-        <Input
-          id="reject-reason"
-          list="reject-reasons"
-          maxLength={120}
-          value={reason}
-          onChange={(event) => onReason(event.target.value)}
-        />
-        <datalist id="reject-reasons">
-          {reasons.map((item) => (
-            <option key={item} value={item} />
-          ))}
-        </datalist>
-      </div>
+      <KeyFields idPrefix="reject" {...fields} />
       {operators.length > 1 && (
         <div className="grid gap-2">
-          <Label htmlFor="reject-operator">Who made these?</Label>
+          <Label htmlFor="reject-made-by">Who made these?</Label>
           <Select value={operator} onValueChange={onOperator}>
-            <SelectTrigger id="reject-operator" className="w-full">
+            <SelectTrigger id="reject-made-by" className="w-full">
               <SelectValue />
             </SelectTrigger>
             <SelectContent>

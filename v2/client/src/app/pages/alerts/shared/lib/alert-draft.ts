@@ -45,7 +45,7 @@ export function draftFromAlert(alert: AlertDetail): AlertDraft {
     sources: alert.sources,
     metric_key: alert.metric_key,
     operator: alert.operator,
-    threshold: String(alert.threshold),
+    threshold: alert.threshold?.toString() ?? '',
     frequency: alert.frequency,
     calculation: alert.calculation,
     recipients: alert.recipients,
@@ -61,6 +61,9 @@ export function withFrequency(draft: AlertDraft, frequency: AlertFrequency): Ale
   return { ...draft, frequency, calculation };
 }
 
+/** Watching a job detail for a change needs no limit. */
+const needsLimit = (draft: AlertDraft) => draft.operator !== 'changed' && numberOf(draft.threshold) === null;
+
 function numberOf(value: string) {
   const parsed = Number(value);
 
@@ -75,7 +78,7 @@ export function toAlertInput(draft: AlertDraft): AlertInput {
     sources: draft.sources,
     metric_key: draft.metric_key,
     operator: draft.operator,
-    threshold: numberOf(draft.threshold) ?? 0,
+    threshold: draft.operator === 'changed' ? null : (numberOf(draft.threshold) ?? 0),
     frequency: draft.frequency,
     calculation: draft.calculation,
     recipients: draft.recipients,
@@ -84,6 +87,9 @@ export function toAlertInput(draft: AlertDraft): AlertInput {
 
 /** "Oven temperature above 200", used when the alert isn't named. */
 export function suggestAlertName(draft: AlertDraft, metricLabel: string | undefined) {
+  if (draft.operator === 'changed') {
+    return `${metricLabel ?? draft.metric_key} changed`;
+  }
   const direction = draft.operator === 'above' || draft.operator === 'at_or_above' ? 'above' : 'below';
 
   return `${metricLabel ?? draft.metric_key} ${direction} ${draft.threshold.trim()}`.trim();
@@ -96,7 +102,7 @@ export function savedAlertInput(draft: AlertDraft, suggestedName: string): Alert
 
 /** The draft as the preview accepts it, or null while the parameter or limit is missing. */
 export function previewInput(draft: AlertDraft, suggestedName: string): AlertInput | null {
-  if (!draft.metric_key || numberOf(draft.threshold) === null) {
+  if (!draft.metric_key || needsLimit(draft)) {
     return null;
   }
 
@@ -125,7 +131,7 @@ export function alertIssues(draft: AlertDraft): AlertIssue[] {
   if (!draft.metric_key) {
     issues.push({ section: 'condition', field: 'metric_key', message: 'Choose a reading' });
   }
-  if (numberOf(draft.threshold) === null) {
+  if (needsLimit(draft)) {
     issues.push({ section: 'condition', field: 'threshold', message: 'Enter a limit' });
   }
   const result = saveAlertSchema.safeParse({ ...toAlertInput(draft), name: draft.name.trim() || 'Alert' });

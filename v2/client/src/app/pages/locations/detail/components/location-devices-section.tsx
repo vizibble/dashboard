@@ -28,8 +28,8 @@ export function LocationDevicesSection({ locationId }: { locationId: string }) {
       onRetry={() => void refetch()}
       getSubtitle={getTemplateName}
       empty={{
-        title: 'No machines in this spot',
-        description: 'Machines installed here will appear in this list.',
+        title: 'No devices in this spot',
+        description: 'Devices installed here will appear in this list.',
       }}
       onCreate={can.create ? () => openCreate(locationId) : undefined}
     />

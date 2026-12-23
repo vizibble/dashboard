@@ -1,5 +1,8 @@
+import { recordedOn } from '@vizibble/shared/context';
 import { relations, sql } from 'drizzle-orm';
 import {
+  type AnyPgColumn,
+  boolean,
   check,
   doublePrecision,
   index,
@@ -12,6 +15,7 @@ import {
 } from 'drizzle-orm/pg-core';
 
 import { device } from './devices';
+import { oneOf } from './one-of';
 import { organization } from './organisation';
 
 export const deviceTemplate = pgTable(
@@ -69,6 +73,18 @@ export const parameter = pgTable(
     symbol: text('symbol'),
     dataType: text('data_type', { enum: ['number', 'integer', 'string', 'boolean'] }).notNull(),
     formula: text('formula'),
+    /** Held on the device until it changes, or filled in once on each stop or reject entry. */
+    recordedOn: text('recorded_on', { enum: recordedOn }).default('device').notNull(),
+    /** Picked from the organisation's `parameter_options` instead of typed. */
+    usesList: boolean('uses_list').default(false).notNull(),
+    /** A new value ends the running job and starts the next. */
+    startsJob: boolean('starts_job').default(false).notNull(),
+    /** The list parameter whose chosen entry sets this one; may itself be filled, so they chain. */
+    filledById: text('filled_by_id').references((): AnyPgColumn => parameter.id, { onDelete: 'set null' }),
+    /** Stays on the device when a job ends, like the speed of its counter. */
+    outlastsJob: boolean('outlasts_job').default(false).notNull(),
+    /** Lower comes first wherever details are listed. */
+    position: integer('position').default(100).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
@@ -82,6 +98,25 @@ export const parameter = pgTable(
       'parameters_context_type_check',
       sql`${table.kind} <> 'context' or ${table.dataType} in ('number', 'string')`,
     ),
+    check(
+      'parameters_uses_list_check',
+      sql`not ${table.usesList} or (${table.kind} = 'context' and ${table.dataType} = 'string')`,
+    ),
+    check(
+      'parameters_job_rules_check',
+      sql`${table.kind} = 'context' or not (${table.startsJob} or ${table.outlastsJob} or ${table.filledById} is not null)`,
+    ),
+    check(
+      'parameters_filled_check',
+      sql`${table.filledById} is null or (not ${table.startsJob} and ${table.filledById} <> ${table.id})`,
+    ),
+    check('parameters_recorded_on_check', oneOf(table.recordedOn, recordedOn)),
+    // Only what a device holds can start or outlast a job.
+    check(
+      'parameters_entry_rules_check',
+      sql`${table.recordedOn} = 'device' or (${table.kind} = 'context' and not ${table.startsJob} and not ${table.outlastsJob})`,
+    ),
+    index('parameters_filled_by_idx').on(table.filledById),
     check(
       'parameters_calculated_check',
       sql`(${table.kind} = 'calculated' and ${table.formula} is not null and ${table.dataType} in ('number', 'integer'))
@@ -107,6 +142,8 @@ export const templateParameter = pgTable(
     parameterId: text('parameter_id')
       .notNull()
       .references(() => parameter.id, { onDelete: 'restrict' }),
+    /** A job can't start, nor a stop or reject be saved, without it. */
+    required: boolean('required').default(false).notNull(),
   },
   (table) => [
     unique('template_parameters_template_parameter_unique').on(table.templateId, table.parameterId),

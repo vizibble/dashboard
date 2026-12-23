@@ -24,9 +24,9 @@ import { oneOf } from './one-of';
 import { organization } from './organisation';
 
 /**
- * A rule that watches devices: a parameter crossing a limit. It is checked on every new
- * reading (instant) or once per finished hour, day or week, comparing the newest reading or a
- * summary of that period.
+ * A rule that watches devices: a parameter crossing a limit, or a job detail getting a new value
+ * ('changed', which has no limit). It is checked on every new reading (instant) or once per finished
+ * hour, day or week, comparing the newest reading or a summary of that period.
  */
 export const alertRule = pgTable(
   'alert_rules',
@@ -40,7 +40,7 @@ export const alertRule = pgTable(
     pausedAt: timestamp('paused_at', { withTimezone: true }),
     metricKey: text('metric_key').notNull(),
     operator: text('operator').notNull(),
-    threshold: numeric('threshold', { precision: 30, scale: 10 }).notNull(),
+    threshold: numeric('threshold', { precision: 30, scale: 10 }),
     frequency: text('frequency').default('instant').notNull(),
     calculation: text('calculation').default('latest').notNull(),
     /** End of the last finished hour, day or week that was checked; null until the first check. */
@@ -62,6 +62,11 @@ export const alertRule = pgTable(
       sql`(${table.frequency} = 'instant') = (${table.calculation} = 'latest')`,
     ),
     check('alert_rules_operator_check', oneOf(table.operator, alertOperators)),
+    check('alert_rules_limit_check', sql`(${table.operator} = 'changed') = (${table.threshold} is null)`),
+    check(
+      'alert_rules_changed_instant_check',
+      sql`${table.operator} <> 'changed' or ${table.frequency} = 'instant'`,
+    ),
   ],
 );
 
@@ -96,6 +101,8 @@ export const alertState = pgTable(
     deviceId: text('device_id').notNull(),
     status: text('status').notNull(),
     value: numeric('value', { precision: 30, scale: 10 }),
+    /** The last value seen, for rules that watch a change. */
+    valueText: text('value_text'),
     changedAt: timestamp('changed_at', { withTimezone: true }).defaultNow().notNull(),
     checkedAt: timestamp('checked_at', { withTimezone: true }).defaultNow().notNull(),
   },
@@ -131,6 +138,8 @@ export const alertEvent = pgTable(
     deviceName: text('device_name').notNull(),
     kind: text('kind').notNull(),
     value: numeric('value', { precision: 30, scale: 10 }),
+    /** The new value, for rules that watch a change. */
+    valueText: text('value_text'),
     threshold: numeric('threshold', { precision: 30, scale: 10 }),
     periodFrom: timestamp('period_from', { withTimezone: true }),
     periodTo: timestamp('period_to', { withTimezone: true }),

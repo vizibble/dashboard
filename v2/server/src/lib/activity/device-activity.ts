@@ -25,7 +25,7 @@ export async function deviceActivity(
   const rule = await findRunRuleQuery(deviceId, organisationId);
 
   if (!rule) {
-    throw new ApiError(404, 'Machine not found.');
+    throw new ApiError(404, 'Device not found.');
   }
   // Never count the future.
   const to = new Date(Math.min(range.to.getTime(), Date.now()));
@@ -65,8 +65,8 @@ export async function deviceActivity(
       context: rows.flatMap((row) =>
         row.value_text === null ? [] : [{ key: row.key, value: row.value_text }],
       ),
-      // Rows are oldest first, so the last total the machine sent wins.
-      machineTotal: rows.findLast((row) => row.key === 'rejected')?.value_number ?? null,
+      // Rows are oldest first, so the last total the device sent wins.
+      deviceTotal: rows.findLast((row) => row.key === 'rejected')?.value_number ?? null,
       entries: facts.entries.filter((entry) => entry.card_id === id),
     };
   });
@@ -106,6 +106,10 @@ export async function deviceActivity(
       }
     }
   }
+
+  const positions = new Map([...inForce, ...changes, ...facts.context].map((row) => [row.key, row.position]));
+
+  byContext.sort((a, b) => (positions.get(a.key) ?? 0) - (positions.get(b.key) ?? 0));
 
   return { ...activity, by_context: byContext, has_rule: hasRule, rejects_by_reason: rejects.byReason };
 }

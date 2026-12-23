@@ -33,7 +33,7 @@ function getSeriesName(
     return `Series ${index + 1}`;
   }
 
-  return metricLabel || 'All machines';
+  return metricLabel || 'All devices';
 }
 
 function getSeriesColor(

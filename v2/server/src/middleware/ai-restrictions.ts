@@ -46,7 +46,7 @@ export async function restrictAiReport(req: Request, _res: Response, next: NextF
   if (blocks.some((block) => !REPORT_BLOCKS_FOR_AI.has(String(block?.type)))) {
     throw new ApiError(
       400,
-      'Only heading, KPI, chart, table, machine status, divider and spacer blocks can be added here.',
+      'Only heading, KPI, chart, table, device status, divider and spacer blocks can be added here.',
     );
   }
   next();

@@ -5,6 +5,7 @@ import {
   type ReportBlockSource,
 } from '@vizibble/shared/reports';
 
+import { env } from '@/lib/config/env';
 import { ApiError } from '@/lib/core/http';
 import { escapeHtml } from '@/lib/email/html';
 import type { IdentifiedBlock as Block } from '@/lib/reports/report-data';
@@ -24,6 +25,31 @@ const isChartAggregation = (value: string | null): value is ChartAggregation =>
 
 const isSummaryAggregation = (value: string | null): value is SummaryAggregation =>
   summaryAggregations.includes(value as SummaryAggregation);
+
+type DashboardScope = {
+  id: string;
+  deviceId: string | null;
+  locationId: string | null;
+  templateId: string | null;
+};
+
+/** A dashboard lives on the page of what it covers; `dashboard` picks it there. */
+function dashboardUrl({ id, deviceId, locationId, templateId }: DashboardScope) {
+  let path = '/dashboard';
+
+  if (deviceId) {
+    path = `/devices/${deviceId}`;
+  } else if (locationId) {
+    path = `/locations/${locationId}`;
+  } else if (templateId) {
+    path = `/templates/${templateId}`;
+  }
+  const url = new URL(path, env.FRONTEND_URL);
+
+  url.searchParams.set('dashboard', id);
+
+  return url.toString();
+}
 
 /** The emailed report is the dashboard: each widget becomes the closest email block. */
 export async function dashboardBlocks(organisationId: string, dashboardId: string, message: string | null) {
@@ -108,7 +134,17 @@ export async function dashboardBlocks(organisationId: string, dashboardId: strin
     blocks.push({
       id: 'skipped',
       type: 'text',
-      html: `<p>Open the dashboard to see: ${escapeHtml(skipped.join(', '))}</p>`,
+      html: `<p>Also on the dashboard: ${escapeHtml(skipped.join(', '))}</p>`,
+    });
+  }
+
+  if (blocks.length > 0) {
+    blocks.push({
+      id: 'open-dashboard',
+      type: 'button',
+      text: 'Open dashboard',
+      link_url: dashboardUrl(dashboard),
+      align: 'left',
     });
   }
 

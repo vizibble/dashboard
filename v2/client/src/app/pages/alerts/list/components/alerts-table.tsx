@@ -1,41 +1,14 @@
-import {
-  ClockCounterClockwiseIcon,
-  FlaskIcon,
-  PauseIcon,
-  PencilSimpleIcon,
-  PlayIcon,
-  TrashIcon,
-} from '@phosphor-icons/react';
-import { describeAlertCondition, machineStateMetric } from '@vizibble/shared/alerts';
-import { Link, useNavigate } from 'react-router-dom';
+import { Link } from 'react-router-dom';
 
-import { useAlertDialogs, useAlertQuickActions } from '@/app/pages/alerts/shared/hooks/use-alert-actions';
-import { FREQUENCY_LABELS } from '@/app/pages/alerts/shared/lib/labels';
+import { AlertRowActions } from '@/app/pages/alerts/list/components/alert-row-actions';
+import { alertCondition, FREQUENCY_LABELS } from '@/app/pages/alerts/shared/lib/labels';
 import type { AlertSummary } from '@/app/pages/alerts/shared/types';
 import { Indicator } from '@/app/shared/components/layout/page-header';
 import { DataTable, type DataTableColumn } from '@/app/shared/components/table/data-table';
-import { RowActions } from '@/app/shared/components/table/row-actions';
-import { pluralise } from '@/app/shared/utils/pluralise';
-import { formatDate } from '@/app/shared/utils/time/format-date';
+import { formatDateTime } from '@/app/shared/utils/time/format-date';
 
-function StatusCell({ alert }: { alert: AlertSummary }) {
-  if (!alert.enabled) {
-    return <Indicator tone="gray">Paused</Indicator>;
-  }
-  if (alert.firing_count > 0) {
-    return <Indicator tone="red">{pluralise(alert.firing_count, 'device')} alerting</Indicator>;
-  }
-
-  return <Indicator tone="green">All clear</Indicator>;
-}
-
+/** Alerts that are quiet or paused. The ones alerting now have their own cards. */
 export function AlertsTable({ alerts }: { alerts: AlertSummary[] }) {
-  const { can, openDelete, openHistory } = useAlertDialogs();
-
-  const { toggle, test } = useAlertQuickActions();
-
-  const navigate = useNavigate();
-
   const columns: DataTableColumn<AlertSummary>[] = [
     {
       id: 'name',
@@ -44,16 +17,11 @@ export function AlertsTable({ alerts }: { alerts: AlertSummary[] }) {
         <div className="flex min-w-0 flex-col">
           <Link
             to={`/alerts/${alert.id}`}
-            className="text-foreground group-hover:text-primary group-focus-within:text-primary truncate font-medium transition-colors"
+            className="text-foreground group-hover:text-primary group-focus-within:text-primary font-medium transition-colors sm:truncate"
           >
             {alert.name}
           </Link>
-          <span className="text-muted-foreground truncate text-xs">
-            {describeAlertCondition(
-              alert,
-              machineStateMetric(alert.metric_key) ?? { label: alert.metric_key, unit: null },
-            )}
-          </span>
+          <span className="text-muted-foreground text-xs sm:truncate">{alertCondition(alert)}</span>
         </div>
       ),
     },
@@ -63,14 +31,24 @@ export function AlertsTable({ alerts }: { alerts: AlertSummary[] }) {
       className: 'hidden lg:table-cell',
       cell: (alert) => FREQUENCY_LABELS[alert.frequency],
     },
-    { id: 'status', header: 'Status', cell: (alert) => <StatusCell alert={alert} /> },
+    {
+      id: 'status',
+      className: 'max-sm:whitespace-nowrap',
+      header: 'Status',
+      cell: (alert) =>
+        alert.enabled ? (
+          <Indicator tone="green">All clear</Indicator>
+        ) : (
+          <Indicator tone="gray">Paused</Indicator>
+        ),
+    },
     {
       id: 'last',
       header: 'Last triggered',
       className: 'hidden md:table-cell',
       cell: (alert) =>
         alert.last_triggered_at ? (
-          formatDate(alert.last_triggered_at)
+          formatDateTime(alert.last_triggered_at)
         ) : (
           <span className="text-muted-foreground">Never</span>
         ),
@@ -79,36 +57,7 @@ export function AlertsTable({ alerts }: { alerts: AlertSummary[] }) {
       id: 'actions',
       header: <span className="sr-only">Actions</span>,
       className: 'w-14 text-right',
-      cell: (alert) => (
-        <RowActions
-          label={alert.name}
-          actions={[
-            can.update && {
-              label: 'Edit',
-              icon: <PencilSimpleIcon />,
-              onClick: () => void navigate(`/alerts/${alert.id}`),
-            },
-            can.update && {
-              label: 'Send test to me',
-              icon: <FlaskIcon />,
-              onClick: () => void test(alert.id),
-            },
-            { label: 'History', icon: <ClockCounterClockwiseIcon />, onClick: () => openHistory(alert.id) },
-            'separator',
-            can.update && {
-              label: alert.enabled ? 'Pause' : 'Resume',
-              icon: alert.enabled ? <PauseIcon /> : <PlayIcon />,
-              onClick: () => void toggle(alert.id, !alert.enabled),
-            },
-            can.delete && {
-              label: 'Delete',
-              icon: <TrashIcon />,
-              destructive: true,
-              onClick: () => openDelete(alert.id),
-            },
-          ]}
-        />
-      ),
+      cell: (alert) => <AlertRowActions alert={alert} />,
     },
   ];
 

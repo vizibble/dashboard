@@ -4,6 +4,7 @@ import { TimepickerUI } from 'timepicker-ui';
 
 import { Input } from '@/app/shared/components/ui/input';
 import { cn } from '@/app/shared/utils/cn';
+import { to12Hour } from '@/app/shared/utils/time/clock';
 
 type TimePickerProps = {
   id?: string;
@@ -17,17 +18,6 @@ type TimePickerProps = {
   'aria-describedby'?: string;
   className?: string;
 };
-
-/** "14:05" as "2:05 PM". */
-function to12Hour(value: string) {
-  const [hour, minutes] = value.split(':').map(Number);
-
-  if (hour === undefined || minutes === undefined) {
-    return value;
-  }
-
-  return `${hour % 12 || 12}:${String(minutes).padStart(2, '0')} ${hour < 12 ? 'AM' : 'PM'}`;
-}
 
 /** Field that opens a 12-hour clock-face picker (timepicker-ui). Stores a 24-hour "HH:mm" string. */
 export function TimePicker({

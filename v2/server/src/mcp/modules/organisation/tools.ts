@@ -30,7 +30,7 @@ export const getSettings = defineTool({
   name: 'get_organisation_settings',
   title: 'Organisation settings',
   description:
-    "Returns the organisation's timezone, production day start and working shifts. These define 'today', 'yesterday', 'this week' and the current/previous shift. Changed on the Production setup page; `can_edit` says whether this user may.",
+    "Returns the organisation's timezone, production day start and working shifts. These define 'today', 'yesterday', 'this week' and the current/previous shift. Changed on the Shifts and lists page; `can_edit` says whether this user may.",
   input: z.object({ organisation_id: organisationIdInput }).strict(),
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
@@ -69,7 +69,7 @@ const findAnything = defineTool({
   name: 'find_anything',
   title: 'Find anything',
   description:
-    "Searches names across machines, locations, templates, dashboards, reports and alerts at once and returns ids ready for other tools. Use when the user names something and you don't know what kind of thing it is.",
+    "Searches names across devices, locations, templates, dashboards, reports and alerts at once and returns ids ready for other tools. Use when the user names something and you don't know what kind of thing it is.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -159,13 +159,13 @@ const pages = {
   reports: '/reports',
   new_report: '/reports/new',
   job_cards: '/job-cards',
-  members: '/settings/members',
+  members: '/settings/organisation',
   settings: '/settings/organisation',
-  shifts: '/production-setup',
-  timezone: '/production-setup',
-  stop_reasons: '/production-setup',
+  shifts: '/shifts-and-lists',
+  timezone: '/shifts-and-lists',
+  stop_reasons: '/shifts-and-lists',
   context_keys: '/templates',
-  integrations: '/settings/integrations',
+  integrations: '/settings/account',
 } as const;
 
 const detailPages = {

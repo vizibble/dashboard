@@ -27,10 +27,10 @@ const MODES = ['all', 'devices', 'location', 'template'] as const;
 type Mode = (typeof MODES)[number];
 
 const MODE_LABELS: Record<Mode, string> = {
-  all: 'All machines',
-  devices: 'Chosen machines',
+  all: 'All devices',
+  devices: 'Chosen devices',
   location: 'Everything in a location',
-  template: 'Every machine on a template',
+  template: 'Every device on a template',
 };
 
 function modeOf(sources: Source[]): Mode {
@@ -99,7 +99,7 @@ export function SourcesField({ id, sources, onChange }: SourcesFieldProps) {
   return (
     <div className="flex flex-col gap-4">
       <Field>
-        <FieldLabel htmlFor={`${id}-mode`}>Machines</FieldLabel>
+        <FieldLabel htmlFor={`${id}-mode`}>Devices</FieldLabel>
         <Select value={mode} onValueChange={(value) => isOneOf(MODES, value) && changeMode(value)}>
           <SelectTrigger id={`${id}-mode`} className="w-full">
             <SelectValue />
@@ -116,7 +116,7 @@ export function SourcesField({ id, sources, onChange }: SourcesFieldProps) {
 
       {mode === 'devices' && (
         <fieldset className="flex max-h-48 flex-col gap-2 overflow-y-auto rounded-md border p-3">
-          <legend className="sr-only">Machines to include</legend>
+          <legend className="sr-only">Devices to include</legend>
           {devices.map((device) => (
             <CheckboxField
               key={device.id}

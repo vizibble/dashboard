@@ -11,13 +11,13 @@ describe('attributeRejects', () => {
         {
           share: 1,
           context: operators('Ramesh'),
-          machineTotal: 3,
+          deviceTotal: 3,
           entries: [{ quantity: 2, reason: 'Burr', operator: null }],
         },
         {
           share: 1,
           context: operators('Ramesh', 'Suresh'),
-          machineTotal: 4,
+          deviceTotal: 4,
           entries: [{ quantity: 1, reason: null, operator: 'Suresh' }],
         },
       ],
@@ -32,11 +32,11 @@ describe('attributeRejects', () => {
     });
   });
 
-  test("entries explain the machine's count; more of them than it counted wins", () => {
-    const job = (machineTotal: number) => ({
+  test("entries explain the device's count; more of them than it counted wins", () => {
+    const job = (deviceTotal: number) => ({
       share: 1,
       context: [],
-      machineTotal,
+      deviceTotal,
       entries: [{ quantity: 5, reason: 'Burr', operator: null }],
     });
 
@@ -48,14 +48,14 @@ describe('attributeRejects', () => {
   });
 
   test('a job partly in the range gives that part', () => {
-    const jobs = [{ share: 0.1, context: [], machineTotal: 50, entries: [] }];
+    const jobs = [{ share: 0.1, context: [], deviceTotal: 50, entries: [] }];
 
     expect(attributeRejects(jobs, []).total).toBe(5);
   });
 
   test('no rejects is null, not zero', () => {
     expect(
-      attributeRejects([{ share: 1, context: [], machineTotal: null, entries: [] }], []).total,
+      attributeRejects([{ share: 1, context: [], deviceTotal: null, entries: [] }], []).total,
     ).toBeNull();
   });
 });

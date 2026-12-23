@@ -30,7 +30,7 @@ export function checkInput(raw: string | null): InputCheck {
     return {
       ok: false,
       reply:
-        'Send me a question about your machines, for example: *What is the current temperature of Line 6?*',
+        'Send me a question about your devices, for example: *What is the current temperature of Line 6?*',
     };
   }
   if (text.length > MAX_INPUT_CHARACTERS) {
@@ -96,7 +96,7 @@ function scrubInternals(text: string): string {
     text
       .replace(/\s*\(\s*(?:id\s*[:=]\s*)?[0-9a-f]{8}-[0-9a-f-]{27}\s*\)/gi, '')
       .replace(UUID, '')
-      // Spaced rather than removed, so a machine named like "pump_no" keeps its name.
+      // Spaced rather than removed, so a device named like "pump_no" keeps its name.
       .replace(
         INTERNAL_NAME,
         (name: string, kept?: string) => kept ?? name.replace(/`/g, '').replace(/_/g, ' '),

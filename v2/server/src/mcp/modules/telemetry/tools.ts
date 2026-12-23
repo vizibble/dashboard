@@ -18,15 +18,15 @@ import {
 } from '@/mcp/server/results';
 
 const scopeInput = {
-  device_ids: z.array(z.uuid()).max(20).optional().describe('Machines to include (max 20).'),
-  location_id: z.uuid().optional().describe('Include every machine in this location and its sub-locations.'),
+  device_ids: z.array(z.uuid()).max(20).optional().describe('Devices to include (max 20).'),
+  location_id: z.uuid().optional().describe('Include every device in this location and its sub-locations.'),
 };
 
 function scopeOf(input: { device_ids?: string[]; location_id?: string }) {
   if (!input.device_ids?.length && !input.location_id) {
     throw new ToolError(
       'invalid_input',
-      'Name the machines or the location to read. Use list_devices or list_locations to find ids.',
+      'Name the devices or the location to read. Use list_devices or list_locations to find ids.',
     );
   }
 
@@ -51,15 +51,15 @@ const queryItem = z
     aggregation: z.enum(summaryAggregations).default('avg'),
     device_ids: z.array(z.uuid()).max(20).optional(),
     location_ids: z.array(z.uuid()).max(10).optional().describe('Includes sub-locations.'),
-    template_ids: z.array(z.uuid()).max(10).optional().describe('Every machine built from these templates.'),
+    template_ids: z.array(z.uuid()).max(10).optional().describe('Every device built from these templates.'),
     whole_organisation: z
       .boolean()
       .default(false)
-      .describe('Set true to read every machine when no scope is given.'),
+      .describe('Set true to read every device when no scope is given.'),
     group_by: z
       .enum(['device', 'total'])
       .default('device')
-      .describe('One value per machine, or a single combined value.'),
+      .describe('One value per device, or a single combined value.'),
     compare_previous: z.boolean().default(false).describe('Also compute the previous equivalent period.'),
     ...periodInput,
   })
@@ -69,7 +69,7 @@ export const getLatestReadings = defineTool({
   name: 'get_latest_readings',
   title: 'Latest readings',
   description:
-    'Current (most recent) value of one or more metrics for machines or a location, with the reading time and unit. If `metric_keys` is omitted, returns up to 10 metrics the machines record. A machine with no reading is listed under `missing`; never treat that as zero.',
+    'Current (most recent) value of one or more metrics for devices or a location, with the reading time and unit. If `metric_keys` is omitted, returns up to 10 metrics the devices record. A device with no reading is listed under `missing`; never treat that as zero.',
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -87,7 +87,7 @@ export const getLatestReadings = defineTool({
       (await ctx.api.metrics(ctx.delegation, organisationId, scope)).slice(0, 10).map((m) => m.key);
 
     if (keys.length === 0) {
-      return { readings: [], note: "These machines don't record any metrics." };
+      return { readings: [], note: "These devices don't record any metrics." };
     }
     const batch = await ctx.api.analytics(
       ctx.delegation,
@@ -132,11 +132,11 @@ export const getTelemetry = defineTool({
   name: 'get_telemetry',
   title: 'Telemetry history',
   description:
-    'History of one metric for one machine. `aggregation: raw` returns individual readings (paginated, newest first, max 31 days; pass `cursor` for the next page). Other aggregations return values per time bucket. Empty buckets are null, never zero.',
+    'History of one metric for one device. `aggregation: raw` returns individual readings (paginated, newest first, max 31 days; pass `cursor` for the next page). Other aggregations return values per time bucket. Empty buckets are null, never zero.',
   input: z
     .object({
       organisation_id: organisationIdInput,
-      device_id: idInput('Machine'),
+      device_id: idInput('Device'),
       metric_key: metricKeyInput,
       aggregation: z.enum(['raw', 'avg', 'min', 'max', 'sum', 'count', 'increase']).default('avg'),
       bucket_size: z.enum(['auto', '1m', '5m', '15m', '1h', '6h', '1d', '1w']).default('auto'),
@@ -245,7 +245,7 @@ export const queryMetrics = defineTool({
       ) {
         throw new ToolError(
           'invalid_input',
-          `Query "${q.label}" needs machines, locations, templates or whole_organisation. Use list_devices or list_locations to find ids.`,
+          `Query "${q.label}" needs devices, locations, templates or whole_organisation. Use list_devices or list_locations to find ids.`,
         );
       }
 

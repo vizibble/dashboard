@@ -1,5 +1,5 @@
 import {
-  machineStateMetric,
+  deviceStateMetric,
   type AlertCalculation,
   type AlertEventKind,
   type AlertFrequency,
@@ -20,6 +20,7 @@ import {
   listEnabledAlertsQuery,
   listPendingEventsQuery,
   markEventsNotifiedQuery,
+  recordChangesQuery,
   type AlertEventRow,
   type AlertRuleDetail,
   type AlertRuleRow,
@@ -27,6 +28,7 @@ import {
 } from '@/models/alerts.models';
 import { discoverMetricsQuery } from '@/models/analytics.models';
 import { findCalendarQuery, findOrganisationBrandingQuery } from '@/models/organisation.models';
+import { findCatalogueEntryByKeyQuery } from '@/models/templates.models';
 
 export function alertUrl(ruleId: string) {
   return new URL(`/alerts/${ruleId}`, env.FRONTEND_URL).toString();
@@ -39,15 +41,15 @@ export function emailRuleOf(
   return {
     name: rule.name,
     operator: rule.operator as AlertOperator,
-    threshold: Number(rule.threshold),
+    threshold: rule.threshold === null ? null : Number(rule.threshold),
     frequency: rule.frequency as AlertFrequency,
     calculation: rule.calculation as AlertCalculation,
   };
 }
 
-/** The metric's display name and unit, from the devices that report it. */
-export async function metricLabelOf(metricKey: string, deviceIds: string[]) {
-  const state = machineStateMetric(metricKey);
+/** The metric's display name and unit, from the devices that report it, or a job detail's own name. */
+export async function metricLabelOf(organisationId: string, metricKey: string, deviceIds: string[]) {
+  const state = deviceStateMetric(metricKey);
 
   if (state) {
     return { label: state.label, unit: state.unit };
@@ -56,7 +58,9 @@ export async function metricLabelOf(metricKey: string, deviceIds: string[]) {
 
   const metric = metrics.find((candidate) => candidate.key === metricKey);
 
-  return { label: metric?.label ?? metricKey, unit: metric?.symbol ?? metric?.unit ?? null };
+  const label = metric?.label ?? (await findCatalogueEntryByKeyQuery(metricKey, organisationId))?.label;
+
+  return { label: label ?? metricKey, unit: metric?.symbol ?? metric?.unit ?? null };
 }
 
 /** One email for the devices that started alerting, one for those back to normal. */
@@ -112,7 +116,12 @@ async function checkRules(rules: AlertRuleDetail[]) {
       }
       const { checks } = await evaluateAlert(rule, calendar, period);
 
-      await notify(rule, await applyEvaluationQuery(rule, checks, period));
+      await notify(
+        rule,
+        rule.operator === 'changed'
+          ? await recordChangesQuery(rule, checks)
+          : await applyEvaluationQuery(rule, checks, period),
+      );
     } catch (error) {
       failures.push(`${rule.id}: ${error instanceof Error ? error.message : String(error)}`);
     }
@@ -147,7 +156,7 @@ async function sendNotification(data: Extract<AlertJob, { type: 'alert-notify' }
   const [calendar, organisation, metric] = await Promise.all([
     findCalendarQuery(rule.organizationId),
     findOrganisationBrandingQuery(rule.organizationId),
-    metricLabelOf(rule.metricKey ?? '', deviceIds),
+    metricLabelOf(rule.organizationId, rule.metricKey, deviceIds),
   ]);
 
   const email = await renderAlertEmail({
@@ -157,6 +166,7 @@ async function sendNotification(data: Extract<AlertJob, { type: 'alert-notify' }
     devices: events.map((event) => ({
       name: event.deviceName,
       value: event.value === null ? null : Number(event.value),
+      text: event.valueText,
     })),
     checkedAt: first.occurredAt,
     period: first.periodFrom && first.periodTo ? { from: first.periodFrom, to: first.periodTo } : null,

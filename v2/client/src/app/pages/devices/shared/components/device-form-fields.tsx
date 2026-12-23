@@ -33,7 +33,7 @@ export function DeviceFormFields({ form, templates, spots, disabled }: DeviceFor
     <>
       <Field>
         <FieldLabel htmlFor="device-name" required>
-          Machine name
+          Device name
         </FieldLabel>
         <Input
           id="device-name"

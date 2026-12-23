@@ -12,7 +12,7 @@ type WidgetBodyProps = {
   result: AnalyticsResult | undefined;
   isLoading: boolean;
   isError: boolean;
-  /** Set where machine activity can't be loaded (preview, share link); shown instead of those widgets. */
+  /** Set where device activity can't be loaded (preview, share link); shown instead of those widgets. */
   noActivity?: string;
 };
 
@@ -35,8 +35,8 @@ export function WidgetBody({ presentation, result, isLoading, isError, noActivit
     return (
       <WidgetMessage>
         {result.missing.length > 0
-          ? 'None of the selected machines send this reading.'
-          : 'No machines match this widget.'}
+          ? 'None of the selected devices send this reading.'
+          : 'No devices match this widget.'}
       </WidgetMessage>
     );
   }

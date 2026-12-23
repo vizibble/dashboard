@@ -27,7 +27,7 @@ function RightNow({ devices }: { devices: NonNullable<AlertBuilder['check']['res
         )}
       </div>
       {devices.length === 0 ? (
-        <p className="text-muted-foreground text-sm">No machines send this reading yet.</p>
+        <p className="text-muted-foreground text-sm">No devices have this yet.</p>
       ) : (
         <ul className="divide-y text-sm">
           {listed.map((device) => (
@@ -40,7 +40,7 @@ function RightNow({ devices }: { devices: NonNullable<AlertBuilder['check']['res
                     : 'text-muted-foreground'
                 }
               >
-                {device.value === null ? 'No data' : formatDecimal(device.value)}
+                {device.value === null ? (device.text ?? 'No data') : formatDecimal(device.value)}
               </span>
             </li>
           ))}
@@ -62,7 +62,7 @@ export function AlertPreview({ check }: Pick<AlertBuilder, 'check'>) {
       <div className="bg-muted/50 flex flex-1 items-center justify-center rounded-lg border p-6">
         <EmptyState
           title="Your alert email will appear here"
-          description="Pick a reading and a limit to preview which machines would alert."
+          description="Pick a reading and a limit to preview which devices would alert."
         />
       </div>
     );

@@ -37,14 +37,10 @@ export const routes = {
     rejects: '/job-cards/:organisationId/:jobCardId/rejects',
     reject: '/job-cards/:organisationId/:jobCardId/rejects/:rejectId',
   },
-  /** Pick lists (operator, item…) for text job details. */
+  /** Pick lists (operator, item, stop reason…). */
   lists: {
     collection: '/lists/:organisationId',
     item: '/lists/:organisationId/:optionId',
-  },
-  stopReasons: {
-    collection: '/stop-reasons/:organisationId',
-    item: '/stop-reasons/:organisationId/:reasonId',
   },
   stops: {
     device: '/devices/:organisationId/:deviceId/stops',
@@ -118,7 +114,6 @@ export const routes = {
     device: '/integrations/v1/organisations/:organisationId/devices/:deviceId',
     activity: '/integrations/v1/organisations/:organisationId/devices/:deviceId/activity',
     deviceContext: '/integrations/v1/organisations/:organisationId/devices/:deviceId/context',
-    stopReasons: '/integrations/v1/organisations/:organisationId/stop-reasons',
     lists: '/integrations/v1/organisations/:organisationId/lists',
     deviceStops: '/integrations/v1/organisations/:organisationId/devices/:deviceId/stops',
     metrics: '/integrations/v1/organisations/:organisationId/metrics',

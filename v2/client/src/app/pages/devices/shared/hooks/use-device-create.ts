@@ -66,7 +66,7 @@ export function useDeviceCreate() {
       setCreated({ id: result.id, key: result.device_key });
     } catch (cause: unknown) {
       form.setError('root', {
-        message: getErrorMessage(cause, "Couldn't add the machine."),
+        message: getErrorMessage(cause, "Couldn't add the device."),
       });
     }
   };

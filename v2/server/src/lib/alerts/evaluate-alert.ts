@@ -1,16 +1,17 @@
 import {
-  machineStateMetric,
+  deviceStateMetric,
   meetsCondition,
-  type AlertOperator,
+  type AlertLimitOperator,
   type AlertSource,
 } from '@vizibble/shared/alerts';
 import type { MetricInfo, ParsedAnalyticsQuery } from '@vizibble/shared/analytics';
 
-import { machineStateValues } from '@/lib/alerts/machine-state';
-import { runAnalyticsBatch } from '@/lib/analytics/analytics-engine';
+import { deviceStateValues } from '@/lib/alerts/device-state';
+import { resolveScope, runAnalyticsBatch } from '@/lib/analytics/analytics-engine';
 import type { Calendar } from '@/lib/analytics/time-range';
 import { ApiError } from '@/lib/core/http';
 import type { AlertRuleRow, CheckedPeriod, DeviceCheck } from '@/models/alerts.models';
+import { listContextNowQuery } from '@/models/context.models';
 
 export type EvaluatedRule = Pick<AlertRuleRow, 'metricKey' | 'operator' | 'threshold' | 'calculation'> & {
   sources: AlertSource[];
@@ -30,16 +31,27 @@ function scopeOf(sources: AlertSource[]) {
 /**
  * Measures every device a rule watches, through the same engine as dashboards, and says which
  * meet the condition. Without a period it reads the newest value; with one it summarises that
- * finished hour, day or week the way the rule asks (average, lowest, highest or total).
+ * finished hour, day or week the way the rule asks (average, lowest, highest or total). A rule on a
+ * change only reads the values: whether they are new is told apart when the check is recorded.
  */
 export async function evaluateAlert(
   rule: EvaluatedRule,
   calendar: Calendar,
   period: CheckedPeriod | null = null,
 ): Promise<Evaluation> {
+  if (rule.operator === 'changed') {
+    const { devices } = await resolveScope(calendar.organisationId, scopeOf(rule.sources));
+
+    const values = await listContextNowQuery(
+      devices.map((device) => device.id),
+      rule.metricKey,
+    );
+
+    return { checks: values.map((entry) => ({ ...entry, value: null, meets: false })), metric: null };
+  }
   const { values, metric } = await measure(rule, calendar, period);
 
-  const operator = rule.operator as AlertOperator;
+  const operator = rule.operator as AlertLimitOperator;
 
   const limit = Number(rule.threshold);
 
@@ -52,8 +64,9 @@ export async function evaluateAlert(
     return [
       {
         deviceId: entry.device_id,
-        deviceName: entry.device_name ?? 'Machine',
+        deviceName: entry.device_name ?? 'Device',
         value,
+        text: null,
         meets: value !== null && meetsCondition(value, operator, limit),
       },
     ];
@@ -62,12 +75,12 @@ export async function evaluateAlert(
   return { checks, metric };
 }
 
-/** Each machine's value: what the system measures about it, or a summary of its readings. */
+/** Each device's value: what the system measures about it, or a summary of its readings. */
 async function measure(rule: EvaluatedRule, calendar: Calendar, period: CheckedPeriod | null) {
-  const state = machineStateMetric(rule.metricKey);
+  const state = deviceStateMetric(rule.metricKey);
 
   if (state) {
-    const values = await machineStateValues(
+    const values = await deviceStateValues(
       state.key,
       scopeOf(rule.sources),
       Number(rule.threshold),

@@ -165,7 +165,7 @@ export const createDashboardSchema = z
         : setTargets.length === 1 && setTargets[0]?.[0] === value.scope;
     },
     {
-      message: 'Choose the location, machine or template this dashboard is for',
+      message: 'Choose the location, device or template this dashboard is for',
     },
   );
 
@@ -206,7 +206,7 @@ const widgetSourceInputSchema = z
   })
   .strict()
   .refine((value) => [value.device_id, value.location_id, value.template_id].filter(Boolean).length === 1, {
-    message: 'Each source is exactly one machine, location or template',
+    message: 'Each source is exactly one device, location or template',
   });
 
 const thresholdInputSchema = z

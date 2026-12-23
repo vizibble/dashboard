@@ -35,7 +35,7 @@ export function DeviceCreateDialog() {
         ) : (
           <>
             <DialogHeader>
-              <DialogTitle>Add machine</DialogTitle>
+              <DialogTitle>Add device</DialogTitle>
             </DialogHeader>
             <form onSubmit={(event) => void handleSubmit(submit)(event)} className="space-y-4" noValidate>
               <DeviceFormFields form={form} templates={templates} spots={spots} disabled={isCreating} />
@@ -47,7 +47,7 @@ export function DeviceCreateDialog() {
                   Cancel
                 </Button>
                 <Button type="submit" loading={isCreating} loadingText="Adding…">
-                  Add machine
+                  Add device
                 </Button>
               </DialogFooter>
             </form>

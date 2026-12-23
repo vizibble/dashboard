@@ -16,7 +16,7 @@ export const listLocations = defineTool({
   name: 'list_locations',
   title: 'List locations',
   description:
-    'Lists sites, areas and production lines (a hierarchy) with their full path. Filter by `search` (name contains) or `parent_id` (direct children). Use to turn a place the user names into a location id.',
+    'Lists sites, areas and lines (a hierarchy) with their full path. Filter by `search` (name contains) or `parent_id` (direct children). Use to turn a place the user names into a location id.',
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -59,7 +59,7 @@ export const createLocation = defineTool({
   title: 'Create location',
   access: 'write',
   description:
-    'Creates a site, area or line. Set can_contain_locations=true for a site/area that will hold other locations; leave it false for a place machines are installed (machines can only be placed in those).',
+    'Creates a site, area or line. Set can_contain_locations=true for a site/area that will hold other locations; leave it false for a place devices are installed (devices can only be placed in those).',
   input: z
     .object({
       organisation_id: organisationIdInput,

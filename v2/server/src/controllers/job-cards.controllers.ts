@@ -9,7 +9,7 @@ import {
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 
-import { resolveContextChanges, withItemDefaults } from '@/lib/context/set-context';
+import { assertRequired, enteredChanges } from '@/lib/context/set-context';
 import { ApiError, body, parse, sendData, uuidParam } from '@/lib/core/http';
 import { currentOrganisationId } from '@/middleware/require-organisation-member';
 import { currentUserId } from '@/middleware/require-user';
@@ -62,17 +62,15 @@ async function withValues(cards: CardRow[]): Promise<JobCard[]> {
     return {
       ...card,
       values: (keysOf.get(templateId) ?? []).map((key) => ({
-        id: key.id,
-        key: key.key,
-        label: key.label,
+        ...key,
         data_type: key.data_type === 'string' ? 'string' : 'number',
         value: latest.get(key.id) ?? null,
       })),
-      rejects: (rejectsOf.get(card.id) ?? []).map(({ id, at, quantity, reason, operator, by }) => ({
+      rejects: (rejectsOf.get(card.id) ?? []).map(({ id, at, quantity, values, operator, by }) => ({
         id,
         at,
         quantity,
-        reason,
+        values,
         operator,
         by,
       })),
@@ -87,47 +85,24 @@ async function withValues(cards: CardRow[]): Promise<JobCard[]> {
   });
 }
 
-/** Turns card values into context changes; a key not on the template is refused. */
-async function changesFor(
-  card: { organisationId: string; deviceId: string; templateId: string },
-  values: { key: string; value: string | number | null }[],
-  at: (key: string) => Date,
-) {
-  const keys = await listDeviceContextKeysQuery(card.templateId);
-
-  const incoming = await withItemDefaults(
-    card.organisationId,
-    keys,
-    values.map((value) => ({ ...value, at: at(value.key) })),
-  );
-
-  const { changes, skipped } = resolveContextChanges(card.deviceId, keys, incoming);
-
-  if (skipped.length > 0) {
-    throw new ApiError(400, `Not context keys of this machine's template: ${skipped.join(', ')}.`);
-  }
-
-  return changes;
-}
+type Keys = Awaited<ReturnType<typeof listDeviceContextKeysQuery>>;
 
 /**
- * What the machine's own panel sent since the last job ended (ending clears it) starts the new job
+ * What the device's own panel sent since the last job ended (ending clears it) starts the new job
  * too, unless the form gave that detail. Values people typed earlier are not carried.
  */
-async function withMachineValues(
-  machine: { id: string; templateId: string },
+async function withDeviceValues(
+  device: { id: string },
+  keys: Keys,
   entered: ContextChangeValues[],
   startedAt: Date,
 ) {
-  const [keys, inForce] = await Promise.all([
-    listDeviceContextKeysQuery(machine.templateId),
-    listContextAtQuery(machine.id, startedAt),
-  ]);
+  const inForce = await listContextAtQuery(device.id, startedAt);
 
   const isSet = (value: { valueText: string | null; valueNumber: number | null }) =>
     value.valueText !== null || value.valueNumber !== null;
 
-  const fromMachine = inForce
+  const fromDevice = inForce
     .filter(
       (row) =>
         row.source === 'device' &&
@@ -137,17 +112,17 @@ async function withMachineValues(
         !entered.some((change) => change.definitionId === row.definition_id && isSet(change)),
     )
     .map((row) => ({
-      deviceId: machine.id,
+      deviceId: device.id,
       definitionId: row.definition_id,
       at: startedAt,
       valueText: row.value_text,
       valueNumber: row.value_number,
     }));
 
-  const carried = new Set(fromMachine.map((change) => change.definitionId));
+  const carried = new Set(fromDevice.map((change) => change.definitionId));
 
-  // An empty box on the form must not wipe what the machine sent.
-  return { changes: entered.filter((change) => !carried.has(change.definitionId)), fromMachine };
+  // An empty box on the form must not wipe what the device sent.
+  return { changes: entered.filter((change) => !carried.has(change.definitionId)), fromDevice };
 }
 
 async function sendCard(res: Response, id: string, organisationId: string, status: number) {
@@ -184,26 +159,36 @@ export async function createJobCardController(req: Request, res: Response) {
   const found = await findDeviceRowQuery(values.device_id, organisationId);
 
   if (!found) {
-    throw new ApiError(404, 'Machine not found.');
+    throw new ApiError(404, 'Device not found.');
   }
   const startedAt = values.started_at ? new Date(values.started_at) : new Date();
 
   assertNotFuture(startedAt);
 
-  const entered = await changesFor(
-    { organisationId, deviceId: found.id, templateId: found.templateId },
-    values.values,
-    () => startedAt,
+  const keys = await listDeviceContextKeysQuery(found.templateId);
+
+  // A job carried on may have names that have left their list since.
+  const entered = await enteredChanges(
+    organisationId,
+    found.id,
+    keys,
+    values.values.map((value) => ({ ...value, at: startedAt })),
+    !values.continues,
   );
 
-  const { changes, fromMachine } = await withMachineValues(found, entered, startedAt);
+  const { changes, fromDevice } = await withDeviceValues(found, keys, entered, startedAt);
+
+  // The old device is already stopped, and may not have asked for the same details.
+  if (!values.continues) {
+    assertRequired(keys, [...changes, ...fromDevice]);
+  }
 
   const id = crypto.randomUUID();
 
   await insertJobCardQuery(
     { id, deviceId: found.id, startedAt },
     changes,
-    fromMachine,
+    fromDevice,
     { organisationId, userId: currentUserId(req) },
     values.continues,
   );
@@ -242,46 +227,46 @@ export async function updateJobCardController(req: Request, res: Response) {
 
   const lastAt = new Map(history.map((row) => [row.key, row.at]));
 
-  const changes = await changesFor(
-    { organisationId, deviceId: card.device_id, templateId: card.template_id },
-    values.values ?? [],
-    (key) => at ?? lastAt.get(key) ?? card.started_at,
+  const keys = await listDeviceContextKeysQuery(card.template_id);
+
+  const changes = await enteredChanges(
+    organisationId,
+    card.device_id,
+    keys,
+    (values.values ?? []).map((value) => ({
+      ...value,
+      at: at ?? lastAt.get(value.key) ?? card.started_at,
+    })),
+  );
+
+  // Only what is being changed: a detail made required later must not block an older job.
+  assertRequired(
+    keys.filter((key) => changes.some((change) => change.definitionId === key.id)),
+    changes,
   );
 
   // Ending a job clears its details from the device, so the next job doesn't inherit them.
-  // The speed stays: it describes the machine's counter until another item replaces it.
-  const speed: string[] = [oeeContextKeys.idealRate, oeeContextKeys.countsPerUnit];
+  const clearable = keys.filter((key) => !key.outlasts_job);
 
-  const speedIds = new Set(
-    (await listDeviceContextKeysQuery(card.template_id))
-      .filter((key) => speed.includes(key.key))
-      .map((key) => key.id),
-  );
+  const cleared =
+    endedAt && !card.ended_at
+      ? clearable.map((key) => ({
+          deviceId: card.device_id,
+          definitionId: key.id,
+          at: endedAt,
+          valueText: null,
+          valueNumber: null,
+        }))
+      : [];
 
-  const ends = endedAt && !card.ended_at;
-
-  const keys = ends
-    ? (await listDeviceContextKeysQuery(card.template_id)).filter((key) => !speed.includes(key.key))
-    : [];
-
-  const cleared = ends
-    ? keys.map((key) => ({
-        deviceId: card.device_id,
-        definitionId: key.id,
-        at: endedAt,
-        valueText: null,
-        valueNumber: null,
-      }))
-    : [];
-
-  // A detail filled in after the job ended must not stay on the machine afterwards.
+  // A detail filled in after the job ended must not stay on the device afterwards.
   const endedBefore = card.ended_at;
 
   const closing =
     endedBefore && endedAt === undefined
       ? changes
           .filter((change) => !history.some((row) => row.definition_id === change.definitionId))
-          .filter((change) => !speedIds.has(change.definitionId))
+          .filter((change) => clearable.some((key) => key.id === change.definitionId))
           .map((change) => ({ ...change, at: endedBefore, valueText: null, valueNumber: null }))
       : [];
 
@@ -335,16 +320,28 @@ export async function createRejectController(req: Request, res: Response) {
   if (values.operator && !names.has(values.operator)) {
     throw new ApiError(400, 'Choose an operator who worked on this job.');
   }
-  await insertJobRejectQuery({
-    id: crypto.randomUUID(),
-    jobCardId: card.id,
-    at,
-    quantity: values.quantity,
-    reason: values.reason || null,
-    // With one operator the job already says who.
-    operator: names.size > 1 ? (values.operator ?? null) : null,
-    createdBy: currentUserId(req),
-  });
+  const keys = await listDeviceContextKeysQuery(card.template_id, 'reject');
+
+  const changes = await enteredChanges(
+    currentOrganisationId(req),
+    card.device_id,
+    keys,
+    values.values.map((value) => ({ ...value, at })),
+  );
+
+  assertRequired(keys, changes);
+  await insertJobRejectQuery(
+    {
+      id: crypto.randomUUID(),
+      jobCardId: card.id,
+      at,
+      quantity: values.quantity,
+      // With one operator the job already says who.
+      operator: names.size > 1 ? (values.operator ?? null) : null,
+      createdBy: currentUserId(req),
+    },
+    changes,
+  );
 
   return sendCard(res, card.id, currentOrganisationId(req), 201);
 }

@@ -18,10 +18,9 @@ const change = (key: string, time: string, value: string | number | null): Conte
   value,
 });
 
-const stop = (reason: string, from: string, to: string, planned = false) => ({
-  planned,
+const stop = (reason: string, from: string, to: string) => ({
   id: `${reason}-${from}`,
-  reason_id: reason,
+  values: [],
   reason,
   starts_at: at(from),
   ends_at: at(to),
@@ -29,20 +28,19 @@ const stop = (reason: string, from: string, to: string, planned = false) => ({
 });
 
 describe('buildActivity', () => {
-  test('time stopped for a planned reason does not lower availability', () => {
-    const availability = (planned: boolean) =>
-      buildActivity({
-        from: at('10:00'),
-        to: at('10:04'),
-        rule: { kind: 'changes', threshold: null, offAfterMs: 180_000 },
-        minutes: [minute('10:00', 0, 5), minute('10:01', 5, 9), minute('10:02', 9, 9), minute('10:03', 9, 9)],
-        rejected: null,
-        shifts: null,
-        context: [],
-        stops: [stop('Lunch', '10:02', '10:04', planned)],
-      }).oee.availability;
+  test('every stop in shift time lowers availability, whatever its reason', () => {
+    const { oee } = buildActivity({
+      from: at('10:00'),
+      to: at('10:04'),
+      rule: { kind: 'changes', threshold: null, offAfterMs: 180_000 },
+      minutes: [minute('10:00', 0, 5), minute('10:01', 5, 9), minute('10:02', 9, 9), minute('10:03', 9, 9)],
+      rejected: null,
+      shifts: null,
+      context: [],
+      stops: [stop('Lunch', '10:02', '10:04')],
+    });
 
-    expect([availability(false), availability(true)]).toEqual([0.5, 1]);
+    expect(oee.availability).toBe(0.5);
   });
 
   // Counter 100 → 110 in two minutes, a one-minute reporting gap, then it stops and the data ends.

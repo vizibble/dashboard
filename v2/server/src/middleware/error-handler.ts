@@ -4,17 +4,17 @@ import type { ErrorRequestHandler } from 'express';
 
 /** Plain messages for constraints a user can plainly hit. */
 const constraintMessages: Record<string, string> = {
-  job_cards_device_open_unique: 'This machine already has a running job. End it first.',
-  job_cards_device_started_unique: 'This machine already has a job starting then.',
+  job_cards_device_open_unique: 'This device already has a running job. End it first.',
+  job_cards_device_started_unique: 'This device already has a job starting then.',
   job_cards_ends_after_start_check: 'A job must end after it starts.',
-  job_cards_device_no_overlap: 'This machine already had a job in that time.',
-  devices_location_name_unique: 'A machine with this name already exists at this location.',
+  job_cards_device_no_overlap: 'This device already had a job in that time.',
+  devices_location_name_unique: 'A device with this name already exists at this location.',
   member_organization_user_unique: 'This person is already a member.',
   device_stops_device_no_overlap: 'A stop is already recorded in that time.',
   template_parameters_parameter_id_parameters_id_fk:
     'A template still uses this key. Remove it from those templates first.',
   device_stops_reason_same_organization_fk:
-    'This reason is used on a recorded stop, so it cannot be deleted.',
+    'This reason is used on a recorded stop, so it cannot be deleted. Rename it instead.',
   device_templates_organization_name_unique: 'A template with this name already exists.',
   locations_organization_parent_name_unique: 'A location with this name already exists here.',
 };
@@ -45,7 +45,7 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     return res.status(413).json({ error: 'Images must be 8 MB or smaller.' });
   }
 
-  if (message && (code === '23505' || code === '23P01' || code === '23503' || code === '23514')) {
+  if (message && ['23505', '23P01', '23503', '23001', '23514'].includes(String(code))) {
     return res.status(409).json({ error: message });
   }
 
@@ -57,7 +57,8 @@ export const errorHandler: ErrorRequestHandler = (err, req, res, next) => {
     return res.status(409).json({ error: 'A record with these values already exists.' });
   }
 
-  if (code === '23503') {
+  // Since Postgres 18 a restricted delete has its own code.
+  if (code === '23503' || code === '23001') {
     return res.status(409).json({ error: 'This is still in use, so it cannot be changed or deleted.' });
   }
 

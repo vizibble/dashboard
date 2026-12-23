@@ -238,7 +238,7 @@ export function validateWidgetData(
     return 'Enter a value for each colour change, or remove it.';
   }
   if (options.sourceMode !== 'dashboard' && !values.sources?.length) {
-    return 'Choose at least one machine, a location or a template.';
+    return 'Choose at least one device, a location or a template.';
   }
   if (values.time_range === 'custom' && (!values.time_from || !values.time_to)) {
     return 'Set the custom time range.';

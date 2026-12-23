@@ -52,7 +52,7 @@ export function LocationDetails({ location }: { location: Location }) {
     return (
       canDevice.create && (
         <Button size="sm" onClick={() => openCreateDevice(location.id)}>
-          <PlusIcon /> Add machine
+          <PlusIcon /> Add device
         </Button>
       )
     );

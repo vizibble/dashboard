@@ -74,10 +74,10 @@ export function TemplateDeleteDialog() {
           role="alert"
           className="border-destructive/30 bg-destructive/10 text-destructive rounded-lg border p-3.5 text-xs"
         >
-          {pluralise(template.device_count, 'machine uses', 'machines use')} this template. Move them to
-          another template or delete them first.{' '}
+          {pluralise(template.device_count, 'device uses', 'devices use')} this template. Move them to another
+          template or delete them first.{' '}
           <Link to="/devices" className="underline underline-offset-4">
-            View machines
+            View devices
           </Link>
         </p>
       )}

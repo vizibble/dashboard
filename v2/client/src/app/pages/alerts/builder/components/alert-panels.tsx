@@ -1,17 +1,17 @@
 import {
   alertCalculations,
   alertFrequencies,
-  alertOperators,
-  machineStateMetric,
+  alertLimitOperators,
+  deviceStateMetric,
   MAX_ALERT_RECIPIENTS,
 } from '@vizibble/shared/alerts';
 
-import { useFetchMembers } from '@/app/pages/(organisation)/members/hooks/use-member-queries';
 import { SourcesField } from '@/app/pages/alerts/builder/components/sources-field';
 import type { AlertBuilder } from '@/app/pages/alerts/builder/hooks/use-alert-builder';
 import { useAlertMetrics } from '@/app/pages/alerts/builder/hooks/use-alert-metrics';
 import { CALCULATION_LABELS, FREQUENCY_LABELS, OPERATOR_LABELS } from '@/app/pages/alerts/shared/lib/labels';
 import type { AlertFrequency } from '@/app/pages/alerts/shared/types';
+import { useFetchMembers } from '@/app/pages/settings/organisation/hooks/use-member-queries';
 import { ActiveSwitch } from '@/app/shared/components/builder/active-switch';
 import { EmailChipsField } from '@/app/shared/components/builder/email-chips-field';
 import { MetricSelect } from '@/app/shared/components/builder/metric-select';
@@ -56,11 +56,13 @@ export function ConditionPanel({
   suggestedName: string;
   errorOf: AlertBuilder['errorOf'];
 }) {
-  const { data: metrics = [], isLoading } = useAlertMetrics(draft.sources);
+  const { data: metrics, isDetail, isLoading } = useAlertMetrics(draft.sources);
 
   const metric = metrics.find((candidate) => candidate.key === draft.metric_key);
 
   const unit = metric?.symbol ?? metric?.unit;
+
+  const { operator } = draft;
 
   return (
     <div className="flex flex-col gap-4">
@@ -71,41 +73,50 @@ export function ConditionPanel({
         metrics={metrics}
         isLoading={isLoading}
         label="Watch"
-        numericOnly
         error={errorOf('metric_key')}
         onChange={(chosen) => {
-          patch({ metric_key: chosen.key });
-          // Machine state is always the value right now.
-          if (machineStateMetric(chosen.key)) {
+          const detail = isDetail(chosen.key);
+
+          const limitOperator = operator === 'changed' ? 'above' : operator;
+
+          patch({ metric_key: chosen.key, operator: detail ? 'changed' : limitOperator });
+          // Device state is always the value right now, and a change is told at once.
+          if (detail || deviceStateMetric(chosen.key)) {
             setFrequency('instant');
           }
         }}
       />
-      <OptionRadios
-        id="alert-operator"
-        label="Alert when"
-        value={draft.operator}
-        options={alertOperators}
-        labels={OPERATOR_LABELS}
-        onChange={(operator) => patch({ operator })}
-      />
-      <Field>
-        <FieldLabel htmlFor="alert-threshold" required>
-          {unit ? `Limit (${unit})` : 'Limit'}
-        </FieldLabel>
-        <Input
-          id="alert-threshold"
-          type="number"
-          inputMode="decimal"
-          step="any"
-          placeholder="80"
-          value={draft.threshold}
-          onChange={(event) => patch({ threshold: event.target.value })}
-          aria-invalid={Boolean(errorOf('threshold')) || undefined}
-        />
-        <FieldError>{errorOf('threshold')}</FieldError>
-      </Field>
-      {!machineStateMetric(draft.metric_key) && (
+      {operator === 'changed' ? (
+        <p className="text-sm">Alerts each time it changes.</p>
+      ) : (
+        <>
+          <OptionRadios
+            id="alert-operator"
+            label="Alert when"
+            value={operator}
+            options={alertLimitOperators}
+            labels={OPERATOR_LABELS}
+            onChange={(chosen) => patch({ operator: chosen })}
+          />
+          <Field>
+            <FieldLabel htmlFor="alert-threshold" required>
+              {unit ? `Limit (${unit})` : 'Limit'}
+            </FieldLabel>
+            <Input
+              id="alert-threshold"
+              type="number"
+              inputMode="decimal"
+              step="any"
+              placeholder="80"
+              value={draft.threshold}
+              onChange={(event) => patch({ threshold: event.target.value })}
+              aria-invalid={Boolean(errorOf('threshold')) || undefined}
+            />
+            <FieldError>{errorOf('threshold')}</FieldError>
+          </Field>
+        </>
+      )}
+      {operator !== 'changed' && !deviceStateMetric(draft.metric_key) && (
         <OptionRadios
           id="alert-frequency"
           label="How often"
@@ -138,7 +149,11 @@ export function ConditionPanel({
       <ActiveSwitch
         enabled={draft.enabled}
         onChange={(enabled) => patch({ enabled })}
-        activeText="Checks the reading and emails when the limit is crossed."
+        activeText={
+          operator === 'changed'
+            ? 'Emails when it changes.'
+            : 'Checks the reading and emails when the limit is crossed.'
+        }
         pausedText="Nothing is checked or sent while paused."
       />
     </div>

@@ -26,6 +26,7 @@ const OPERATORS: Record<AlertOperator, string> = {
   at_or_above: '≥',
   below: '<',
   at_or_below: '≤',
+  changed: 'changes',
 };
 
 export function AlertsPage() {
@@ -166,7 +167,7 @@ export function AlertsPage() {
                     {item.name}
                   </Text>
                   <Text className="text-sm text-slate-500 dark:text-slate-400" numberOfLines={1}>
-                    {item.metric_key} {OPERATORS[item.operator]} {item.threshold.toLocaleString()}
+                    {item.metric_key} {OPERATORS[item.operator]} {item.threshold?.toLocaleString()}
                   </Text>
                 </View>
                 {item.can_edit ? (

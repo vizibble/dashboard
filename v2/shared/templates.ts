@@ -1,6 +1,7 @@
 import { z } from 'zod';
 
 import { descriptionSchema, metricKeySchema, nameSchema } from './common';
+import { recordedOn } from './context';
 import { validateFormula } from './formula';
 
 export const metricDataTypeSchema = z.enum(['number', 'integer', 'string', 'boolean']);
@@ -23,6 +24,8 @@ export const templateParameterSchema = z
     formula: z.string().trim().max(1000).nullable().optional(),
     unit: unitSchema,
     symbol: unitSchema,
+    recorded_on: z.enum(recordedOn).optional(),
+    required: z.boolean().optional(),
   })
   .strict();
 
@@ -36,6 +39,9 @@ const templateParameterRequestSchema = z
     formula: z.string().trim().max(1000).nullable().optional(),
     unit: unitSchema,
     symbol: unitSchema,
+    recorded_on: z.enum(recordedOn).optional(),
+    /** Must be filled in to start a job, or to save a stop or reject. Omitted: as it was. */
+    required: z.boolean().optional(),
   })
   .strict()
   .refine((parameter) => parameter.parameter_id || parameter.key, 'A parameter or parameter key is required');
@@ -67,6 +73,9 @@ export const updateParameterSchema = z
     unit: unitSchema,
     symbol: unitSchema,
     formula: z.string().trim().max(1000).nullable().optional(),
+    uses_list: z.boolean().optional(),
+    starts_job: z.boolean().optional(),
+    filled_by: z.uuid().nullable().optional(),
   })
   .strict();
 
@@ -87,6 +96,34 @@ export const updateTemplateSchema = z
 
 export const replaceTemplateParametersSchema = z.object({ parameters: parametersSchema }).strict();
 
+/** Why these list and job rules can't go together, or undefined when they can. */
+export function contextRulesProblem(rules: {
+  kind: string;
+  data_type: string;
+  recorded_on: string;
+  uses_list: boolean;
+  starts_job: boolean;
+  filled_by: string | null;
+}) {
+  if (
+    rules.kind !== 'context' &&
+    (rules.uses_list || rules.starts_job || rules.filled_by || rules.recorded_on !== 'device')
+  ) {
+    return 'Only details your team fills in can have these rules.';
+  }
+  if (rules.uses_list && rules.data_type !== 'string') {
+    return 'Only text details can use a list.';
+  }
+
+  if (rules.starts_job && rules.recorded_on !== 'device') {
+    return 'Only a job detail can start a new job.';
+  }
+
+  return rules.starts_job && rules.filled_by
+    ? "A detail filled in from a list can't start a new job."
+    : undefined;
+}
+
 /** A custom catalogue entry created by an organisation. */
 export const createParameterSchema = z
   .object({
@@ -99,6 +136,14 @@ export const createParameterSchema = z
     symbol: unitSchema,
     /** A running total (meter, counter): dashboards show its change over a period. */
     is_counter: z.boolean().default(false),
+    /** Filled in on the device (a job detail), or on each stop or reject entry. */
+    recorded_on: z.enum(recordedOn).default('device'),
+    /** Picked from a list the organisation keeps, instead of typed. */
+    uses_list: z.boolean().default(false),
+    /** A new value ends the running job and starts the next. */
+    starts_job: z.boolean().default(false),
+    /** The list parameter whose chosen entry sets this one. */
+    filled_by: z.uuid().nullable().default(null),
   })
   .strict()
   .refine(
@@ -129,7 +174,14 @@ export const createParameterSchema = z
       message: 'Context is text or a number',
       path: ['data_type'],
     },
-  );
+  )
+  .superRefine((value, ctx) => {
+    const problem = contextRulesProblem(value);
+
+    if (problem) {
+      ctx.addIssue({ code: 'custom', message: problem, path: ['kind'] });
+    }
+  });
 
 export type MetricDataType = z.infer<typeof metricDataTypeSchema>;
 export type ParameterKind = z.infer<typeof parameterKindSchema>;
@@ -156,6 +208,10 @@ export const parameterSchema = z.object({
   data_type: metricDataTypeSchema,
   formula: z.string().nullable(),
   is_counter: z.boolean(),
+  recorded_on: z.enum(recordedOn),
+  uses_list: z.boolean(),
+  starts_job: z.boolean(),
+  filled_by: z.string().nullable(),
   is_built_in: z.boolean(),
 });
 
@@ -169,6 +225,8 @@ export const templateParameterResponseSchema = z.object({
   formula: z.string().nullable(),
   unit: z.string().nullable(),
   symbol: z.string().nullable(),
+  recorded_on: z.enum(recordedOn),
+  required: z.boolean(),
 });
 
 export const templateSummarySchema = z.object({

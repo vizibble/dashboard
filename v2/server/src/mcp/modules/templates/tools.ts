@@ -21,14 +21,18 @@ const parameterInput = z
       .describe('number/integer for measurements; boolean for on/off; string for text states.'),
     unit: z.string().trim().max(40).optional().describe('Unit name, e.g. Celsius.'),
     symbol: z.string().trim().max(40).optional().describe('Unit symbol, e.g. °C.'),
+    required: z
+      .boolean()
+      .optional()
+      .describe('Job, stop and reject details only: must be filled in. Leave out to keep as it is.'),
   })
   .strict();
 
 export const listTemplates = defineTool({
   name: 'list_templates',
-  title: 'List machine templates',
+  title: 'List device templates',
   description:
-    'Lists machine templates (the parameter sets machines record) with parameter and machine counts. Use to find a template id before creating a machine.',
+    'Lists device templates (the parameter sets devices record) with parameter and device counts. Use to find a template id before creating a device.',
   input: z.object({ organisation_id: organisationIdInput }).strict(),
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
@@ -42,7 +46,7 @@ export const listTemplates = defineTool({
 export const getTemplate = defineTool({
   name: 'get_template',
   title: 'Template details',
-  description: "Returns a template's parameters (key, label, data type, unit) and how many machines use it.",
+  description: "Returns a template's parameters (key, label, data type, unit) and how many devices use it.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -61,7 +65,7 @@ export const createTemplate = defineTool({
   title: 'Create template',
   access: 'write',
   description:
-    'Creates a machine template with its parameters. Use keys from list_device_metrics (without a machine); create missing ones with create_metric first. Job details are added only if listed: for a machine that makes pieces include operator, item, target, rejected, ideal_rate and counts_per_unit; leave them out for meters and sensors.',
+    'Creates a device template with its parameters. Use keys from list_device_metrics (without a device); create missing ones with create_metric first. Job details are added only if listed: for a device that makes pieces include operator, item, target, rejected, ideal_rate, counts_per_unit, stop_reason (required) and reject_reason; leave them out for meters and sensors.',
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -97,7 +101,7 @@ export const updateTemplate = defineTool({
   title: 'Update template',
   access: 'write',
   description:
-    "Changes a template's name or description, or its running rule. The running rule says when a machine counts as running: run_rule 'changes' (the reading changes, e.g. a counter going up) or 'above' (the reading is above run_threshold), using run_metric_key. Send run_metric_key, run_rule and run_threshold as null to turn it off. off_after_minutes (1 to 1440) is how long without readings before the machine shows as off. Target, ideal rate and counts per unit are context (set_context); rejects come from job cards. None are template settings. OEE and Running timeline widgets need a running rule.",
+    "Changes a template's name or description, or its running rule. The running rule says when a device counts as running: run_rule 'changes' (the reading changes, e.g. a counter going up) or 'above' (the reading is above run_threshold), using run_metric_key. Send run_metric_key, run_rule and run_threshold as null to turn it off. off_after_minutes (1 to 1440) is how long without readings before the device shows as off. Target, ideal rate and counts per unit are context (set_context); rejects come from job cards. None are template settings. OEE and Running timeline widgets need a running rule.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -158,7 +162,7 @@ export const setTemplateParameters = defineTool({
   title: 'Set template parameters',
   access: 'write',
   description:
-    "Replaces a template's full parameter list (include existing parameters you want to keep; get them with get_template). Machines on the template switch to the new configuration; past readings keep their labels.",
+    "Replaces a template's full parameter list (include existing parameters you want to keep; get them with get_template). Devices on the template switch to the new configuration; past readings keep their labels.",
   input: z
     .object({
       organisation_id: organisationIdInput,

@@ -98,13 +98,13 @@ const DECLINE = /^(no|n|cancel|na|nahi|nahin|mat karo|नहीं)[.!।]?$/i;
 const HELP_COMMAND = /^(help|menu|\?|hi|hello|hey|start|namaste|नमस्ते)[.!]?$/i;
 
 const HELP =
-  "I'm *Vera*, Vizibble's assistant. Ask me things like:\n• _What's the temperature on Line 6?_\n• _Which machines are offline?_\n• _Compare Line 5 and Line 6 power today_\n• _Create a location called Warehouse 2_ (I'll ask you to confirm)\n\nSend *UNLINK* to disconnect this number.";
+  "I'm *Vera*, Vizibble's assistant. Ask me things like:\n• _What's the temperature on Line 6?_\n• _Which devices are offline?_\n• _Compare Line 5 and Line 6 power today_\n• _Create a location called Warehouse 2_ (I'll ask you to confirm)\n\nSend *UNLINK* to disconnect this number.";
 
 const NOT_LINKED =
-  "Hi, I'm *Vera*, Vizibble's assistant. This number isn't linked to a Vizibble account yet.\n\nIn Vizibble, open *Integrations → WhatsApp → Connect*, then send me the code shown there (it looks like *LINK ABCD-1234*).";
+  "Hi, I'm *Vera*, Vizibble's assistant. This number isn't linked to a Vizibble account yet.\n\nIn Vizibble, open *My account → WhatsApp → Connect phone*, then send me the code shown there (it looks like *LINK ABCD-1234*).";
 
 const RELINK =
-  'Your WhatsApp is no longer connected to Vizibble. To reconnect, open *Integrations → WhatsApp → Connect* in Vizibble.';
+  'Your WhatsApp is no longer connected to Vizibble. To reconnect, open *My account → WhatsApp → Connect phone* in Vizibble.';
 
 const UNAVAILABLE = "Sorry, I can't answer right now. Please try again in a few minutes.";
 
@@ -332,7 +332,7 @@ export async function handleInboundMessage(
           outgoing = result.reply;
         }
 
-        // Shows what was understood, so a misheard machine or number is noticed.
+        // Shows what was understood, so a misheard device or number is noticed.
         if (voiceId) {
           outgoing = `_I heard: ${input.text}_\n\n${outgoing}`;
         }
@@ -365,7 +365,7 @@ async function linkAccount(
 
   if (failures >= MAX_FAILED_LINKS) {
     await reply(
-      'Too many incorrect codes from this number. Please wait an hour, then create a new code in Vizibble under *Integrations → WhatsApp*.',
+      'Too many incorrect codes from this number. Please wait an hour, then create a new code in Vizibble under *My account → WhatsApp*.',
     );
     await setEventStatus(job.eventId, 'ignored', 'link locked');
 
@@ -390,7 +390,7 @@ async function linkAccount(
     await reply(
       `You're connected, ${me.user.name.split(' ')[0]}! I'm *Vera*, Vizibble's assistant.` +
         (organisation ? ` I'll answer about *${organisation.name}*.` : '') +
-        `\n\nTry: _What is the current temperature of Line 6?_ or _Which machines are offline?_\nSend *UNLINK* any time to disconnect.`,
+        `\n\nTry: _What is the current temperature of Line 6?_ or _Which devices are offline?_\nSend *UNLINK* any time to disconnect.`,
     );
     await deps.redis.del(failuresKey, `ai:notlinked:${phoneKey}`);
     await setEventStatus(job.eventId, 'processed');
@@ -398,7 +398,7 @@ async function linkAccount(
     if (error instanceof VizibbleApiError && error.code === 'invalid_request') {
       await deps.redis.multi().incr(failuresKey).expire(failuresKey, FAILED_LINK_WINDOW_SECONDS).exec();
       await reply(
-        'That code is invalid or has expired. Generate a new one in Vizibble under *Integrations → WhatsApp*.',
+        'That code is invalid or has expired. Generate a new one in Vizibble under *My account → WhatsApp*.',
       );
       await setEventStatus(job.eventId, 'processed');
 

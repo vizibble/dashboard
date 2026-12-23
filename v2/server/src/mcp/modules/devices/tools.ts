@@ -52,9 +52,9 @@ const listDevicesWithLocations = async (
 
 export const listDevices = defineTool({
   name: 'list_devices',
-  title: 'List machines',
+  title: 'List devices',
   description:
-    'Lists machines with their location, template and connectivity (online/offline/never, from the last time data arrived). Filter by `search` (name contains), `location_id` (includes sub-locations) or `status`. Use to turn a machine or sensor the user names into a machine id.',
+    'Lists devices with their location, template and connectivity (online/offline/never, from the last time data arrived). Filter by `search` (name contains), `location_id` (includes sub-locations) or `status`. Use to turn a device or sensor the user names into a device id.',
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -78,13 +78,13 @@ export const listDevices = defineTool({
 
 export const listDeviceMetrics = defineTool({
   name: 'list_device_metrics',
-  title: 'Machine metrics',
+  title: 'Device metrics',
   description:
-    "Lists the metrics (parameters) a machine records: key, label, unit and data type. Text and on/off metrics can't be averaged. Omit `device_id` to list the organisation's whole metric catalogue instead, to check units or reuse an existing metric.",
+    "Lists the metrics (parameters) a device records: key, label, unit and data type. Text and on/off metrics can't be averaged. Omit `device_id` to list the organisation's whole metric catalogue instead, to check units or reuse an existing metric.",
   input: z
     .object({
       organisation_id: organisationIdInput,
-      device_id: idInput('Machine').optional(),
+      device_id: idInput('Device').optional(),
     })
     .strict(),
   async run(input, ctx) {
@@ -126,7 +126,7 @@ export const createMetric = defineTool({
   title: 'Add a metric',
   access: 'write',
   description:
-    "Adds a custom metric to the organisation's catalogue (a measurement the built-in list doesn't have), so templates can use it. Check list_device_metrics (without a machine) first and reuse an existing metric when one fits. The key is permanent and starts with a letter.",
+    "Adds a custom metric to the organisation's catalogue (a measurement the built-in list doesn't have), so templates can use it. Check list_device_metrics (without a device) first and reuse an existing metric when one fits. The key is permanent and starts with a letter.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -136,7 +136,7 @@ export const createMetric = defineTool({
         .enum(['reading', 'context'])
         .default('reading')
         .describe(
-          "'reading': sent by the machine. 'context': holds until changed, like operator or mould (text or number).",
+          "'reading': sent by the device. 'context': holds until changed, like operator or mould (text or number).",
         ),
       data_type: z.enum(metricDataTypes).default('number'),
       unit: z.string().trim().max(40).optional().describe('e.g. Celsius.'),
@@ -147,6 +147,10 @@ export const createMetric = defineTool({
         .describe(
           'True for a running total that only goes up, like an energy meter (kWh) or a stroke counter.',
         ),
+      uses_list: z
+        .boolean()
+        .default(false)
+        .describe('Text context only: picked from a list kept on the Shifts and lists page, not typed.'),
     })
     .strict(),
   describe(input) {
@@ -163,6 +167,7 @@ export const createMetric = defineTool({
       unit: input.unit ?? null,
       symbol: input.symbol ?? null,
       is_counter: input.is_counter,
+      uses_list: input.uses_list,
     });
 
     return { created: { key: metric.key, label: metric.label } };
@@ -171,10 +176,10 @@ export const createMetric = defineTool({
 
 export const createDevice = defineTool({
   name: 'create_device',
-  title: 'Register machine',
+  title: 'Register device',
   access: 'write',
   description:
-    'Registers a new machine in a location using a template. Its key for sending data is made on its page in the Vizibble website (New key).',
+    'Registers a new device in a location using a template. Its key for sending data is made on its page in the Vizibble website (New key).',
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -191,7 +196,7 @@ export const createDevice = defineTool({
       nameOf('location', ctx, organisationId, input.location_id),
     ]);
 
-    return `Register machine "${input.name}" (template "${template}") in "${location}".`;
+    return `Register device "${input.name}" (template "${template}") in "${location}".`;
   },
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
@@ -208,21 +213,21 @@ export const createDevice = defineTool({
         name: device.name,
         template: device.template_name,
       },
-      next_step: 'Open the machine in Vizibble and choose New key, then enter that key on the machine.',
+      next_step: 'Open the device in Vizibble and choose New key, then enter that key on the device.',
     };
   },
 });
 
 export const updateDevice = defineTool({
   name: 'update_device',
-  title: 'Update machine',
+  title: 'Update device',
   access: 'write',
   description:
-    'Renames a machine, moves it to another location, or switches its template. Pass only what changes.',
+    'Renames a device, moves it to another location, or switches its template. Pass only what changes.',
   input: z
     .object({
       organisation_id: organisationIdInput,
-      device_id: idInput('Machine'),
+      device_id: idInput('Device'),
       name: nameInput.optional(),
       location_id: z.uuid().optional(),
       template_id: z.uuid().optional(),
@@ -248,7 +253,7 @@ export const updateDevice = defineTool({
       );
     }
 
-    return `Update machine "${await nameOf('device', ctx, organisationId, input.device_id)}": ${changes.join(', ')}.`;
+    return `Update device "${await nameOf('device', ctx, organisationId, input.device_id)}": ${changes.join(', ')}.`;
   },
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
@@ -277,9 +282,9 @@ const hoursSince = (date: Date | null, now: number) =>
 
 const deviceHealth = defineTool({
   name: 'device_health',
-  title: 'Machine health',
+  title: 'Device health',
   description:
-    "Which machines are offline, have never sent data, or are online but stale, and for how long. Use for 'what's down', 'which sensors stopped reporting' or a morning check. Hours are measured from the last reading received.",
+    "Which devices are offline, have never sent data, or are online but stale, and for how long. Use for 'what's down', 'which sensors stopped reporting' or a morning check. Hours are measured from the last reading received.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -289,7 +294,7 @@ const deviceHealth = defineTool({
         .min(0.1)
         .max(720)
         .default(24)
-        .describe('A machine that is still marked online but has sent nothing for this long is stale.'),
+        .describe('A device that is still marked online but has sent nothing for this long is stale.'),
     })
     .strict(),
   async run(input, ctx) {

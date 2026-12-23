@@ -1,3 +1,4 @@
+import { DetailRulesFields } from '@/app/pages/templates/shared/components/detail-rules-fields';
 import { useCustomParameterForm } from '@/app/pages/templates/shared/hooks/use-custom-parameter-form';
 import { DATA_TYPE_LABELS, DATA_TYPES } from '@/app/pages/templates/shared/lib/parameters';
 import type { TemplateParameterInput } from '@/app/pages/templates/shared/types';
@@ -63,6 +64,9 @@ export function CustomParameterDialog({
     setDataType,
     isCounter,
     setCounter,
+    rules,
+    setRules,
+    catalogue,
     formula,
     setFormula,
     error,
@@ -141,7 +145,7 @@ export function CustomParameterDialog({
                   <SelectValue />
                 </SelectTrigger>
                 <SelectContent>
-                  <SelectItem value="reading">Sent by the machine</SelectItem>
+                  <SelectItem value="reading">Sent by the device</SelectItem>
                   <SelectItem value="context">Filled in by your team</SelectItem>
                   <SelectItem value="calculated">Calculated from a formula</SelectItem>
                 </SelectContent>
@@ -204,6 +208,16 @@ export function CustomParameterDialog({
             >
               Keeps adding up, like an energy meter or piece counter
             </CheckboxField>
+          )}
+
+          {kind === 'context' && (
+            <DetailRulesFields
+              dataType={dataType}
+              rules={rules}
+              onChange={setRules}
+              catalogue={catalogue}
+              disabled={isPending}
+            />
           )}
 
           <FieldError>{error}</FieldError>

@@ -36,7 +36,7 @@ export function WidgetPreview({ values, preview: result }: WidgetPreviewProps) {
             result={result}
             isLoading={false}
             isError={false}
-            noActivity="Shows your machines' own data once added."
+            noActivity="Shows your devices' own data once added."
           />
         </WidgetFrame>
       </div>

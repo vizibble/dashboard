@@ -13,6 +13,7 @@ export {
   alertDetailSchema,
   alertEventSchema,
   alertFrequencies,
+  alertLimitOperators,
   alertOperators,
   alertSummarySchema,
   defaultCalculation,
@@ -45,13 +46,7 @@ export {
   scopedDeviceListSchema,
 } from '@vizibble/shared/integrations';
 
-export {
-  activitySchema,
-  stopReasonSchema,
-  stopSchema,
-  type Activity,
-  type CreateStopInput,
-} from '@vizibble/shared/activity';
+export { activitySchema, stopSchema, type Activity, type CreateStopInput } from '@vizibble/shared/activity';
 
 export { deviceContextSchema, type SetContextInput } from '@vizibble/shared/context';
 

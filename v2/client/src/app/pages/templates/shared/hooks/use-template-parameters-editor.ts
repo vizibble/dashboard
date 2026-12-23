@@ -46,7 +46,7 @@ export function useTemplateParametersEditor(templateId: string | undefined, onSa
       let description: string | undefined;
 
       if (template.device_count > 0) {
-        description = `${pluralise(template.device_count, 'machine uses', 'machines use')} these fields now.`;
+        description = `${pluralise(template.device_count, 'device uses', 'devices use')} these fields now.`;
       }
       toast({ variant: 'success', title: 'Fields saved', description });
     } catch (cause: unknown) {

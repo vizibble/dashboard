@@ -64,8 +64,8 @@ const TemplateDetailPage = lazy(() =>
   import('@/app/pages/templates/detail/page').then((m) => ({ default: m.TemplateDetailPage })),
 );
 
-const ProductionSetupPage = lazy(() =>
-  import('@/app/pages/production-setup/page').then((m) => ({ default: m.ProductionSetupPage })),
+const ShiftsAndListsPage = lazy(() =>
+  import('@/app/pages/shifts-and-lists/page').then((m) => ({ default: m.ShiftsAndListsPage })),
 );
 
 const JobCardsPage = lazy(() =>
@@ -94,20 +94,12 @@ const SettingsLayout = lazy(() =>
   import('@/app/pages/settings/layout').then((m) => ({ default: m.SettingsLayout })),
 );
 
-const ProfileSettingsPage = lazy(() =>
-  import('@/app/pages/settings/profile/page').then((m) => ({ default: m.ProfileSettingsPage })),
+const AccountPage = lazy(() =>
+  import('@/app/pages/settings/account/page').then((m) => ({ default: m.AccountPage })),
 );
 
-const OrganisationSettingsPage = lazy(() =>
-  import('@/app/pages/settings/organisation/page').then((m) => ({ default: m.OrganisationSettingsPage })),
-);
-
-const IntegrationsPage = lazy(() =>
-  import('@/app/pages/integrations/page').then((m) => ({ default: m.IntegrationsPage })),
-);
-
-const MembersPage = lazy(() =>
-  import('@/app/pages/(organisation)/members/page').then((m) => ({ default: m.MembersPage })),
+const OrganisationPage = lazy(() =>
+  import('@/app/pages/settings/organisation/page').then((m) => ({ default: m.OrganisationPage })),
 );
 
 const queryClient = new QueryClient({
@@ -187,7 +179,8 @@ export function App() {
                     </Route>
 
                     <Route element={<RequirePermission permissions={{ production: ['read'] }} />}>
-                      <Route path="production-setup" element={<ProductionSetupPage />} />
+                      <Route path="shifts-and-lists" element={<ShiftsAndListsPage />} />
+                      <Route path="production-setup" element={<Navigate to="/shifts-and-lists" replace />} />
                     </Route>
 
                     {/* Reports, alerts */}
@@ -205,16 +198,17 @@ export function App() {
 
                     {/* Settings */}
                     <Route path="settings" element={<SettingsLayout />}>
-                      <Route index element={<Navigate to="profile" replace />} />
-                      <Route path="profile" element={<ProfileSettingsPage />} />
+                      <Route index element={<Navigate to="account" replace />} />
+                      <Route path="account" element={<AccountPage />} />
+                      <Route path="profile" element={<Navigate to="/settings/account" replace />} />
                       <Route path="general" element={<Navigate to="/settings/organisation" replace />} />
-                      <Route path="shifts" element={<Navigate to="/production-setup" replace />} />
-                      <Route path="integrations" element={<IntegrationsPage />} />
-                      <Route path="members" element={<MembersPage />} />
-                      <Route path="stop-reasons" element={<Navigate to="/production-setup" replace />} />
+                      <Route path="shifts" element={<Navigate to="/shifts-and-lists" replace />} />
+                      <Route path="integrations" element={<Navigate to="/settings/account" replace />} />
+                      <Route path="members" element={<Navigate to="/settings/organisation" replace />} />
+                      <Route path="stop-reasons" element={<Navigate to="/shifts-and-lists" replace />} />
                       <Route path="context-keys" element={<Navigate to="/templates" replace />} />
                       <Route element={<RequirePermission permissions={{ settings: ['read'] }} />}>
-                        <Route path="organisation" element={<OrganisationSettingsPage />} />
+                        <Route path="organisation" element={<OrganisationPage />} />
                       </Route>
                     </Route>
                   </Route>

@@ -19,19 +19,19 @@ export const WIDGET_TYPE_LABELS: Record<WidgetType, { label: string; description
   },
   donut: {
     label: 'Donut',
-    description: "Each machine's share of the total",
+    description: "Each device's share of the total",
   },
   state: {
     label: 'Status timeline',
-    description: 'Track machine states and status changes over time',
+    description: 'Track device states and status changes over time',
   },
   table: {
     label: 'Table',
     description: 'View individual readings in a table',
   },
   status: {
-    label: 'Machine status',
-    description: 'Which machines are running, idle or off, and since when',
+    label: 'Device status',
+    description: 'Which devices are running, idle or off, and since when',
   },
   oee: {
     label: 'OEE',
@@ -43,7 +43,7 @@ export const WIDGET_TYPE_LABELS: Record<WidgetType, { label: string; description
   },
   losses: {
     label: 'Top losses',
-    description: 'Why machines stood idle and pieces were rejected, biggest first',
+    description: 'Why devices stood idle and pieces were rejected, biggest first',
   },
   breakdown: {
     label: 'By operator / item',

@@ -16,12 +16,12 @@ const DAY = 86_400_000;
 
 async function deviceOf(req: Request) {
   const found = await findDeviceRowQuery(
-    uuidParam(req.params.deviceId, 'machine id'),
+    uuidParam(req.params.deviceId, 'device id'),
     currentOrganisationId(req),
   );
 
   if (!found) {
-    throw new ApiError(404, 'Machine not found.');
+    throw new ApiError(404, 'Device not found.');
   }
 
   return found;
@@ -39,8 +39,10 @@ export async function getDeviceContextController(req: Request, res: Response) {
 
   const to = query.to ? new Date(query.to) : new Date(now.getTime() + 30 * DAY);
 
-  const [keys, inForce, changes] = await Promise.all([
+  const [keys, stop, reject, inForce, changes] = await Promise.all([
     listDeviceContextKeysQuery(found.templateId),
+    listDeviceContextKeysQuery(found.templateId, 'stop'),
+    listDeviceContextKeysQuery(found.templateId, 'reject'),
     listContextAtQuery(found.id, new Date(now.getTime() + 1)),
     listContextChangesQuery(found.id, from, to),
   ]);
@@ -54,15 +56,14 @@ export async function getDeviceContextController(req: Request, res: Response) {
         const row = byDefinition.get(key.id);
 
         return {
-          id: key.id,
-          key: key.key,
-          label: key.label,
-          data_type: key.data_type,
+          ...key,
           value: row ? (row.value_text ?? row.value_number) : null,
           since: row?.at ?? null,
         };
       }),
       changes: changes.map(toContextChange),
+      stop,
+      reject,
     },
     200,
     deviceContextSchema,
@@ -83,7 +84,7 @@ export async function setDeviceContextController(req: Request, res: Response) {
   );
 
   if (skipped.length > 0) {
-    throw new ApiError(400, `Not context keys of this machine's template: ${skipped.join(', ')}.`);
+    throw new ApiError(400, `Not context keys of this device's template: ${skipped.join(', ')}.`);
   }
 
   return getDeviceContextController(req, res);

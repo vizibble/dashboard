@@ -43,7 +43,7 @@ export async function executeTool(
       increment('tool.result_too_large');
       throw new ToolError(
         'result_too_large',
-        'Too much data for one answer. Narrow the period, machines or metrics.',
+        'Too much data for one answer. Narrow the period, devices or metrics.',
         {
           max_characters: MAX_RESULT_CHARACTERS,
           suggestion: 'Use a shorter range or narrower device/metric scope.',
