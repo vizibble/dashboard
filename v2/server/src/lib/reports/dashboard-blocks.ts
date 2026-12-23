@@ -14,10 +14,10 @@ type ChartAggregation = (typeof chartAggregations)[number];
 type SummaryAggregation = (typeof summaryAggregations)[number];
 type ChartBlock = Extract<ReportBlock, { type: 'chart' }>;
 
-const CHART_TYPES = new Set(['line', 'area', 'bar']);
+const CHART_TYPES = new Set(['line', 'bar']);
 
 /** Widgets that have no single-number or series form in an email. */
-const SKIPPED_TYPES = new Set(['map', 'oee', 'activity', 'state']);
+const SKIPPED_TYPES = new Set(['oee', 'losses', 'activity', 'state']);
 
 const isChartAggregation = (value: string | null): value is ChartAggregation =>
   chartAggregations.includes(value as ChartAggregation);
@@ -30,7 +30,7 @@ export async function dashboardBlocks(organisationId: string, dashboardId: strin
   const dashboard = await findOrganisationDashboardQuery(dashboardId, organisationId);
 
   if (!dashboard) {
-    throw new ApiError(400, 'Choose a dashboard of this organisation');
+    throw new ApiError(400, 'Choose a dashboard of this organisation.');
   }
   const widgets = await listWidgetsQuery(dashboard.id, organisationId);
 
@@ -39,7 +39,6 @@ export async function dashboardBlocks(organisationId: string, dashboardId: strin
       device_id: dashboard.deviceId,
       location_id: dashboard.locationId,
       template_id: dashboard.templateId,
-      include_child_locations: true,
     },
   ].filter((source) => source.device_id || source.location_id || source.template_id);
 
@@ -60,7 +59,6 @@ export async function dashboardBlocks(organisationId: string, dashboardId: strin
             device_id: source.deviceId,
             location_id: source.locationId,
             template_id: source.templateId,
-            include_child_locations: source.includeChildLocations,
           }))
         : dashboardSources;
 
@@ -68,6 +66,10 @@ export async function dashboardBlocks(organisationId: string, dashboardId: strin
 
     if (widget.type === 'breakdown') {
       blocks.push({ id: widget.id, type: 'breakdown', title, sources });
+      continue;
+    }
+    if (widget.type === 'status') {
+      blocks.push({ id: widget.id, type: 'device_status', title, show_devices: true, sources });
       continue;
     }
     if (CHART_TYPES.has(widget.type)) {
@@ -79,7 +81,7 @@ export async function dashboardBlocks(organisationId: string, dashboardId: strin
         metric_key: widget.metricKey,
         aggregation: isChartAggregation(widget.aggregation) ? widget.aggregation : 'avg',
         bucket_size: widget.bucketSize as ChartBlock['bucket_size'],
-        split_by_device: widget.splitByDevice,
+        split_by_device: widget.groupBy === 'device',
         color: widget.color,
         show_data_table: false,
         decimals: widget.decimals,
@@ -92,7 +94,7 @@ export async function dashboardBlocks(organisationId: string, dashboardId: strin
       metric_key: widget.metricKey,
       aggregation: isSummaryAggregation(widget.aggregation) ? widget.aggregation : 'latest',
       decimals: widget.decimals,
-      compare_previous: widget.comparePrevious,
+      compare_previous: widget.compareTo === 'previous_period',
     };
 
     blocks.push(

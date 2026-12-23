@@ -3,6 +3,7 @@ import type { ReportMetricItem } from '@vizibble/shared/reports';
 import mjml2html from 'mjml';
 import sanitizeHtml from 'sanitize-html';
 
+import { logger } from '@/lib/core/logger';
 import {
   cardSection,
   EMAIL_COLOR,
@@ -457,16 +458,29 @@ function renderBreakdown(block: Extract<IdentifiedBlock, { type: 'breakdown' }>,
 
     const scrapped = group.rows.some((row) => row.rejected > 0);
 
-    const headers = [group.label, ...(counted ? ['Made'] : []), ...(scrapped ? ['Rejected'] : []), 'Hours'];
+    const headers = [group.label];
 
-    const rows = group.rows
-      .slice(0, 20)
-      .map((row) => [
-        row.value,
-        ...(counted ? [number(Math.round(row.produced ?? 0))] : []),
-        ...(scrapped ? [number(row.rejected)] : []),
-        number(row.running / 3600),
-      ]);
+    if (counted) {
+      headers.push('Made');
+    }
+    if (scrapped) {
+      headers.push('Rejected');
+    }
+    headers.push('Hours');
+
+    const rows = group.rows.slice(0, 20).map((row) => {
+      const cells = [row.value];
+
+      if (counted) {
+        cells.push(number(Math.round(row.produced ?? 0)));
+      }
+      if (scrapped) {
+        cells.push(number(row.rejected));
+      }
+      cells.push(number(row.running / 3600));
+
+      return cells;
+    });
 
     return { headers, rows };
   });
@@ -614,10 +628,9 @@ export async function renderReportEmail(input: ReportEmailInput): Promise<{ html
   const { html, errors } = await mjml2html(document, { validationLevel: 'soft', keepComments: false });
 
   if (errors.length > 0) {
-    console.warn(
-      '[reports] MJML warnings',
-      errors.map((error) => error.formattedMessage),
-    );
+    logger.warn('Report email has MJML warnings', {
+      warnings: errors.map((error) => error.formattedMessage),
+    });
   }
 
   const text = [

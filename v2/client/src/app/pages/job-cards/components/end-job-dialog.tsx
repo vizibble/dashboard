@@ -1,4 +1,3 @@
-import { oeeContextKeys } from '@vizibble/shared/context';
 import type { JobCard } from '@vizibble/shared/job-cards';
 import { useState } from 'react';
 
@@ -6,7 +5,13 @@ import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { RejectFields } from '@/app/pages/job-cards/components/reject-fields';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
 import { useFetchDeviceContext } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
-import { formatCount, operatorsOf, rejectedTotal } from '@/app/pages/job-cards/shared/lib/job';
+import {
+  formatCount,
+  machineRejects,
+  operatorsOf,
+  rejectedTotal,
+} from '@/app/pages/job-cards/shared/lib/job';
+import { takesRejects } from '@/app/pages/job-cards/shared/lib/job-fields';
 import { ConfirmDialog } from '@/app/shared/components/feedback/confirm-dialog';
 import { DateTimeField } from '@/app/shared/components/forms/date-time-field';
 import { toast } from '@/app/shared/hooks/use-toast';
@@ -27,7 +32,7 @@ export function EndJobDialog({
 
   const { data: context } = useFetchDeviceContext(organisation.id, card.device_id);
 
-  const takesRejects = context?.current.some((field) => field.key === oeeContextKeys.rejected);
+  const rejects = takesRejects(context?.current ?? []);
 
   const [quantity, setQuantity] = useState('');
 
@@ -80,11 +85,15 @@ export function EndJobDialog({
       onClose={onClose}
       onConfirm={() => void end()}
       title={`End job on ${card.device_name}`}
-      description={takesRejects ? `Rejected so far: ${formatCount(rejectedTotal(card))}` : ''}
+      description={
+        rejects
+          ? `Rejected so far: ${formatCount(rejectedTotal(card))}${machineRejects(card) > 0 ? '. The machine counted these; anything entered here says why.' : ''}`
+          : ''
+      }
       confirmLabel="End job"
       isPending={update.isPending || addReject.isPending}
     >
-      {takesRejects && (
+      {rejects && (
         <RejectFields
           operators={operators}
           operator={operator}

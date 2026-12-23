@@ -1,3 +1,5 @@
+import { logger } from '@/lib/core/logger';
+
 function getEnv(key: string): string {
   const value = process.env[key];
 
@@ -92,8 +94,8 @@ function getAiIntegrations() {
   const serviceToken = getOptional('VERA_SERVICE_TOKEN');
 
   if (!serviceToken || serviceToken.length < 32) {
-    console.warn(
-      '[ai] AI_INTEGRATIONS_ENABLED is true but VERA_SERVICE_TOKEN is missing or shorter than 32 characters; AI integrations are off',
+    logger.warn(
+      'AI_INTEGRATIONS_ENABLED is true but VERA_SERVICE_TOKEN is missing or shorter than 32 characters; AI integrations are off',
     );
 
     return aiDisabled('VERA_SERVICE_TOKEN is missing or too short');
@@ -102,8 +104,8 @@ function getAiIntegrations() {
   const encryptionKey = getOptional('AI_ENCRYPTION_KEY');
 
   if (!encryptionKey || Buffer.from(encryptionKey, 'base64').length !== 32) {
-    console.warn(
-      '[ai] AI_INTEGRATIONS_ENABLED is true but AI_ENCRYPTION_KEY is missing or invalid; AI integrations are off',
+    logger.warn(
+      'AI_INTEGRATIONS_ENABLED is true but AI_ENCRYPTION_KEY is missing or invalid; AI integrations are off',
     );
 
     return aiDisabled('AI_ENCRYPTION_KEY is missing or invalid');
@@ -112,7 +114,7 @@ function getAiIntegrations() {
   const mcpUrl = getOptional('VERA_MCP_URL');
 
   if (!mcpUrl) {
-    console.warn('[ai] AI_INTEGRATIONS_ENABLED is true but VERA_MCP_URL is missing; AI integrations are off');
+    logger.warn('AI_INTEGRATIONS_ENABLED is true but VERA_MCP_URL is missing; AI integrations are off');
 
     return aiDisabled('VERA_MCP_URL is missing');
   }
@@ -141,7 +143,7 @@ function getAiIntegrations() {
         };
 
   if (whatsappRequested && !whatsapp.enabled) {
-    console.warn(`[ai] WhatsApp is off: ${whatsapp.reason}`);
+    logger.warn(`WhatsApp is off: ${whatsapp.reason}`);
   }
 
   return {

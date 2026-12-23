@@ -3,9 +3,11 @@ import type { JobCard } from '@vizibble/shared/job-cards';
 import { useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { JobTimes } from '@/app/pages/job-cards/components/job-times';
 import { PickField } from '@/app/pages/job-cards/components/pick-field';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
 import { formatCount, namesDuring, rejectedTotal } from '@/app/pages/job-cards/shared/lib/job';
+import { isEntered } from '@/app/pages/job-cards/shared/lib/job-fields';
 import { useFetchPickLists } from '@/app/pages/production-setup/shared/hooks/use-lists';
 import { ConfirmDialog } from '@/app/shared/components/feedback/confirm-dialog';
 import { Indicator } from '@/app/shared/components/layout/page-header';
@@ -141,9 +143,12 @@ export function JobCardItem({
           <details>
             <summary className="cursor-pointer text-sm font-medium">Correct job details</summary>
             <div className="grid gap-4 pt-3">
+              {canEdit && (
+                <JobTimes key={`${card.started_at.getTime()}-${card.ended_at?.getTime()}`} card={card} />
+              )}
               {card.values
                 // The machine's total; editing it here would count rejects twice.
-                .filter((value) => value.key !== 'rejected')
+                .filter(isEntered)
                 .map((value) => (
                   <ValueField
                     key={`${value.key}:${value.value ?? ''}`}

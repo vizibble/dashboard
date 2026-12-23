@@ -4,6 +4,7 @@ import { createHash, timingSafeEqual } from 'node:crypto';
 import { AI_READ_SCOPE, AI_WRITE_SCOPE } from '@/lib/auth/auth';
 import { env } from '@/lib/config/env';
 import { ApiError } from '@/lib/core/http';
+import { logger } from '@/lib/core/logger';
 import {
   findClientConsentQuery,
   findLiveGrantByTokenHashQuery,
@@ -45,14 +46,14 @@ export function requireIntegrationService(req: Request, _res: Response, next: Ne
   const config = env.AI_INTEGRATIONS;
 
   if (!config.enabled) {
-    throw new ApiError(404, 'Not found');
+    throw new ApiError(404, 'Not found.');
   }
   const header = req.get('authorization') ?? '';
 
   const token = header.startsWith('Bearer ') ? header.slice(7).trim() : '';
 
   if (!token || !sameSecret(token, config.serviceToken)) {
-    throw new ApiError(401, 'Invalid service credential');
+    throw new ApiError(401, 'Invalid service credential.');
   }
   next();
 }
@@ -72,12 +73,12 @@ export async function requireIntegrationUser(req: Request, _res: Response, next:
     const clientId = req.get('x-vizibble-client');
 
     if (!userId || !clientId) {
-      throw new ApiError(401, 'Delegation headers are incomplete');
+      throw new ApiError(401, 'Delegation headers are incomplete.');
     }
     const consent = await findClientConsentQuery(userId, clientId, AI_READ_SCOPE);
 
     if (!consent) {
-      throw new ApiError(401, 'The AI connection has been revoked');
+      throw new ApiError(401, 'The AI connection has been revoked.');
     }
     req.integration = {
       kind,
@@ -94,12 +95,12 @@ export async function requireIntegrationUser(req: Request, _res: Response, next:
     const token = req.get('x-vizibble-grant');
 
     if (!token || token.length > 200) {
-      throw new ApiError(401, 'Delegation headers are incomplete');
+      throw new ApiError(401, 'Delegation headers are incomplete.');
     }
     const grant = await findLiveGrantByTokenHashQuery(sha256(token));
 
     if (!grant) {
-      throw new ApiError(401, 'The linked account has been disconnected');
+      throw new ApiError(401, 'The linked account has been disconnected.');
     }
     req.integration = {
       kind,
@@ -110,20 +111,20 @@ export async function requireIntegrationUser(req: Request, _res: Response, next:
     };
     req.userId = await verifiedUserId(grant.userId);
     void touchGrantQuery(grant.id).catch((error: unknown) =>
-      console.error('Failed to record grant use', error),
+      logger.error('Failed to record grant use', { error }),
     );
 
     return next();
   }
 
-  throw new ApiError(401, 'A user delegation is required');
+  throw new ApiError(401, 'A user delegation is required.');
 }
 
 async function verifiedUserId(userId: string) {
   const found = await findVerifiedUserQuery(userId);
 
   if (!found) {
-    throw new ApiError(401, 'The user account is not available');
+    throw new ApiError(401, 'The user account is not available.');
   }
 
   return found.id;
@@ -178,7 +179,7 @@ export function auditIntegrationCall(req: Request, res: Response, next: NextFunc
       errorMessage: null,
       durationMs: Math.round(performance.now() - started),
       resultBytes: Number.isFinite(length) ? length : null,
-    }).catch((error: unknown) => console.error('Failed to record AI audit row', error));
+    }).catch((error: unknown) => logger.error('Failed to record AI audit row', { error }));
   });
   next();
 }

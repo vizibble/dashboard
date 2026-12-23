@@ -1,7 +1,6 @@
 import { useCallback, useState } from 'react';
 
 import {
-  areaGradient,
   CHART_FONT,
   CHART_MOTION,
   chartGridLine,
@@ -62,8 +61,6 @@ export function TimeSeriesWidget({ presentation, result }: WidgetViewProps) {
       const { series, range, metric } = result;
 
       const isBar = type === 'bar';
-
-      const isArea = type === 'area';
 
       const hasMultipleSeries = series.length > 1;
 
@@ -260,10 +257,6 @@ export function TimeSeriesWidget({ presentation, result }: WidgetViewProps) {
 
             data: item.points.map((point) => [point.t.getTime(), point.value]),
           };
-
-          if (isArea) {
-            chartSeries.areaStyle = areaGradient(seriesColor);
-          }
 
           // Render threshold lines only once to avoid duplication.
           if (index === 0 && thresholds.length > 0) {

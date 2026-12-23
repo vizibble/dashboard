@@ -13,6 +13,7 @@ import {
   updateAlertController,
 } from '@/controllers/alerts.controllers';
 import { requirePermission } from '@/lib/auth/permissions';
+import { emailSendLimit } from '@/middleware/rate-limit';
 import { requireOrganisationMember } from '@/middleware/require-organisation-member';
 import { requireUser } from '@/middleware/require-user';
 
@@ -47,7 +48,7 @@ alertsRouter
 alertsRouter
   .route(routes.alerts.test)
   .all(...member)
-  .post(requirePermission({ alert: ['update'], telemetry: ['read'] }), testAlertController);
+  .post(requirePermission({ alert: ['update'], telemetry: ['read'] }), emailSendLimit, testAlertController);
 
 alertsRouter
   .route(routes.alerts.events)

@@ -1,6 +1,8 @@
 import type { Request, Response } from 'express';
 import { z } from 'zod';
 
+import { logger } from '@/lib/core/logger';
+
 /** An error with an HTTP status; the error handler sends its message to the client. */
 export class ApiError extends Error {
   constructor(
@@ -53,8 +55,8 @@ export function sendData(res: Response, value: unknown, status: number, schema: 
   const result = schema.safeParse(data);
 
   if (!result.success) {
-    console.error('Response violates API contract', result.error.issues);
-    throw new ApiError(500, 'The server produced an invalid response');
+    logger.error('Response violates the API contract', { issues: result.error.issues });
+    throw new ApiError(500, 'Something went wrong on our side. Please try again.');
   }
 
   return res.status(status).json({ data: result.data });
@@ -74,7 +76,7 @@ export function uuidParam(value: string | string[] | undefined, name: string): s
   const result = z.uuid().safeParse(typeof value === 'string' ? value : undefined);
 
   if (!result.success) {
-    throw new ApiError(400, `Invalid ${name}`);
+    throw new ApiError(400, `Invalid ${name}.`);
   }
 
   return result.data;
@@ -82,13 +84,13 @@ export function uuidParam(value: string | string[] | undefined, name: string): s
 
 export function textParam(value: string | string[] | undefined, name: string): string {
   if (typeof value !== 'string') {
-    throw new ApiError(400, `Invalid ${name}`);
+    throw new ApiError(400, `Invalid ${name}.`);
   }
 
   const trimmed = value.trim();
 
   if (!trimmed || trimmed.length > 255) {
-    throw new ApiError(400, `Invalid ${name}`);
+    throw new ApiError(400, `Invalid ${name}.`);
   }
 
   return trimmed;
@@ -96,4 +98,13 @@ export function textParam(value: string | string[] | undefined, name: string): s
 
 export function body(req: Request): unknown {
   return req.body;
+}
+
+/** True when Postgres rejected a duplicate value. Drizzle wraps the error, so check the cause too. */
+export function isUniqueViolation(error: unknown): boolean {
+  if (typeof error !== 'object' || error === null) {
+    return false;
+  }
+
+  return ('code' in error && error.code === '23505') || ('cause' in error && isUniqueViolation(error.cause));
 }

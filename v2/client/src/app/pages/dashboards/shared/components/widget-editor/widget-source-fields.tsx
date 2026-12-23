@@ -143,7 +143,7 @@ export function WidgetSourceFields({
           <FieldLabel htmlFor="widget-location">Location</FieldLabel>
           <Select
             value={sources[0]?.location_id ?? ''}
-            onValueChange={(value) => set('sources', [{ location_id: value, include_child_locations: true }])}
+            onValueChange={(value) => set('sources', [{ location_id: value }])}
           >
             <SelectTrigger id="widget-location" className="w-full">
               <SelectValue placeholder="Select a location" />

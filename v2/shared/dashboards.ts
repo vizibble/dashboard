@@ -38,24 +38,16 @@ export const bucketSizes = ['auto', '1m', '5m', '15m', '1h', '6h', '1d', '1w'] a
 
 export const widgetTypes = [
   'kpi',
-  'stat',
-  'line',
-  'area',
-  'bar',
   'gauge',
-  'radial',
-  'thermometer',
-  'level',
-  'battery',
-  'linear',
-  'compass',
   'donut',
-  'indicator',
+  'line',
+  'bar',
   'state',
   'table',
-  'map',
-  'oee',
+  'status',
   'activity',
+  'oee',
+  'losses',
   'breakdown',
 ] as const;
 
@@ -79,25 +71,16 @@ export const aggregationsByDataType: Record<MetricDataType, readonly Aggregation
 /** Which aggregations each widget can draw. */
 export const aggregationsByWidget: Record<WidgetType, readonly Aggregation[]> = {
   kpi: ['latest', 'avg', 'min', 'max', 'sum', 'count', 'increase'],
-  stat: ['raw', 'avg', 'min', 'max', 'sum', 'count', 'increase'],
   gauge: ['latest', 'avg', 'min', 'max'],
-  radial: ['latest', 'avg', 'min', 'max'],
-  thermometer: ['latest', 'avg', 'min', 'max'],
-  level: ['latest', 'avg', 'min', 'max'],
-  battery: ['latest', 'avg', 'min', 'max'],
-  linear: ['latest', 'avg', 'min', 'max'],
-  // An average of angles is meaningless (350° and 10° average to 180°), so only the latest heading.
-  compass: ['latest'],
   // Slices must add up to a meaningful whole, so only additive calculations.
   donut: ['latest', 'sum', 'count', 'increase'],
-  indicator: ['latest'],
   line: ['raw', 'avg', 'min', 'max', 'sum', 'count', 'increase'],
-  area: ['raw', 'avg', 'min', 'max', 'sum', 'count', 'increase'],
   bar: ['avg', 'min', 'max', 'sum', 'count', 'increase'],
   state: ['raw'],
   table: ['latest', 'raw'],
-  map: ['latest'],
+  status: ['latest'],
   oee: ['latest'],
+  losses: ['latest'],
   activity: ['latest'],
   breakdown: ['latest'],
 };
@@ -105,23 +88,15 @@ export const aggregationsByWidget: Record<WidgetType, readonly Aggregation[]> = 
 /** Data types each widget can draw. */
 export const dataTypesByWidget: Record<WidgetType, readonly MetricDataType[]> = {
   kpi: metricDataTypes,
-  stat: ['number', 'integer'],
   gauge: ['number', 'integer'],
-  radial: ['number', 'integer'],
-  thermometer: ['number', 'integer'],
-  level: ['number', 'integer'],
-  battery: ['number', 'integer'],
-  linear: ['number', 'integer'],
-  compass: ['number', 'integer'],
   donut: ['number', 'integer'],
-  indicator: ['boolean', 'string'],
   line: ['number', 'integer'],
-  area: ['number', 'integer'],
   bar: ['number', 'integer'],
   state: ['boolean', 'string'],
   table: metricDataTypes,
-  map: metricDataTypes,
+  status: metricDataTypes,
   oee: metricDataTypes,
+  losses: metricDataTypes,
   activity: metricDataTypes,
   breakdown: metricDataTypes,
 };
@@ -228,7 +203,6 @@ const widgetSourceInputSchema = z
     device_id: idSchema.nullable().optional(),
     location_id: idSchema.nullable().optional(),
     template_id: idSchema.nullable().optional(),
-    include_child_locations: z.boolean().optional(),
   })
   .strict()
   .refine((value) => [value.device_id, value.location_id, value.template_id].filter(Boolean).length === 1, {
@@ -257,8 +231,6 @@ export const widgetInputSchema = z
     time_range: z.enum(timeRanges).nullable().optional(),
     time_from: timestampSchema.nullable().optional(),
     time_to: timestampSchema.nullable().optional(),
-    latitude_metric: metricKeySchema.nullable().optional(),
-    longitude_metric: metricKeySchema.nullable().optional(),
     sources: z.array(widgetSourceInputSchema).max(50).optional(),
 
     // Presentation
@@ -278,9 +250,6 @@ export const widgetInputSchema = z
   })
   .strict()
   .refine(customRangeRefinement, customRangeMessage)
-  .refine((value) => (value.type === 'map') === (!!value.latitude_metric && !!value.longitude_metric), {
-    message: 'Map widgets need latitude and longitude parameters',
-  })
   .refine(
     (value) => value.min_value == null || value.max_value == null || value.min_value < value.max_value,
     { message: 'Minimum must be lower than maximum' },
@@ -321,7 +290,6 @@ export const widgetSourceSchema = z.object({
   device_id: z.string().nullable(),
   location_id: z.string().nullable(),
   template_id: z.string().nullable(),
-  include_child_locations: z.boolean(),
 });
 
 export const widgetThresholdSchema = z.object({
@@ -343,8 +311,6 @@ export const widgetSchema = z.object({
   time_range: z.enum(timeRanges).nullable(),
   time_from: z.coerce.date().nullable(),
   time_to: z.coerce.date().nullable(),
-  latitude_metric: z.string().nullable(),
-  longitude_metric: z.string().nullable(),
   sources: z.array(widgetSourceSchema),
   // Presentation
   decimals: z.number().nullable(),

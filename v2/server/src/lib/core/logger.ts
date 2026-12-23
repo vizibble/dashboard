@@ -30,7 +30,12 @@ function redact(value: unknown, depth = 0): unknown {
     return value;
   }
   if (value instanceof Error) {
-    return { message: value.message, name: value.name };
+    return {
+      message: value.message,
+      name: value.name,
+      stack: value.stack,
+      cause: redact(value.cause, depth + 1),
+    };
   }
   if (Array.isArray(value)) {
     return value.map((item) => redact(item, depth + 1));
@@ -67,7 +72,7 @@ function write(level: Level, message: string, fields?: Record<string, unknown>) 
   const entry: Record<string, unknown> = {
     time: new Date().toISOString(),
     level,
-    service: 'vera',
+    service: 'vizibble',
     message,
     ...context.getStore(),
   };

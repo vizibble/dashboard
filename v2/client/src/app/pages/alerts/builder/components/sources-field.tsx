@@ -20,7 +20,6 @@ type Source = {
   device_id?: string | null;
   location_id?: string | null;
   template_id?: string | null;
-  include_child_locations?: boolean;
 };
 
 const MODES = ['all', 'devices', 'location', 'template'] as const;
@@ -79,7 +78,7 @@ export function SourcesField({ id, sources, onChange }: SourcesFieldProps) {
   const changeMode = (next: Mode) => {
     setMode(next);
     if (next === 'location' && locationOptions[0]) {
-      onChange([{ location_id: locationOptions[0].id, include_child_locations: true }]);
+      onChange([{ location_id: locationOptions[0].id }]);
 
       return;
     }
@@ -136,7 +135,7 @@ export function SourcesField({ id, sources, onChange }: SourcesFieldProps) {
           <FieldLabel htmlFor={`${id}-location`}>Location</FieldLabel>
           <Select
             value={sources[0]?.location_id ?? ''}
-            onValueChange={(value) => onChange([{ location_id: value, include_child_locations: true }])}
+            onValueChange={(value) => onChange([{ location_id: value }])}
           >
             <SelectTrigger id={`${id}-location`} className="w-full">
               <SelectValue placeholder="Choose a location" />

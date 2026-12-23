@@ -5,7 +5,7 @@ import { user } from './auth';
 import { integrationGrant } from './integrations';
 import { organization } from './organisation';
 
-// --- AI integrations (Vera) -------------------------------------------------
+// AI integrations (Vera)
 
 /**
  * A WhatsApp number linked to a user. The number is stored encrypted (needed to reply) with a

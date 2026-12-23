@@ -5,7 +5,6 @@ import { aiKey, aiEnv as env, sharedRedis } from '@/lib/config/ai-config';
 // every exchange pushes the expiry forward, so an active chat keeps its memory and an idle one
 // is forgotten without any cleanup job. Nothing about the conversation text reaches Postgres.
 
-// Keep recent turns capped at 12 messages and expire after silence
 const HISTORY_MESSAGES = 12;
 
 const chatKey = (identityId: string) => aiKey('chat', identityId);

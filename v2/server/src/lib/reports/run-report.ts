@@ -1,6 +1,7 @@
 import type { ReportPeriod } from '@vizibble/shared/reports';
 import type { Job } from 'bullmq';
 
+import { logger } from '@/lib/core/logger';
 import { sendComposedMessage, type EmailJob, type ReportRunJob } from '@/lib/email/email';
 import { renderReport } from '@/lib/reports/render-report';
 import { reconcileReportSchedules, removeReportSchedule } from '@/lib/reports/report-schedule';
@@ -64,7 +65,7 @@ export async function runReport(job: Job<EmailJob>, data: ReportRunJob) {
     return;
   }
 
-  if (data.trigger === 'scheduled' && !report.enabled) {
+  if (data.trigger === 'scheduled' && report.pausedAt) {
     await updateRunQuery(run.id, {
       status: 'skipped',
       error: 'The report is paused',
@@ -138,5 +139,5 @@ export async function syncReportSchedules() {
     timezones.set(organisationId, (await findCalendarQuery(organisationId)).timezone);
   }
   await reconcileReportSchedules(reports, timezones);
-  console.log(`[reports] ${reports.length} report schedule(s) synced`);
+  logger.info('Report schedules synced', { count: reports.length });
 }

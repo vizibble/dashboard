@@ -13,7 +13,8 @@ import {
 import type { Request, Response } from 'express';
 
 import { can } from '@/lib/auth/permissions';
-import { ApiError, body, parse, sendData, textParam, uuidParam } from '@/lib/core/http';
+import { ApiError, body, parse, sendData, uuidParam } from '@/lib/core/http';
+import { logger } from '@/lib/core/logger';
 import { dashboardBlocks } from '@/lib/reports/dashboard-blocks';
 import { renderReport } from '@/lib/reports/render-report';
 import {
@@ -22,6 +23,7 @@ import {
   removeReportSchedule,
   syncReportSchedule,
 } from '@/lib/reports/report-schedule';
+import { currentOrganisationId } from '@/middleware/require-organisation-member';
 import { currentUserId } from '@/middleware/require-user';
 import { findCalendarQuery, findUserEmailQuery } from '@/models/organisation.models';
 import {
@@ -37,10 +39,6 @@ import {
   type ReportWithSchedule,
   type RunRow,
 } from '@/models/reports.models';
-
-function organisationParam(req: Request) {
-  return textParam(req.params.organisationId, 'organisation id');
-}
 
 /** Reports run on the organisation's own timezone; reports don't store one. */
 async function organisationTimezone(organisationId: string) {
@@ -70,7 +68,7 @@ function presentSummary(
     id: row.id,
     name: row.name,
     subject: row.subject,
-    enabled: row.enabled,
+    enabled: row.pausedAt === null,
     frequency: row.frequency,
     sendTime: row.sendTime,
     timezone,
@@ -94,12 +92,12 @@ function presentDetail(row: ReportDetailRow, canEdit: boolean, timezone: string)
 }
 
 async function sendDetail(res: Response, req: Request, id: string, status = 200) {
-  const row = await findReportQuery(id, organisationParam(req));
+  const row = await findReportQuery(id, currentOrganisationId(req));
 
   if (!row) {
-    throw new ApiError(404, 'Report not found');
+    throw new ApiError(404, 'Report not found.');
   }
-  const timezone = await organisationTimezone(organisationParam(req));
+  const timezone = await organisationTimezone(currentOrganisationId(req));
 
   return sendData(
     res,
@@ -112,10 +110,10 @@ async function sendDetail(res: Response, req: Request, id: string, status = 200)
 async function reportOrThrow(req: Request) {
   const id = uuidParam(req.params.reportId, 'report id');
 
-  const row = await findReportQuery(id, organisationParam(req));
+  const row = await findReportQuery(id, currentOrganisationId(req));
 
   if (!row) {
-    throw new ApiError(404, 'Report not found');
+    throw new ApiError(404, 'Report not found.');
   }
 
   return row;
@@ -137,14 +135,14 @@ async function syncSchedule(id: string, organisationId: string) {
   try {
     await syncReportSchedule(row, await organisationTimezone(organisationId));
   } catch (error) {
-    console.error(`[reports] could not schedule report ${id}`, error);
+    logger.error('Could not schedule report', { reportId: id, error });
   }
 }
 
 export async function listReportsController(req: Request, res: Response) {
-  const timezone = await organisationTimezone(organisationParam(req));
+  const timezone = await organisationTimezone(currentOrganisationId(req));
 
-  const rows = await listReportsQuery(organisationParam(req));
+  const rows = await listReportsQuery(currentOrganisationId(req));
 
   const canEdit = can(req, { report: ['update'] });
 
@@ -159,7 +157,7 @@ export async function listReportsController(req: Request, res: Response) {
 export async function getReportController(req: Request, res: Response) {
   const row = await reportOrThrow(req);
 
-  const timezone = await organisationTimezone(organisationParam(req));
+  const timezone = await organisationTimezone(currentOrganisationId(req));
 
   return sendData(
     res,
@@ -170,7 +168,7 @@ export async function getReportController(req: Request, res: Response) {
 }
 
 export async function createReportController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const input = parse(saveReportSchema, body(req));
 
@@ -183,7 +181,7 @@ export async function createReportController(req: Request, res: Response) {
 }
 
 export async function updateReportController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const current = await reportOrThrow(req);
 
@@ -201,7 +199,7 @@ export async function updateReportController(req: Request, res: Response) {
  * exactly as saved. Used by AI channels, which may never alter who receives a report.
  */
 export async function patchReportController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const current = await reportOrThrow(req);
 
@@ -210,7 +208,7 @@ export async function patchReportController(req: Request, res: Response) {
   const input = parse(saveReportSchema, {
     name: current.name,
     subject: current.subject,
-    enabled: current.enabled,
+    enabled: current.pausedAt === null,
     frequency: current.frequency,
     send_time: current.sendTime,
     weekdays: current.weekdays,
@@ -230,7 +228,7 @@ export async function patchReportController(req: Request, res: Response) {
 }
 
 export async function setReportEnabledController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const id = uuidParam(req.params.reportId, 'report id');
 
@@ -239,7 +237,7 @@ export async function setReportEnabledController(req: Request, res: Response) {
   const row = await setReportEnabledQuery(id, organisationId, enabled);
 
   if (!row) {
-    throw new ApiError(404, 'Report not found');
+    throw new ApiError(404, 'Report not found.');
   }
   await syncSchedule(id, organisationId);
 
@@ -248,7 +246,7 @@ export async function setReportEnabledController(req: Request, res: Response) {
 
 /** A paused copy, so duplicating never doubles what recipients receive. */
 export async function duplicateReportController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const source = await reportOrThrow(req);
 
@@ -274,10 +272,10 @@ export async function duplicateReportController(req: Request, res: Response) {
 export async function deleteReportController(req: Request, res: Response) {
   const id = uuidParam(req.params.reportId, 'report id');
 
-  const row = await removeReportQuery(id, organisationParam(req));
+  const row = await removeReportQuery(id, currentOrganisationId(req));
 
   if (!row) {
-    throw new ApiError(404, 'Report not found');
+    throw new ApiError(404, 'Report not found.');
   }
   await removeReportSchedule(id);
 
@@ -286,12 +284,12 @@ export async function deleteReportController(req: Request, res: Response) {
 
 /** Sends the report to its recipients now, outside the schedule. */
 export async function sendReportController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const report = await reportOrThrow(req);
 
   if (!report.recipients.some((recipient) => recipient.kind === 'to')) {
-    throw new ApiError(400, 'Add at least one recipient first');
+    throw new ApiError(400, 'Add at least one recipient first.');
   }
   const run = await insertRunQuery({
     organisationId,
@@ -307,7 +305,7 @@ export async function sendReportController(req: Request, res: Response) {
 
 /** Sends a copy marked [Test] to one address only: the signed-in user's unless another is given. */
 export async function testReportController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const report = await reportOrThrow(req);
 
@@ -316,7 +314,7 @@ export async function testReportController(req: Request, res: Response) {
   const testEmail = email ?? (await findUserEmailQuery(currentUserId(req)));
 
   if (!testEmail) {
-    throw new ApiError(400, 'Enter an email address for the test');
+    throw new ApiError(400, 'Enter an email address for the test.');
   }
   const run = await insertRunQuery({
     organisationId,
@@ -333,14 +331,14 @@ export async function testReportController(req: Request, res: Response) {
 export async function listRunsController(req: Request, res: Response) {
   const report = await reportOrThrow(req);
 
-  const runs = await listRunsQuery(report.id, organisationParam(req));
+  const runs = await listRunsQuery(report.id, currentOrganisationId(req));
 
   return sendData(res, runs.map(presentRun), 200, reportRunSchema.array());
 }
 
 /** Renders an unsaved draft with live data, exactly as the email would look. */
 export async function previewReportController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const timezone = await organisationTimezone(organisationId);
 
@@ -372,7 +370,7 @@ export async function previewReportController(req: Request, res: Response) {
         {
           id: '',
           organizationId: organisationId,
-          enabled: input.enabled,
+          pausedAt: input.enabled ? null : new Date(),
           frequency: input.frequency,
           sendTime: input.send_time,
           weekdays: input.weekdays,

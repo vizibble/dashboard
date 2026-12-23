@@ -86,6 +86,9 @@ const FAILED_LINK_WINDOW_SECONDS = 60 * 60;
 /** An unlinked number is told how to link at most this often, not on every message. */
 const NOT_LINKED_REPLY_SECONDS = 6 * 60 * 60;
 
+/** An over-limit number is told so at most this often. */
+const LIMIT_NOTICE_SECONDS = 10 * 60;
+
 const UNLINK_COMMAND = /^(unlink|disconnect)$/i;
 
 const APPROVE = /^(yes|y|confirm|approve|ha|haa|haan|han|haan ?ji|ji haan|हाँ|हां)[.!।]?$/i;
@@ -129,9 +132,16 @@ export async function handleInboundMessage(
     return;
   }
 
-  // Per number, before anything is sent: stops code guessing and reply spam from any
-  // number, linked or not. Over-limit messages are dropped without a (billable) reply.
-  if (await checkRateLimit(deps.redis, `phone:${hashIdentifier(job.from, env().VERA_ENCRYPTION_KEY)}`)) {
+  // Per number, before anything else: stops code guessing and reply spam from any number,
+  // linked or not. The sender is told once; further messages are dropped without a (billable) reply.
+  const limitKey = hashIdentifier(job.from, env().VERA_ENCRYPTION_KEY);
+
+  const overLimit = await checkRateLimit(deps.redis, `phone:${limitKey}`);
+
+  if (overLimit) {
+    if (await deps.redis.set(`ai:limitnotice:${limitKey}`, '1', 'EX', LIMIT_NOTICE_SECONDS, 'NX')) {
+      await deps.send(job.from, overLimit);
+    }
     await setEventStatus(job.eventId, 'ignored', 'rate limited');
 
     return;

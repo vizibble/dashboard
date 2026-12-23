@@ -21,20 +21,7 @@ import {
   SelectValue,
 } from '@/app/shared/components/ui/select';
 
-const COLOURED_TYPES: readonly WidgetType[] = [
-  'kpi',
-  'stat',
-  'gauge',
-  'radial',
-  'thermometer',
-  'level',
-  'battery',
-  'linear',
-  'compass',
-  'line',
-  'area',
-  'bar',
-];
+const COLOURED_TYPES: readonly WidgetType[] = ['kpi', 'gauge', 'line', 'bar'];
 
 type AppearanceFieldsProps = Pick<WidgetEditor, 'values' | 'set' | 'metric'>;
 
@@ -44,15 +31,13 @@ function appearanceOptions({ values, metric }: Pick<AppearanceFieldsProps, 'valu
 
   const numeric = isNumericMetric(metric);
 
-  const hasPlot = type !== 'map';
-
   return {
-    decimals: numeric && hasPlot && type !== 'state',
+    decimals: numeric && type !== 'state',
     colour: numeric && COLOURED_TYPES.includes(type),
     range: numeric && hasValueRange(type),
-    thresholds: numeric && hasPlot,
-    labels: metric?.data_type === 'boolean' && hasPlot,
-    unit: Boolean(metric?.symbol) && hasPlot && type !== 'state',
+    thresholds: numeric,
+    labels: metric?.data_type === 'boolean',
+    unit: Boolean(metric?.symbol) && type !== 'state',
     legend: isTimeSeries(type) || type === 'state' || type === 'donut',
     compare: type === 'kpi' && aggregation !== 'latest' && aggregation !== 'raw',
   };

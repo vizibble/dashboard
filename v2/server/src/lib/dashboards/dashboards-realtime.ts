@@ -15,6 +15,7 @@ import { Server, type Socket } from 'socket.io';
 
 import { auth } from '@/lib/auth/auth';
 import { env } from '@/lib/config/env';
+import { logger } from '@/lib/core/logger';
 import { createRedisConnection } from '@/lib/core/redis';
 import { findMembershipQuery } from '@/models/organisation.models';
 
@@ -135,7 +136,7 @@ export function attachRealtime(httpServer: HttpServer) {
   const subscriber = publisher.duplicate();
 
   for (const connection of [publisher, subscriber]) {
-    connection.on('error', (error: Error) => console.warn('[realtime] redis', error.message));
+    connection.on('error', (error: Error) => logger.warn('Realtime Redis connection error', { error }));
   }
   server.adapter(createAdapter(publisher, subscriber));
 

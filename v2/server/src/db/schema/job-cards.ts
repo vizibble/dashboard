@@ -1,6 +1,5 @@
 import { relations, sql } from 'drizzle-orm';
 import {
-  boolean,
   check,
   doublePrecision,
   foreignKey,
@@ -26,8 +25,10 @@ export const jobCard = pgTable(
     deviceId: text('device_id').notNull(),
     startedAt: timestamp('started_at', { withTimezone: true }).notNull(),
     endedAt: timestamp('ended_at', { withTimezone: true }),
-    /** Ended to be continued later; `remaining` is what was left of the target. */
-    paused: boolean('paused').default(false).notNull(),
+    /** paused: ended to be continued later; `remaining` is what was left of the target. */
+    status: text('status', { enum: ['running', 'paused', 'ended'] })
+      .default('running')
+      .notNull(),
     remaining: doublePrecision('remaining'),
     createdBy: text('created_by').references(() => user.id, { onDelete: 'set null' }),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -45,6 +46,9 @@ export const jobCard = pgTable(
     uniqueIndex('job_cards_device_started_unique').on(table.deviceId, table.startedAt),
     index('job_cards_device_ended_idx').on(table.deviceId, table.endedAt),
     index('job_cards_organization_started_idx').on(table.organizationId, table.startedAt),
+    check('job_cards_status_check', sql`${table.status} in ('running', 'paused', 'ended')`),
+    // Only a running job has no end.
+    check('job_cards_running_check', sql`(${table.status} = 'running') = (${table.endedAt} is null)`),
     check(
       'job_cards_ends_after_start_check',
       sql`${table.endedAt} is null or ${table.endedAt} > ${table.startedAt}`,

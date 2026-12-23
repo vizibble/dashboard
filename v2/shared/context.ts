@@ -32,15 +32,6 @@ export const setContextSchema = z
   })
   .strict();
 
-/** Context sent by a device with its readings; `timestamp` defaults to when it arrives. */
-export const ingestContextSchema = z
-  .array(
-    z
-      .object({ key: metricKeySchema, value: contextValueSchema, timestamp: timestampSchema.optional() })
-      .strict(),
-  )
-  .max(50);
-
 export const contextHistoryQuerySchema = z.object({
   from: timestampSchema.optional(),
   to: timestampSchema.optional(),
@@ -77,15 +68,8 @@ export const deviceContextSchema = z.object({
   changes: z.array(contextChangeSchema),
 });
 
-export const ingestContextResultSchema = z.object({
-  accepted: z.number().int(),
-  /** Keys the device's template does not have, or values of the wrong type. */
-  skipped: z.array(z.string()),
-});
-
 export type ContextDataType = (typeof contextDataTypes)[number];
 export type SetContextInput = z.infer<typeof setContextSchema>;
-export type IngestContextInput = z.infer<typeof ingestContextSchema>;
 export type ContextKey = z.infer<typeof contextKeySchema>;
 export type ContextChange = z.infer<typeof contextChangeSchema>;
 export type DeviceContext = z.infer<typeof deviceContextSchema>;

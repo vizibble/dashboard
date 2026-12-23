@@ -1,3 +1,4 @@
+import { describeAlertCondition, machineStateMetric } from '@vizibble/shared/alerts';
 import { z } from 'zod';
 
 import { defineTool, type ToolContext } from '@/mcp/server/define-tool';
@@ -18,32 +19,13 @@ import { assistTools } from './assist';
  * steered by hostile text cannot point an alert at another inbox.
  */
 
-const OPERATOR_TEXT: Record<AlertDetail['operator'], string> = {
-  above: 'is above',
-  at_or_above: 'is at or above',
-  below: 'is below',
-  at_or_below: 'is at or below',
-};
-
-const CALCULATION_TEXT: Record<AlertDetail['calculation'], string> = {
-  latest: '',
-  avg: 'average ',
-  min: 'lowest ',
-  max: 'highest ',
-  sum: 'total ',
-};
-
-const FREQUENCY_TEXT: Record<AlertDetail['frequency'], string> = {
-  instant: 'checked as readings arrive',
-  hourly: 'checked every hour',
-  daily: 'checked every day',
-  weekly: 'checked every week',
-};
-
 function conditionText(
   alert: Pick<AlertDetail, 'metric_key' | 'operator' | 'threshold' | 'frequency' | 'calculation'>,
 ) {
-  return `${CALCULATION_TEXT[alert.calculation]}${alert.metric_key} ${OPERATOR_TEXT[alert.operator]} ${alert.threshold} (${FREQUENCY_TEXT[alert.frequency]})`;
+  return describeAlertCondition(
+    alert,
+    machineStateMetric(alert.metric_key) ?? { label: alert.metric_key, unit: null },
+  );
 }
 
 async function alertName(ctx: ToolContext, organisationId: string, alertId: string) {
@@ -82,14 +64,13 @@ const listAlerts = defineTool({
 function watchedSource(s: {
   device_id?: string | null;
   location_id?: string | null;
-  include_child_locations?: boolean;
   template_id?: string | null;
 }) {
   if (s.device_id) {
     return { device_id: s.device_id };
   }
   if (s.location_id) {
-    return { location_id: s.location_id, includes_sub_locations: s.include_child_locations };
+    return { location_id: s.location_id, includes_sub_locations: true };
   }
 
   return { template_id: s.template_id };
@@ -164,7 +145,6 @@ function sourcesOf(input: { device_ids?: string[]; location_ids?: string[]; temp
     ...(input.device_ids ?? []).map((device_id) => ({ device_id })),
     ...(input.location_ids ?? []).map((location_id) => ({
       location_id,
-      include_child_locations: true,
     })),
     ...(input.template_ids ?? []).map((template_id) => ({ template_id })),
   ];
@@ -178,7 +158,7 @@ const createAlert = defineTool({
   title: 'Create alert',
   access: 'write',
   description:
-    "Creates an alert, e.g. 'tell me when temperature goes above 8'. Needs metric_key, operator and threshold in the metric's own unit (check it with list_device_metrics). frequency says when it is checked: 'instant' (default) on every new reading, or 'hourly', 'daily' or 'weekly' on each finished period. calculation says what is compared: 'latest' for instant alerts; for the others avg (default), min, max or sum of the period. Machines are emailed when they start and stop meeting the condition. It emails ONLY the user asking (other recipients must be added in the Vizibble dashboard). Omit all of device_ids, location_ids and template_ids to watch every machine. Resolve names to ids first.",
+    "Creates an alert, e.g. 'tell me when temperature goes above 8'. Needs metric_key, operator and threshold in the metric's own unit (check it with list_device_metrics). For a machine that goes quiet or stops too long use metric_key minutes_without_data or minutes_stopped with a threshold in minutes. frequency says when it is checked: 'instant' (default) on every new reading, or 'hourly', 'daily' or 'weekly' on each finished period. calculation says what is compared: 'latest' for instant alerts; for the others avg (default), min, max or sum of the period. Machines are emailed when they start and stop meeting the condition. It emails ONLY the user asking (other recipients must be added in the Vizibble dashboard). Omit all of device_ids, location_ids and template_ids to watch every machine. Resolve names to ids first.",
   input: z
     .object({
       organisation_id: organisationIdInput,

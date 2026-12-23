@@ -15,6 +15,7 @@ import {
   updateReportController,
 } from '@/controllers/reports.controllers';
 import { requirePermission } from '@/lib/auth/permissions';
+import { emailSendLimit } from '@/middleware/rate-limit';
 import { requireOrganisationMember } from '@/middleware/require-organisation-member';
 import { requireUser } from '@/middleware/require-user';
 
@@ -54,12 +55,12 @@ reportsRouter
 reportsRouter
   .route(routes.reports.send)
   .all(...member)
-  .post(requirePermission({ report: ['update'] }), sendReportController);
+  .post(requirePermission({ report: ['update'] }), emailSendLimit, sendReportController);
 
 reportsRouter
   .route(routes.reports.test)
   .all(...member)
-  .post(requirePermission({ report: ['update'] }), testReportController);
+  .post(requirePermission({ report: ['update'] }), emailSendLimit, testReportController);
 
 reportsRouter
   .route(routes.reports.runs)

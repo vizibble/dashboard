@@ -1,5 +1,5 @@
 import { sql } from 'drizzle-orm';
-import { boolean, check, foreignKey, index, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
+import { check, foreignKey, index, pgTable, text, uniqueIndex } from 'drizzle-orm/pg-core';
 
 import { alertRule } from './alerts';
 import { dashboardWidget } from './dashboards';
@@ -9,7 +9,7 @@ import { deviceTemplate } from './templates';
 
 /**
  * The devices an alert rule or a dashboard widget reads from. Each row belongs to exactly one
- * owner and is exactly one device, one location (optionally with everything inside it) or one
+ * owner and is exactly one device, one location (with everything inside it) or one
  * template (every device on it). An owner with no rows reads its default (the whole organisation,
  * or the widget's dashboard).
  */
@@ -23,7 +23,6 @@ export const target = pgTable(
     deviceId: text('device_id'),
     locationId: text('location_id'),
     templateId: text('template_id'),
-    includeChildLocations: boolean('include_child_locations').default(true).notNull(),
   },
   (table) => [
     foreignKey({

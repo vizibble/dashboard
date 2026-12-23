@@ -17,30 +17,22 @@ export const SOURCE_MODES: readonly SourceMode[] = ['dashboard', 'devices', 'loc
 
 const DEFAULT_SIZE: Record<WidgetType, { width: number; height: number }> = {
   kpi: { width: 3, height: 1 },
-  stat: { width: 4, height: 1 },
   gauge: { width: 3, height: 2 },
-  radial: { width: 3, height: 2 },
-  thermometer: { width: 3, height: 2 },
-  level: { width: 3, height: 2 },
-  battery: { width: 3, height: 1 },
-  linear: { width: 4, height: 2 },
-  compass: { width: 3, height: 2 },
   donut: { width: 4, height: 2 },
-  indicator: { width: 4, height: 1 },
   line: { width: 6, height: 2 },
-  area: { width: 6, height: 2 },
   bar: { width: 6, height: 2 },
   state: { width: 6, height: 2 },
   table: { width: 6, height: 2 },
-  map: { width: 6, height: 3 },
+  status: { width: 4, height: 2 },
   oee: { width: 4, height: 2 },
+  losses: { width: 6, height: 2 },
   activity: { width: 6, height: 2 },
   breakdown: { width: 6, height: 2 },
 };
 
 /** Headline widgets combine every device into one number; charts, bars, lamps and tables show each device. */
 function defaultSplitByDevice(type: WidgetType) {
-  return !['kpi', 'stat', 'gauge', 'radial', 'thermometer', 'level', 'battery', 'compass'].includes(type);
+  return !['kpi', 'gauge'].includes(type);
 }
 
 /**
@@ -48,9 +40,7 @@ function defaultSplitByDevice(type: WidgetType) {
  * longer ranges. Headline widgets start with the latest value.
  */
 const PREFERRED_AGGREGATION: Partial<Record<WidgetType, Aggregation>> = {
-  stat: 'avg',
   line: 'avg',
-  area: 'avg',
   bar: 'avg',
 };
 
@@ -71,8 +61,6 @@ export function emptyWidgetInput(type: WidgetType): WidgetInput {
     time_range: null,
     time_from: null,
     time_to: null,
-    latitude_metric: null,
-    longitude_metric: null,
     sources: [],
     decimals: null,
     show_unit: true,
@@ -104,8 +92,6 @@ export function widgetToInput(widget: Widget): Required<WidgetInput> {
     time_range: widget.time_range,
     time_from: widget.time_from?.toISOString() ?? null,
     time_to: widget.time_to?.toISOString() ?? null,
-    latitude_metric: widget.latitude_metric,
-    longitude_metric: widget.longitude_metric,
     sources: widget.sources,
     decimals: widget.decimals,
     show_unit: widget.show_unit,
@@ -136,11 +122,6 @@ export function initialSourceMode(input: WidgetInput): SourceMode {
   return 'dashboard';
 }
 
-/** A numeric parameter whose key looks like a latitude or longitude. */
-function guessPositionKey(numericMetrics: DiscoveredMetric[], prefix: 'lat' | 'lon') {
-  return numericMetrics.find((item) => item.key.toLowerCase().startsWith(prefix))?.key ?? null;
-}
-
 /**
  * Switches visualisation. Keeps the query when the new visualisation can still draw it,
  * and resets the size for widgets that haven't been placed yet.
@@ -162,16 +143,8 @@ export function withWidgetType(
     aggregation: aggregationsByWidget[type].includes(current.aggregation ?? 'latest')
       ? current.aggregation
       : defaultAggregation(type),
-    latitude_metric: null,
-    longitude_metric: null,
   };
 
-  if (type === 'map') {
-    const numericMetrics = metrics.filter(isNumericMetric);
-
-    next.latitude_metric = current.latitude_metric ?? guessPositionKey(numericMetrics, 'lat');
-    next.longitude_metric = current.longitude_metric ?? guessPositionKey(numericMetrics, 'lon');
-  }
   // A widget not yet saved follows the new type's defaults; a saved one keeps its choices.
   if (resetSize) {
     next.split_by_device = defaultSplitByDevice(type);
@@ -263,9 +236,6 @@ export function validateWidgetData(
   }
   if (values.thresholds?.some((threshold) => !Number.isFinite(threshold.value))) {
     return 'Enter a value for each colour change, or remove it.';
-  }
-  if (values.type === 'map' && (!values.latitude_metric || !values.longitude_metric)) {
-    return 'Choose the latitude and longitude readings.';
   }
   if (options.sourceMode !== 'dashboard' && !values.sources?.length) {
     return 'Choose at least one machine, a location or a template.';

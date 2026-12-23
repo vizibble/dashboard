@@ -1,9 +1,10 @@
+import { escapeHtml } from '@/lib/email/html';
 import nodemailer from 'nodemailer';
 
 import { env } from '@/lib/config/env';
 import { enqueueEmail } from '@/queues/email.queue';
 
-// --- Templates ---
+// Templates
 
 export type EmailJob =
   | { type: 'verify-email'; to: string; name: string; url: string }
@@ -74,15 +75,6 @@ const brand = {
 const LOGO_URL = new URL('/email/logo-112.png', env.FRONTEND_URL).toString();
 
 const FONT_STACK = "-apple-system,BlinkMacSystemFont,'Segoe UI',Roboto,Helvetica,Arial,sans-serif";
-
-function escapeHtml(value: string): string {
-  return value
-    .replaceAll('&', '&amp;')
-    .replaceAll('<', '&lt;')
-    .replaceAll('>', '&gt;')
-    .replaceAll('"', '&quot;')
-    .replaceAll("'", '&#39;');
-}
 
 function greeting(name: string): string {
   const first = name.trim().split(/\s+/)[0];
@@ -417,7 +409,7 @@ function renderEmail(job: TemplateEmailJob): RenderedEmail {
   }
 }
 
-// --- Delivery ---
+// Delivery
 
 // SMTP transport (any transactional provider's SMTP relay)
 const transporter = nodemailer.createTransport({

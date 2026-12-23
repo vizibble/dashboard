@@ -582,6 +582,27 @@
       "when": 1798014388215,
       "tag": "0082_schema_hardening",
       "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798016966028,
+      "tag": "0083_widget_cleanup",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798017766449,
+      "tag": "0084_flags_to_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798017784995,
+      "tag": "0085_drop_old_flags",
+      "breakpoints": true
     }
   ]
 }

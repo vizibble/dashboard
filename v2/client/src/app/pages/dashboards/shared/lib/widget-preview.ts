@@ -32,14 +32,11 @@ type SampleValue = number | boolean | string;
 
 /**
  * The span sample numbers move within: the widget's own range when set, else 0–100
- * (0–360° for a compass).
  */
 function sampleSpan(values: WidgetInput) {
-  const fallbackMax = values.type === 'compass' ? 360 : 100;
-
   const low = values.min_value ?? 0;
 
-  const high = values.max_value ?? (low < fallbackMax ? fallbackMax : low + 100);
+  const high = values.max_value ?? (low < 100 ? 100 : low + 100);
 
   return low < high ? { low, high } : { low: high, high: low + 1 };
 }
@@ -132,9 +129,6 @@ export function previewResult(values: WidgetInput, metric: DiscoveredMetric | un
         t: to,
         count: 1,
         previous: comparesPrevious ? sample(POINTS - 13, index) : undefined,
-        // A small spread around central London, so a map preview has somewhere to put its pins.
-        latitude: 51.5 + index * 0.02,
-        longitude: -0.12 + index * 0.03,
       };
     }),
     missing: [],

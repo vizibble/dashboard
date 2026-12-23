@@ -93,7 +93,6 @@ export const scopedDeviceSchema = z.object({
 });
 
 export const scopedDeviceListSchema = z.object({
-  offline_after_seconds: z.number(),
   truncated: z.boolean(),
   devices: z.array(scopedDeviceSchema),
 });

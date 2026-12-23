@@ -6,6 +6,7 @@ import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
 import { useFetchDeviceContext } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
 import { formatCount } from '@/app/pages/job-cards/shared/lib/job';
+import { SPEED_KEYS } from '@/app/pages/job-cards/shared/lib/job-fields';
 import { Button } from '@/app/shared/components/ui/button';
 import {
   Dialog,
@@ -27,11 +28,7 @@ import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 /** Speed comes from the item again on the new machine, and rejects stay with the job that made them. */
-const NOT_CARRIED: string[] = [
-  oeeContextKeys.rejected,
-  oeeContextKeys.idealRate,
-  oeeContextKeys.countsPerUnit,
-];
+const NOT_CARRIED: string[] = [oeeContextKeys.rejected, ...SPEED_KEYS];
 
 /** Carries a job on: a paused one (`Continue`), or a running one onto another machine (`Move`). */
 export function ContinueDialog({

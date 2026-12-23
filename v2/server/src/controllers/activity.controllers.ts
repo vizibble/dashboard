@@ -2,7 +2,8 @@ import type { Request, Response } from 'express';
 
 import { deviceActivity } from '@/lib/activity/device-activity';
 import { resolveTimeRange } from '@/lib/analytics/time-range';
-import { ApiError, body, parse, sendData, textParam, uuidParam } from '@/lib/core/http';
+import { ApiError, body, isUniqueViolation, parse, sendData, uuidParam } from '@/lib/core/http';
+import { currentOrganisationId } from '@/middleware/require-organisation-member';
 import { currentUserId } from '@/middleware/require-user';
 import {
   countStopsWithReasonQuery,
@@ -29,19 +30,14 @@ import {
   updateStopSchema,
 } from '@vizibble/shared/activity';
 
-const organisationParam = (req: Request) => textParam(req.params.organisationId, 'organisation id');
-
-const isUniqueViolation = (error: unknown) =>
-  typeof error === 'object' && error !== null && 'code' in error && error.code === '23505';
-
 // Stop reasons
 
 export async function listStopReasonsController(req: Request, res: Response) {
-  return sendData(res, await listStopReasonsQuery(organisationParam(req)), 200, stopReasonSchema.array());
+  return sendData(res, await listStopReasonsQuery(currentOrganisationId(req)), 200, stopReasonSchema.array());
 }
 
 export async function createStopReasonController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const values = parse(createStopReasonSchema, body(req));
 
@@ -52,7 +48,7 @@ export async function createStopReasonController(req: Request, res: Response) {
   });
 
   if (!created) {
-    throw new ApiError(409, `A stop reason called "${values.name}" already exists`);
+    throw new ApiError(409, `A stop reason called "${values.name}" already exists.`);
   }
 
   return sendData(res, created, 201, stopReasonSchema);
@@ -64,18 +60,18 @@ export async function updateStopReasonController(req: Request, res: Response) {
   try {
     const row = await updateStopReasonQuery(
       uuidParam(req.params.reasonId, 'stop reason id'),
-      organisationParam(req),
+      currentOrganisationId(req),
       values,
     );
 
     if (!row) {
-      throw new ApiError(404, 'Stop reason not found');
+      throw new ApiError(404, 'Stop reason not found.');
     }
 
     return sendData(res, row, 200, stopReasonSchema);
   } catch (error) {
     if (isUniqueViolation(error)) {
-      throw new ApiError(409, `A stop reason called "${values.name}" already exists`);
+      throw new ApiError(409, `A stop reason called "${values.name}" already exists.`);
     }
     throw error;
   }
@@ -84,11 +80,11 @@ export async function updateStopReasonController(req: Request, res: Response) {
 export async function deleteStopReasonController(req: Request, res: Response) {
   const id = uuidParam(req.params.reasonId, 'stop reason id');
 
-  if ((await countStopsWithReasonQuery(id, organisationParam(req))) > 0) {
+  if ((await countStopsWithReasonQuery(id, currentOrganisationId(req))) > 0) {
     throw new ApiError(409, 'This reason is used by recorded stops. Rename it instead.');
   }
-  if (!(await deleteStopReasonQuery(id, organisationParam(req)))) {
-    throw new ApiError(404, 'Stop reason not found');
+  if (!(await deleteStopReasonQuery(id, currentOrganisationId(req)))) {
+    throw new ApiError(404, 'Stop reason not found.');
   }
   res.status(204).end();
 }
@@ -97,22 +93,22 @@ export async function deleteStopReasonController(req: Request, res: Response) {
 
 async function checkedStop(organisationId: string, stop: { reasonId: string; startsAt: Date; endsAt: Date }) {
   if (stop.endsAt <= stop.startsAt) {
-    throw new ApiError(400, 'The end must be after the start');
+    throw new ApiError(400, 'The end must be after the start.');
   }
   if (!(await findStopReasonQuery(stop.reasonId, organisationId))) {
-    throw new ApiError(400, 'Stop reason not found');
+    throw new ApiError(400, 'Stop reason not found.');
   }
 }
 
 export async function createStopController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const deviceId = uuidParam(req.params.deviceId, 'machine id');
 
   const values = parse(createStopSchema, body(req));
 
   if (!(await findDeviceRowQuery(deviceId, organisationId))) {
-    throw new ApiError(404, 'Machine not found');
+    throw new ApiError(404, 'Machine not found.');
   }
   const stop = {
     reasonId: values.reason_id,
@@ -137,7 +133,7 @@ export async function createStopController(req: Request, res: Response) {
 }
 
 export async function updateStopController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const id = uuidParam(req.params.stopId, 'stop id');
 
@@ -146,7 +142,7 @@ export async function updateStopController(req: Request, res: Response) {
   const existing = await findStopQuery(id, organisationId);
 
   if (!existing) {
-    throw new ApiError(404, 'Stop not found');
+    throw new ApiError(404, 'Stop not found.');
   }
   const stop = {
     reasonId: values.reason_id ?? existing.reason_id,
@@ -161,15 +157,15 @@ export async function updateStopController(req: Request, res: Response) {
 }
 
 export async function deleteStopController(req: Request, res: Response) {
-  if (!(await deleteStopQuery(uuidParam(req.params.stopId, 'stop id'), organisationParam(req)))) {
-    throw new ApiError(404, 'Stop not found');
+  if (!(await deleteStopQuery(uuidParam(req.params.stopId, 'stop id'), currentOrganisationId(req)))) {
+    throw new ApiError(404, 'Stop not found.');
   }
   res.status(204).end();
 }
 
 /** Running / idle / off, stops, losses and OEE for one device over a dashboard-style period. */
 export async function getActivityController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const query = parse(activityQuerySchema, req.query);
 

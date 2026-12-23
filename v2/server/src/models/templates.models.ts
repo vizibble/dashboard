@@ -14,12 +14,17 @@ const publicTemplateColumns = {
   off_after_minutes: deviceTemplate.offAfterMinutes,
 };
 
+/** A counter is a reading to everyone outside the database; `is_counter` tells them apart. */
+const kindColumn = sql<
+  'reading' | 'context' | 'calculated'
+>`case when ${parameter.kind} = 'counter' then 'reading' else ${parameter.kind} end`;
+
 const parameterColumns = {
   id: templateParameter.id,
   parameter_id: templateParameter.parameterId,
   key: parameter.key,
   label: parameter.label,
-  kind: parameter.kind,
+  kind: kindColumn,
   data_type: parameter.dataType,
   unit: parameter.unit,
   symbol: parameter.symbol,
@@ -163,21 +168,21 @@ export function listTemplateParametersOfKindQuery(
     })
     .from(templateParameter)
     .innerJoin(parameter, eq(templateParameter.parameterId, parameter.id))
-    .where(and(eq(templateParameter.templateId, templateId), eq(parameter.kind, kind)))
+    .where(and(eq(templateParameter.templateId, templateId), eq(kindColumn, kind)))
     .orderBy(asc(parameter.label));
 }
 
-// --- Parameter catalogue -------------------------------------------------------
+// Parameter catalogue
 
 const catalogueColumns = {
   id: parameter.id,
   key: parameter.key,
   label: parameter.label,
-  kind: parameter.kind,
+  kind: kindColumn,
   unit: parameter.unit,
   symbol: parameter.symbol,
   data_type: parameter.dataType,
-  is_counter: parameter.isCounter,
+  is_counter: sql<boolean>`${parameter.kind} = 'counter'`,
   formula: parameter.formula,
   is_built_in: sql<boolean>`${parameter.organizationId} is null`,
 };

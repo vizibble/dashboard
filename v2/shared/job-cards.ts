@@ -27,6 +27,8 @@ export const createJobCardSchema = z
 export const updateJobCardSchema = z
   .object({
     ended_at: timestampSchema.nullable().optional(),
+    /** Corrects when the job started. */
+    started_at: timestampSchema.optional(),
     values: cardValuesSchema.optional(),
     /** When the values change during the job. Without it they correct what was entered. */
     at: timestampSchema.optional(),
@@ -50,6 +52,16 @@ export const createRejectSchema = z
 
 const valueSchema = z.union([z.string(), z.number(), z.null()]);
 
+/**
+ * A job's rejects. People's entries explain the machine's count rather than add to it, so the same
+ * pieces are never counted twice; more entries than the machine counted means it missed some.
+ */
+export const rejectedCount = (machine: number, entries: { quantity: number }[]) =>
+  Math.max(
+    machine,
+    entries.reduce((total, entry) => total + entry.quantity, 0),
+  );
+
 export const jobCardSchema = z.object({
   id: z.string(),
   device_id: z.string(),
@@ -59,7 +71,7 @@ export const jobCardSchema = z.object({
   created_by: z.string().nullable(),
   paused: z.boolean(),
   remaining: z.number().nullable(),
-  /** Entries made by people; a total sent by the machine is the `rejected` value. */
+  /** Entries made by people; see `rejectedCount` for how they meet the machine's count. */
   rejects: z.array(
     z.object({
       id: z.string(),

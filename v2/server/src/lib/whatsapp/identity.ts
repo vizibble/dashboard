@@ -67,7 +67,7 @@ export async function unlinkIdentity(identityId: string) {
 
 export const updateIdentityActivity = touchIdentityQuery;
 
-// --- Changes waiting for the user's YES/NO ---------------------------------------------------
+// Changes waiting for the user's YES/NO
 
 const APPROVAL_TTL_MS = 10 * 60 * 1000;
 

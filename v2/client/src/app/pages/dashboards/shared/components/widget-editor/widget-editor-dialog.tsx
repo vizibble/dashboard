@@ -13,7 +13,7 @@ import { WidgetDataFields } from '@/app/pages/dashboards/shared/components/widge
 import { WidgetPreview } from '@/app/pages/dashboards/shared/components/widget-editor/widget-preview';
 import { WidgetTypeChips } from '@/app/pages/dashboards/shared/components/widget-editor/widget-type-chips';
 import { useWidgetEditor } from '@/app/pages/dashboards/shared/hooks/use-widget-editor';
-import { isNumericMetric, isRuleType } from '@/app/pages/dashboards/shared/lib/widget-capabilities';
+import { isRuleType } from '@/app/pages/dashboards/shared/lib/widget-capabilities';
 import type { DashboardDetail, Widget } from '@/app/pages/dashboards/shared/types';
 import { Button } from '@/app/shared/components/ui/button';
 import {
@@ -94,8 +94,6 @@ function WidgetEditorForm({ dashboard, editing, onClose }: WidgetEditorFormProps
   // Clear any notification already on screen, so none sits over the editor.
   useEffect(() => dismiss(), []); // eslint-disable-line react-hooks/exhaustive-deps
 
-  const numericMetrics = metrics.filter(isNumericMetric);
-
   return (
     <form
       onSubmit={(event) => {
@@ -168,30 +166,6 @@ function WidgetEditorForm({ dashboard, editing, onClose }: WidgetEditorFormProps
                 aria-invalid={Boolean(error && !values.title.trim())}
               />
             </Field>
-
-            {values.type === 'map' && (
-              <div className="grid gap-4">
-                {(['latitude_metric', 'longitude_metric'] as const).map((key) => (
-                  <Field key={key}>
-                    <FieldLabel htmlFor={`widget-${key}`} required>
-                      {key === 'latitude_metric' ? 'Latitude reading' : 'Longitude reading'}
-                    </FieldLabel>
-                    <Select value={values[key] ?? ''} onValueChange={(value) => set(key, value)}>
-                      <SelectTrigger id={`widget-${key}`} className="w-full">
-                        <SelectValue placeholder="Select a reading" />
-                      </SelectTrigger>
-                      <SelectContent>
-                        {numericMetrics.map((item) => (
-                          <SelectItem key={item.key} value={item.key}>
-                            {item.label}
-                          </SelectItem>
-                        ))}
-                      </SelectContent>
-                    </Select>
-                  </Field>
-                ))}
-              </div>
-            )}
           </EditorGroup>
 
           <EditorGroup title="Data settings">

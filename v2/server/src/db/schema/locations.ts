@@ -1,5 +1,5 @@
 import { relations, sql } from 'drizzle-orm';
-import { boolean, check, foreignKey, index, pgTable, text, timestamp, unique } from 'drizzle-orm/pg-core';
+import { boolean, check, foreignKey, pgTable, text, timestamp, unique } from 'drizzle-orm/pg-core';
 
 import { device } from './devices';
 import { organization } from './organisation';
@@ -30,7 +30,6 @@ export const location = pgTable(
       .on(table.organizationId, table.parentId, table.name)
       .nullsNotDistinct(),
     check('locations_no_self_parent_check', sql`${table.id} <> ${table.parentId}`),
-    index('locations_organization_parent_idx').on(table.organizationId, table.parentId),
   ],
 );
 

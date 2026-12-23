@@ -7,6 +7,7 @@ import {
 } from '@vizibble/shared/alerts';
 import mjml2html from 'mjml';
 
+import { logger } from '@/lib/core/logger';
 import {
   cardSection,
   EMAIL_COLOR,
@@ -198,10 +199,7 @@ export async function renderAlertEmail(input: AlertEmailInput) {
   const { html, errors } = await mjml2html(document, { validationLevel: 'soft', keepComments: false });
 
   if (errors.length > 0) {
-    console.warn(
-      '[alerts] MJML warnings',
-      errors.map((error) => error.formattedMessage),
-    );
+    logger.warn('Alert email has MJML warnings', { warnings: errors.map((error) => error.formattedMessage) });
   }
 
   const periodLine = input.period ? [`Period: ${periodText(input.period, input.timezone)}`] : [];

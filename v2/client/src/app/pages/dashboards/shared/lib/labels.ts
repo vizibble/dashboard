@@ -5,17 +5,9 @@ export const WIDGET_TYPE_LABELS: Record<WidgetType, { label: string; description
     label: 'KPI',
     description: 'A key value with its change from the previous period',
   },
-  stat: {
-    label: 'Trend',
-    description: 'The current value with a sparkline of recent readings',
-  },
   line: {
     label: 'Line',
     description: 'Track how values change over time',
-  },
-  area: {
-    label: 'Area',
-    description: 'View trends over time with a filled chart',
   },
   bar: {
     label: 'Bar',
@@ -25,37 +17,9 @@ export const WIDGET_TYPE_LABELS: Record<WidgetType, { label: string; description
     label: 'Gauge',
     description: 'See the current value against a defined range',
   },
-  radial: {
-    label: 'Progress ring',
-    description: 'A ring that fills to the current share of a range',
-  },
-  thermometer: {
-    label: 'Thermometer',
-    description: 'A temperature-style column against a range',
-  },
-  level: {
-    label: 'Tank level',
-    description: 'How full a tank, silo or humidity range is',
-  },
-  battery: {
-    label: 'Battery',
-    description: 'Charge left, as a battery that drains across a range',
-  },
-  linear: {
-    label: 'Bar gauge',
-    description: 'A horizontal bar per machine against a range, easy to compare',
-  },
-  compass: {
-    label: 'Compass',
-    description: 'A heading in degrees, such as wind direction',
-  },
   donut: {
     label: 'Donut',
     description: "Each machine's share of the total",
-  },
-  indicator: {
-    label: 'Status lamp',
-    description: 'An on/off or status lamp for each machine',
   },
   state: {
     label: 'Status timeline',
@@ -65,9 +29,9 @@ export const WIDGET_TYPE_LABELS: Record<WidgetType, { label: string; description
     label: 'Table',
     description: 'View individual readings in a table',
   },
-  map: {
-    label: 'Map',
-    description: 'View machine locations on a map',
+  status: {
+    label: 'Machine status',
+    description: 'Which machines are running, idle or off, and since when',
   },
   oee: {
     label: 'OEE',
@@ -76,6 +40,10 @@ export const WIDGET_TYPE_LABELS: Record<WidgetType, { label: string; description
   activity: {
     label: 'Running timeline',
     description: 'Running, idle and off from the running rule',
+  },
+  losses: {
+    label: 'Top losses',
+    description: 'Why machines stood idle and pieces were rejected, biggest first',
   },
   breakdown: {
     label: 'By operator / item',

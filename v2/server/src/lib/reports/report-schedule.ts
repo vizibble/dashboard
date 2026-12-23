@@ -8,7 +8,7 @@ import { emailQueue } from '@/queues/email.queue';
 type ReportSchedule = {
   id: string;
   organizationId: string;
-  enabled: boolean;
+  pausedAt: Date | null;
   frequency: string;
   sendTime: string;
   weekdays: number[];
@@ -39,7 +39,7 @@ function cronOf(schedule: ReportSchedule) {
 
 /** When the report next goes out, or null while it is paused. */
 export function nextRunAt(schedule: ReportSchedule, timezone: string, from = new Date()): Date | null {
-  if (!schedule.enabled) {
+  if (schedule.pausedAt) {
     return null;
   }
 
@@ -51,7 +51,7 @@ export function nextRunAt(schedule: ReportSchedule, timezone: string, from = new
  * creates exactly one job per tick however many workers run, so a slot is never sent twice.
  */
 export async function syncReportSchedule(schedule: ReportSchedule, timezone: string) {
-  if (!schedule.enabled) {
+  if (schedule.pausedAt) {
     await removeReportSchedule(schedule.id);
 
     return;
@@ -105,7 +105,7 @@ export async function resyncOrganisationReportSchedules(organisationId: string, 
 
   await Promise.all(
     reports.map((report) =>
-      report.enabled ? syncReportSchedule(report, timezone) : removeReportSchedule(report.id),
+      report.pausedAt ? removeReportSchedule(report.id) : syncReportSchedule(report, timezone),
     ),
   );
 }

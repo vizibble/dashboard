@@ -1,6 +1,5 @@
 import { sql } from 'drizzle-orm';
 import {
-  boolean,
   check,
   foreignKey,
   index,
@@ -18,7 +17,7 @@ import { user } from './auth';
 import { dashboard } from './dashboards';
 import { organization } from './organisation';
 
-// --- Reports ---------------------------------------------------------------
+// Reports
 
 /**
  * A scheduled email report. The schedule runs in `timezone`; `period` decides which window
@@ -37,7 +36,8 @@ export const report = pgTable(
     dashboardId: text('dashboard_id').notNull(),
     // Optional note shown above the dashboard.
     message: text('message'),
-    enabled: boolean('enabled').default(true).notNull(),
+    /** When the report was paused; null while it is active. */
+    pausedAt: timestamp('paused_at', { withTimezone: true }),
     frequency: text('frequency').notNull(),
     sendTime: time('send_time').notNull(),
     dayOfMonth: integer('day_of_month'),
@@ -61,7 +61,6 @@ export const report = pgTable(
       sql`(${table.frequency} = 'monthly') = (${table.dayOfMonth} is not null)
         and (${table.dayOfMonth} is null or ${table.dayOfMonth} between 1 and 28)`,
     ),
-    index('email_reports_organization_idx').on(table.organizationId),
     foreignKey({
       name: 'email_reports_dashboard_same_organization_fk',
       columns: [table.organizationId, table.dashboardId],

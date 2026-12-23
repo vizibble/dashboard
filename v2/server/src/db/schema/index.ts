@@ -19,7 +19,13 @@ export * from './whatsapp';
 import { alertEvent, alertRule, alertRuleRecipient, alertState } from './alerts';
 import { account, session, user, verification } from './auth';
 import { deviceContext } from './context';
-import { dashboard, dashboardShareLink, dashboardWidget, dashboardWidgetThreshold } from './dashboards';
+import {
+  dashboard,
+  dashboardShareLink,
+  dashboardWidget,
+  dashboardWidgetThreshold,
+  defaultDashboard,
+} from './dashboards';
 import { device } from './devices';
 import { integrationGrant, integrationLinkCode } from './integrations';
 import { jobCard } from './job-cards';
@@ -66,6 +72,7 @@ export const databaseSchema = {
   telemetry,
   dashboardShareLink,
   dashboard,
+  defaultDashboard,
   dashboardWidget,
   dashboardWidgetThreshold,
   jwks,

@@ -6,7 +6,7 @@ import {
   PlayIcon,
   TrashIcon,
 } from '@phosphor-icons/react';
-import { describeAlertCondition } from '@vizibble/shared/alerts';
+import { describeAlertCondition, machineStateMetric } from '@vizibble/shared/alerts';
 import { Link, useNavigate } from 'react-router-dom';
 
 import { useAlertDialogs, useAlertQuickActions } from '@/app/pages/alerts/shared/hooks/use-alert-actions';
@@ -49,7 +49,10 @@ export function AlertsTable({ alerts }: { alerts: AlertSummary[] }) {
             {alert.name}
           </Link>
           <span className="text-muted-foreground truncate text-xs">
-            {describeAlertCondition(alert, { label: alert.metric_key, unit: null })}
+            {describeAlertCondition(
+              alert,
+              machineStateMetric(alert.metric_key) ?? { label: alert.metric_key, unit: null },
+            )}
           </span>
         </div>
       ),

@@ -1,6 +1,5 @@
 import { relations, sql } from 'drizzle-orm';
 import {
-  boolean,
   check,
   doublePrecision,
   index,
@@ -63,22 +62,21 @@ export const parameter = pgTable(
     organizationId: text('organization_id').references(() => organization.id, { onDelete: 'cascade' }),
     key: text('key').notNull(),
     label: text('label').notNull(),
-    // reading: sent by the device as telemetry. context: holds on a device until it changes (operator, target…), set by people or the device.
-    kind: text('kind', { enum: ['reading', 'context', 'calculated'] }).notNull(),
+    // reading: sent by the device as telemetry. counter: a reading that is a running total and only goes up, except
+    // when it resets. context: holds on a device until it changes (operator, target…), set by people or the device.
+    kind: text('kind', { enum: ['reading', 'counter', 'context', 'calculated'] }).notNull(),
     unit: text('unit'),
     symbol: text('symbol'),
     dataType: text('data_type', { enum: ['number', 'integer', 'string', 'boolean'] }).notNull(),
     formula: text('formula'),
-    // A running total that only goes up (meter, counter), except when it resets.
-    isCounter: boolean('is_counter').default(false).notNull(),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    check('parameters_kind_check', sql`${table.kind} in ('reading', 'context', 'calculated')`),
+    check('parameters_kind_check', sql`${table.kind} in ('reading', 'counter', 'context', 'calculated')`),
     check('parameters_data_type_check', sql`${table.dataType} in ('number', 'integer', 'string', 'boolean')`),
     check(
       'parameters_counter_numeric_check',
-      sql`not ${table.isCounter} or (${table.kind} = 'reading' and ${table.dataType} in ('number', 'integer'))`,
+      sql`${table.kind} <> 'counter' or ${table.dataType} in ('number', 'integer')`,
     ),
     check(
       'parameters_context_type_check',

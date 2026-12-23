@@ -1,58 +1,34 @@
 import { z } from 'zod';
 
 import { idSchema, metricKeySchema, numericMetricValueSchema, timestampSchema } from './common';
-import { ingestContextSchema } from './context';
 
-const numericReadingSchema = z
-  .object({
-    metric_key: metricKeySchema,
-    timestamp: timestampSchema,
-    value_numeric: numericMetricValueSchema,
-  })
-  .strict();
+const MAX_VALUES = 500;
 
-const typedNumericReadingSchema = z
-  .object({
-    metric_key: metricKeySchema,
-    timestamp: timestampSchema,
-    value_type: z.literal('number'),
-    value_numeric: numericMetricValueSchema,
-  })
-  .strict();
-
-const stringReadingSchema = z
-  .object({
-    metric_key: metricKeySchema,
-    timestamp: timestampSchema,
-    value_type: z.literal('string'),
-    value_text: z.string().max(10_000),
-  })
-  .strict();
-
-const booleanReadingSchema = z
-  .object({
-    metric_key: metricKeySchema,
-    timestamp: timestampSchema,
-    value_type: z.literal('boolean'),
-    value_boolean: z.boolean(),
-  })
-  .strict();
-
+/**
+ * What a device sends: one entry per moment, with every value it has for that moment by key. The device's
+ * template says which keys are readings and which are context (operator, grade…), and their types.
+ * Context is sent only when it changes; null clears it.
+ */
 export const ingestTelemetrySchema = z
-  .object({
-    readings: z
-      .array(
-        z.union([numericReadingSchema, typedNumericReadingSchema, stringReadingSchema, booleanReadingSchema]),
-      )
-      .max(500)
-      .default([]),
-    /** Context changes (operator, grade…), sent only when they change. */
-    context: ingestContextSchema.default([]),
-  })
-  .strict()
-  .refine((value) => value.readings.length > 0 || value.context.length > 0, {
-    message: 'Send readings or context',
-  });
+  .array(
+    z
+      .object({
+        at: timestampSchema,
+        values: z
+          .record(
+            metricKeySchema,
+            z.union([numericMetricValueSchema, z.string().max(10_000), z.boolean(), z.null()]),
+          )
+          .refine((values) => Object.keys(values).length > 0, { message: 'Send at least one value' }),
+      })
+      .strict(),
+  )
+  .min(1)
+  .max(MAX_VALUES)
+  .refine(
+    (entries) => entries.reduce((total, entry) => total + Object.keys(entry.values).length, 0) <= MAX_VALUES,
+    { message: `Send at most ${MAX_VALUES} values at once` },
+  );
 
 export const telemetryQuerySchema = z
   .object({
@@ -83,9 +59,9 @@ export const telemetryReadingSchema = z.object({
 
 export const ingestTelemetryResultSchema = z.object({
   accepted: z.number().int(),
-  /** Readings not stored: the device has no device, the device has no such reading, or a value of the wrong type. */
+  /** Readings not stored: the template has no such key, or the value is empty or of the wrong type. */
   skipped: z.number().int(),
-  /** Context keys not stored: not on the device's template, or a value of the wrong type. */
+  /** Context keys not stored: a value of the wrong type. */
   skipped_context: z.array(z.string()),
 });
 

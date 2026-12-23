@@ -103,7 +103,7 @@ export async function resolveTimeRange(
 ): Promise<ResolvedRange> {
   if (range === 'custom') {
     if (!customFrom || !customTo) {
-      throw new ApiError(400, 'A custom range needs a start and an end');
+      throw new ApiError(400, 'A custom range needs a start and an end.');
     }
     const from = new Date(customFrom);
 
@@ -170,7 +170,7 @@ export async function resolveTimeRange(
       };
       break;
     default:
-      throw new ApiError(400, 'Unsupported time range');
+      throw new ApiError(400, 'Unsupported time range.');
   }
 
   const [row] = await db.execute<{
@@ -264,7 +264,7 @@ async function resolveShiftRange(
 
   if (range === 'current_shift') {
     if (!currentStart) {
-      throw new ApiError(400, 'No shift is running right now');
+      throw new ApiError(400, 'No shift is running right now.');
     }
     if (!previousStart) {
       return withShiftedPrevious(currentStart, now);
@@ -280,7 +280,7 @@ async function resolveShiftRange(
   }
 
   if (!previousStart || !previousEnd) {
-    throw new ApiError(400, 'No shift has finished yet');
+    throw new ApiError(400, 'No shift has finished yet.');
   }
   if (!beforeStart || !beforeEnd) {
     return withShiftedPrevious(previousStart, previousEnd);
@@ -304,10 +304,10 @@ function checked(range: ResolvedRange): ResolvedRange {
   const span = range.to.getTime() - range.from.getTime();
 
   if (!(span > 0)) {
-    throw new ApiError(400, 'The time range is empty');
+    throw new ApiError(400, 'The time range is empty.');
   }
   if (span > MAX_RANGE_MS) {
-    throw new ApiError(400, 'Time ranges can cover at most 400 days');
+    throw new ApiError(400, 'Time ranges can cover at most 400 days.');
   }
 
   return range;

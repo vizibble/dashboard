@@ -4,7 +4,7 @@ import { useState } from 'react';
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { RejectFields } from '@/app/pages/job-cards/components/reject-fields';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
-import { operatorsOf } from '@/app/pages/job-cards/shared/lib/job';
+import { formatCount, machineRejects, operatorsOf } from '@/app/pages/job-cards/shared/lib/job';
 import { DateTimeField } from '@/app/shared/components/forms/date-time-field';
 import { Button } from '@/app/shared/components/ui/button';
 import {
@@ -36,6 +36,8 @@ export function RejectDialog({
 
   const operators = operatorsOf(job);
 
+  const machine = machineRejects(job);
+
   const [operator, setOperator] = useState(operators.at(-1) ?? '');
 
   const [at, setAt] = useState<string | null>(null);
@@ -47,7 +49,11 @@ export function RejectDialog({
       <DialogContent>
         <DialogHeader>
           <DialogTitle>Add rejection on {job.device_name}</DialogTitle>
-          <DialogDescription>Adds to what is already recorded for this job.</DialogDescription>
+          <DialogDescription>
+            {machine > 0
+              ? `Machine counted ${formatCount(machine)}. Say why here; these are not added on top unless they pass that count.`
+              : 'Adds to what is already recorded for this job.'}
+          </DialogDescription>
         </DialogHeader>
         <form
           className="grid gap-4"

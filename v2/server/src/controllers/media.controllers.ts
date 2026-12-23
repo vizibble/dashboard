@@ -1,7 +1,8 @@
 import type { Request, Response } from 'express';
 
-import { ApiError, sendData, textParam } from '@/lib/core/http';
+import { ApiError, sendData } from '@/lib/core/http';
 import { uploadImage } from '@/lib/media/object-storage';
+import { currentOrganisationId } from '@/middleware/require-organisation-member';
 import { updateOrganisationLogoQuery } from '@/models/organisation.models';
 import { uploadedImageSchema } from '@vizibble/shared/media';
 
@@ -20,7 +21,7 @@ export async function uploadAvatarController(req: Request, res: Response) {
 }
 
 export async function uploadOrganisationLogoController(req: Request, res: Response) {
-  const organisationId = textParam(req.params.organisationId, 'organisation id');
+  const organisationId = currentOrganisationId(req);
 
   const { url, emailUrl } = await uploadImage(imageBuffer(req), 'organisation-logos');
 

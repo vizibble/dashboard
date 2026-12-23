@@ -1,26 +1,19 @@
 import {
-  BatteryHighIcon,
-  ChartBarHorizontalIcon,
   ChartBarIcon,
   ChartDonutIcon,
   ChartLineIcon,
-  ChartLineUpIcon,
-  CircleNotchIcon,
-  CompassIcon,
-  DropHalfBottomIcon,
   GaugeIcon,
   HashIcon,
-  LightbulbIcon,
-  MapPinIcon,
+  ListChecksIcon,
   PulseIcon,
   SpeedometerIcon,
   TableIcon,
-  ThermometerSimpleIcon,
   ToggleLeftIcon,
-  TrendUpIcon,
   UsersIcon,
+  WarningIcon,
   type Icon,
 } from '@phosphor-icons/react';
+import { widgetTypes } from '@vizibble/shared/dashboards';
 
 import type { WidgetEditor } from '@/app/pages/dashboards/shared/hooks/use-widget-editor';
 import { WIDGET_TYPE_LABELS } from '@/app/pages/dashboards/shared/lib/labels';
@@ -31,50 +24,18 @@ import { cn } from '@/app/shared/utils/cn';
 
 const TYPE_ICONS: Record<WidgetType, Icon> = {
   kpi: HashIcon,
-  stat: TrendUpIcon,
   gauge: GaugeIcon,
-  radial: CircleNotchIcon,
-  thermometer: ThermometerSimpleIcon,
-  level: DropHalfBottomIcon,
-  battery: BatteryHighIcon,
-  linear: ChartBarHorizontalIcon,
-  compass: CompassIcon,
   donut: ChartDonutIcon,
-  indicator: LightbulbIcon,
   line: ChartLineIcon,
-  area: ChartLineUpIcon,
   bar: ChartBarIcon,
   state: ToggleLeftIcon,
   table: TableIcon,
-  map: MapPinIcon,
+  status: ListChecksIcon,
   oee: SpeedometerIcon,
+  losses: WarningIcon,
   activity: PulseIcon,
   breakdown: UsersIcon,
 };
-
-/** The order chart types are offered in: current values first, then readings over time. */
-const TYPE_ORDER: readonly WidgetType[] = [
-  'kpi',
-  'stat',
-  'gauge',
-  'radial',
-  'thermometer',
-  'level',
-  'battery',
-  'linear',
-  'compass',
-  'donut',
-  'indicator',
-  'line',
-  'area',
-  'bar',
-  'state',
-  'activity',
-  'oee',
-  'breakdown',
-  'table',
-  'map',
-];
 
 type WidgetTypeChipsProps = Pick<WidgetEditor, 'metrics' | 'metric'> & {
   value: WidgetType;
@@ -92,7 +53,7 @@ export function WidgetTypeChips({ value, metrics, metric, onChange }: WidgetType
       aria-label="Chart type"
       className="grid grid-cols-[repeat(auto-fill,minmax(5.5rem,1fr))] gap-1.5"
     >
-      {TYPE_ORDER.map((type) => (
+      {widgetTypes.map((type) => (
         <TypeTile
           key={type}
           type={type}

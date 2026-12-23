@@ -34,9 +34,15 @@ export function OeeWidget({ result }: WidgetViewProps) {
 
   const oee = mean(ruled.map((row) => row.activity.oee.oee));
 
+  // The three parts say which one to work on.
+  const parts = (['availability', 'performance', 'quality'] as const).map((key) => ({
+    key,
+    value: mean(ruled.map((row) => row.activity.oee[key])),
+  }));
+
   return (
-    <div className="flex h-full items-center justify-center">
-      <div className="relative aspect-square h-full max-h-40 min-h-24">
+    <div className="flex h-full flex-col items-center justify-center gap-2">
+      <div className="relative aspect-square max-h-40 min-h-20 flex-1">
         <svg viewBox="0 0 100 100" className="size-full -rotate-90" aria-hidden="true">
           <circle cx="50" cy="50" r={RADIUS} fill="none" strokeWidth="9" className="stroke-muted" />
           {oee !== null && (
@@ -57,6 +63,14 @@ export function OeeWidget({ result }: WidgetViewProps) {
           <span className="text-muted-foreground text-xs">OEE</span>
         </div>
       </div>
+      <dl className="flex shrink-0 gap-4 text-center text-xs">
+        {parts.map((part) => (
+          <div key={part.key}>
+            <dt className="text-muted-foreground capitalize">{part.key}</dt>
+            <dd className="font-semibold tabular-nums">{formatPercent(part.value)}</dd>
+          </div>
+        ))}
+      </dl>
     </div>
   );
 }

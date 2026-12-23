@@ -4,38 +4,20 @@ import type { Aggregation, DiscoveredMetric, WidgetType } from '@/app/pages/dash
 
 /** What each chart type can show, and which settings apply to it. */
 
-const TIME_SERIES_TYPES: readonly WidgetType[] = ['line', 'area', 'bar'];
+const TIME_SERIES_TYPES: readonly WidgetType[] = ['line', 'bar'];
 
 /** Widgets drawn from readings grouped into time intervals. */
-const BUCKETED_TYPES: readonly WidgetType[] = ['stat', 'line', 'area', 'bar'];
+const BUCKETED_TYPES: readonly WidgetType[] = ['line', 'bar'];
 
-const SPLITTABLE_TYPES: readonly WidgetType[] = [
-  'kpi',
-  'line',
-  'area',
-  'bar',
-  'linear',
-  'indicator',
-  'donut',
-];
+const SPLITTABLE_TYPES: readonly WidgetType[] = ['kpi', 'line', 'bar', 'donut'];
 
-const RANGED_TYPES: readonly WidgetType[] = [
-  'gauge',
-  'radial',
-  'thermometer',
-  'level',
-  'battery',
-  'linear',
-  'line',
-  'area',
-  'bar',
-];
+const RANGED_TYPES: readonly WidgetType[] = ['gauge', 'line', 'bar'];
 
 /** Widgets drawn from the device template's running rule, not from a chosen reading. */
-const RULE_TYPES: readonly WidgetType[] = ['oee', 'activity', 'breakdown'];
+const RULE_TYPES: readonly WidgetType[] = ['status', 'activity', 'oee', 'losses', 'breakdown'];
 
 /** Widgets that show the unit nowhere else: charts label their axis and value widgets their number. */
-const UNIT_IN_TITLE_TYPES: readonly WidgetType[] = ['table', 'map'];
+const UNIT_IN_TITLE_TYPES: readonly WidgetType[] = ['table'];
 
 /** Whether the widget takes its data from the template's running rule. */
 export function isRuleType(type: WidgetType) {
@@ -109,9 +91,6 @@ function canShowType(type: WidgetType, metrics: DiscoveredMetric[], metric: Disc
   if (metrics.length === 0 || isRuleType(type)) {
     return true;
   }
-  if (type === 'map') {
-    return metrics.filter(isNumericMetric).length >= 2 && (!metric || isNumericMetric(metric));
-  }
   if (metric) {
     return dataTypesByWidget[type].includes(metric.data_type);
   }
@@ -134,9 +113,6 @@ export function unavailableReason(
 ): string | null {
   if (canShowType(type, metrics, metric)) {
     return null;
-  }
-  if (type === 'map') {
-    return 'A map needs a numeric parameter to show, plus two numeric parameters for latitude and longitude.';
   }
   const kinds = [...new Set(dataTypesByWidget[type].map((dataType) => DATA_KIND_LABELS[dataType]))];
 

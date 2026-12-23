@@ -1,4 +1,4 @@
-import { and, asc, eq, gt, inArray, isNull, ne, or, sql } from 'drizzle-orm';
+import { and, asc, eq, getTableColumns, gt, inArray, isNull, or, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
 import {
@@ -6,12 +6,19 @@ import {
   dashboardShareLink,
   dashboardWidget,
   dashboardWidgetThreshold,
+  defaultDashboard,
   target,
 } from '@/db/schema';
 
 type Tx = Parameters<Parameters<typeof db.transaction>[0]>[0];
 
-export type DashboardRow = typeof dashboard.$inferSelect;
+export type DashboardRow = typeof dashboard.$inferSelect & { isDefault: boolean };
+
+const dashboardColumns = {
+  ...getTableColumns(dashboard),
+  isDefault: sql<boolean>`exists (select 1 from ${defaultDashboard} where ${defaultDashboard.dashboardId} = ${dashboard.id})`,
+};
+
 export type WidgetValues = Omit<
   typeof dashboardWidget.$inferInsert,
   'id' | 'organizationId' | 'dashboardId' | 'createdAt' | 'updatedAt'
@@ -20,7 +27,6 @@ export type SourceValues = {
   deviceId: string | null;
   locationId: string | null;
   templateId: string | null;
-  includeChildLocations: boolean;
 };
 export type ThresholdValues = {
   value: string;
@@ -63,15 +69,15 @@ export function listDashboardsQuery(
   );
 
   return db
-    .select()
+    .select(dashboardColumns)
     .from(dashboard)
     .where(and(...conditions))
-    .orderBy(sql`${dashboard.isDefault} desc`, asc(dashboard.name));
+    .orderBy(sql`${dashboardColumns.isDefault} desc`, asc(dashboard.name));
 }
 
 export async function findDashboardQuery(id: string, organisationId: string, userId: string) {
   const [row] = await db
-    .select()
+    .select(dashboardColumns)
     .from(dashboard)
     .where(and(eq(dashboard.id, id), eq(dashboard.organizationId, organisationId), visibleTo(userId)))
     .limit(1);
@@ -82,7 +88,7 @@ export async function findDashboardQuery(id: string, organisationId: string, use
 /** Any dashboard of the organisation, whoever can see it; for reports. */
 export async function findOrganisationDashboardQuery(id: string, organisationId: string) {
   const [row] = await db
-    .select()
+    .select(dashboardColumns)
     .from(dashboard)
     .where(and(eq(dashboard.id, id), eq(dashboard.organizationId, organisationId)))
     .limit(1);
@@ -90,56 +96,60 @@ export async function findOrganisationDashboardQuery(id: string, organisationId:
   return row;
 }
 
-/** Only one default per scope target: clear the others before setting this one. */
-async function clearOtherDefaults(tx: Tx, row: DashboardRow) {
-  const target = row.locationId ?? row.deviceId ?? row.templateId ?? '';
-
-  // Serialise concurrent default-setters for one target, so the later one waits and then clears
-  // the earlier default instead of failing on the unique index.
-  await tx.execute(
-    sql`select pg_advisory_xact_lock(hashtextextended(${`dashboard-default:${row.organizationId}:${row.scope}:${target}`}, 0))`,
-  );
-  await tx
-    .update(dashboard)
-    .set({ isDefault: false })
-    .where(
-      and(
-        eq(dashboard.organizationId, row.organizationId),
-        eq(dashboard.scope, row.scope),
-        sql`coalesce(${dashboard.locationId}, ${dashboard.deviceId}, ${dashboard.templateId}, '') = ${target}`,
-        ne(dashboard.id, row.id),
-        eq(dashboard.isDefault, true),
-      ),
-    );
+/** Makes this the scope's default in place of any other, or stops it being the default. */
+async function setDefault(tx: Tx, row: typeof dashboard.$inferSelect, isDefault: boolean) {
+  if (isDefault) {
+    await tx
+      .insert(defaultDashboard)
+      .values({ organizationId: row.organizationId, scopeId: row.scopeId, dashboardId: row.id })
+      .onConflictDoUpdate({
+        target: [defaultDashboard.organizationId, defaultDashboard.scopeId],
+        set: { dashboardId: row.id },
+      });
+  } else {
+    await tx.delete(defaultDashboard).where(eq(defaultDashboard.dashboardId, row.id));
+  }
 }
 
-export function insertDashboardQuery(values: typeof dashboard.$inferInsert) {
+export function insertDashboardQuery(
+  values: typeof dashboard.$inferInsert,
+  isDefault: boolean,
+): Promise<DashboardRow> {
   return db.transaction(async (tx) => {
-    if (values.isDefault) {
-      await clearOtherDefaults(tx, values as DashboardRow);
-    }
     const [row] = await tx.insert(dashboard).values(values).returning();
 
     if (!row) {
       throw new Error('Failed to create the dashboard');
     }
+    if (isDefault) {
+      await setDefault(tx, row, true);
+    }
 
-    return row;
+    return { ...row, isDefault };
   });
 }
 
-export function updateDashboardQuery(current: DashboardRow, values: Partial<typeof dashboard.$inferInsert>) {
+/** `isDefault` undefined leaves the default as it is. */
+export function updateDashboardQuery(
+  current: DashboardRow,
+  values: Partial<typeof dashboard.$inferInsert>,
+  isDefault?: boolean,
+): Promise<DashboardRow | undefined> {
   return db.transaction(async (tx) => {
-    if (values.isDefault) {
-      await clearOtherDefaults(tx, current);
-    }
     const [row] = await tx
       .update(dashboard)
-      .set(values)
+      .set({ ...values, updatedAt: new Date() })
       .where(and(eq(dashboard.id, current.id), eq(dashboard.organizationId, current.organizationId)))
       .returning();
 
-    return row;
+    if (!row) {
+      return undefined;
+    }
+    if (isDefault !== undefined) {
+      await setDefault(tx, row, isDefault);
+    }
+
+    return { ...row, isDefault: isDefault ?? current.isDefault };
   });
 }
 
@@ -152,7 +162,7 @@ export async function removeDashboardQuery(id: string, organisationId: string) {
   return row;
 }
 
-// --- Widgets -------------------------------------------------------------------
+// Widgets
 
 /** Widgets with their sources and thresholds in three queries, not one per widget. */
 export async function listWidgetsQuery(dashboardId: string, organisationId: string) {
@@ -182,12 +192,17 @@ export async function listWidgetsQuery(dashboardId: string, organisationId: stri
   const sourcesBy = new Map<string, typeof sources>();
 
   for (const source of sources) {
-    const list = sourcesBy.get(source.widgetId!);
+    const widgetId = source.widgetId;
+
+    if (!widgetId) {
+      continue;
+    }
+    const list = sourcesBy.get(widgetId);
 
     if (list) {
       list.push(source);
     } else {
-      sourcesBy.set(source.widgetId!, [source]);
+      sourcesBy.set(widgetId, [source]);
     }
   }
   const thresholdsBy = new Map<string, typeof thresholds>();
@@ -440,7 +455,7 @@ export async function deleteShareLinkQuery(dashboardId: string, organisationId: 
 /** The dashboard behind a live (unexpired) token, or undefined. */
 export async function findSharedDashboardQuery(token: string) {
   const [row] = await db
-    .select({ dashboard })
+    .select({ dashboard: dashboardColumns })
     .from(dashboardShareLink)
     .innerJoin(
       dashboard,

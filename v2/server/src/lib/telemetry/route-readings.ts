@@ -1,10 +1,43 @@
 import type { telemetry } from '@/db/schema';
+import { contextValueSchema } from '@vizibble/shared/context';
 import { evaluateFormula } from '@vizibble/shared/formula';
 import type { IngestTelemetryInput } from '@vizibble/shared/telemetry';
 
-type Reading = IngestTelemetryInput['readings'][number];
+type Reading = { key: string; at: Date; value: IngestTelemetryInput[number]['values'][string] };
 export type DataType = 'number' | 'integer' | 'string' | 'boolean';
 type Row = Omit<typeof telemetry.$inferInsert, 'deviceId'>;
+
+/**
+ * Splits what a device sent into readings and context, by the template's context keys. Keys the template
+ * doesn't have count as readings, so they show up as ignored inputs on the device.
+ */
+export function splitEntries(entries: IngestTelemetryInput, contextKeys: Set<string>) {
+  const readings: Reading[] = [];
+
+  const context: { key: string; at: Date; value: string | number | null }[] = [];
+
+  const skippedContext: string[] = [];
+
+  for (const entry of entries) {
+    const at = new Date(entry.at);
+
+    for (const [key, value] of Object.entries(entry.values)) {
+      if (!contextKeys.has(key)) {
+        readings.push({ key, at, value });
+        continue;
+      }
+      const parsed = contextValueSchema.safeParse(value);
+
+      if (parsed.success) {
+        context.push({ key, at, value: parsed.data });
+      } else {
+        skippedContext.push(key);
+      }
+    }
+  }
+
+  return { readings, context, skippedContext };
+}
 
 /** Where a device's readings go: the device itself, under the metric name the hardware sends. */
 export type DeviceRouting = {
@@ -14,19 +47,20 @@ export type DeviceRouting = {
 };
 
 /** Why a reading can't be stored, or null when it can. */
-function problem(reading: Reading, metricKey: string, dataType: DataType | undefined) {
+function problem({ key, value }: Reading, dataType: DataType | undefined) {
   if (!dataType) {
-    return `The machine has no "${metricKey}" reading in its template`;
+    return `The machine has no "${key}" reading in its template`;
   }
-  const sent = 'value_type' in reading ? reading.value_type : 'number';
-
+  if (value === null) {
+    return `"${key}" has no value`;
+  }
   const expected = dataType === 'integer' ? 'number' : dataType;
 
-  if (sent !== expected) {
-    return `"${metricKey}" needs a ${expected} value`;
+  if (typeof value !== expected) {
+    return `"${key}" needs a ${expected} value`;
   }
-  if (dataType === 'integer' && 'value_numeric' in reading && !Number.isInteger(reading.value_numeric)) {
-    return `"${metricKey}" needs a whole number`;
+  if (dataType === 'integer' && !Number.isInteger(value)) {
+    return `"${key}" needs a whole number`;
   }
 
   return null;
@@ -46,26 +80,24 @@ export function routeReadings(readings: Reading[], routing: DeviceRouting) {
   for (const reading of readings) {
     const deviceId = routing.deviceId;
 
-    const why = problem(
-      reading,
-      reading.metric_key,
-      routing.metricTypes.get(deviceId)?.get(reading.metric_key),
-    );
+    const { key, at, value } = reading;
+
+    const why = problem(reading, routing.metricTypes.get(deviceId)?.get(key));
 
     if (why) {
       skipped += 1;
-      problems.set(reading.metric_key, why);
+      problems.set(key, why);
       continue;
     }
-    problems.delete(reading.metric_key);
+    problems.delete(key);
     const rows = byDevice.get(deviceId) ?? [];
 
     rows.push({
-      metricKey: reading.metric_key,
-      timestamp: new Date(reading.timestamp),
-      valueNumeric: 'value_numeric' in reading ? reading.value_numeric : null,
-      valueText: 'value_text' in reading ? reading.value_text : null,
-      valueBoolean: 'value_boolean' in reading ? reading.value_boolean : null,
+      metricKey: key,
+      timestamp: at,
+      valueNumeric: typeof value === 'number' ? value : null,
+      valueText: typeof value === 'string' ? value : null,
+      valueBoolean: typeof value === 'boolean' ? value : null,
     });
     byDevice.set(deviceId, rows);
   }
@@ -130,11 +162,11 @@ export function latestInputs(readings: Reading[], problems: Map<string, string>,
 
   const names = new Set(knownInputs);
 
-  for (const reading of readings) {
-    const name = reading.metric_key;
-
-    const at = new Date(reading.timestamp);
-
+  for (const { key: name, at, value } of readings) {
+    // An empty value has nothing to show.
+    if (value === null) {
+      continue;
+    }
     const seen = latest.get(name);
 
     if ((seen && seen.at >= at) || (!names.has(name) && names.size >= MAX_INPUTS)) {
@@ -143,9 +175,9 @@ export function latestInputs(readings: Reading[], problems: Map<string, string>,
     names.add(name);
     latest.set(name, {
       name,
-      valueNumeric: 'value_numeric' in reading ? reading.value_numeric : null,
-      valueText: 'value_text' in reading ? reading.value_text.slice(0, 100) : null,
-      valueBoolean: 'value_boolean' in reading ? reading.value_boolean : null,
+      valueNumeric: typeof value === 'number' ? value : null,
+      valueText: typeof value === 'string' ? value.slice(0, 100) : null,
+      valueBoolean: typeof value === 'boolean' ? value : null,
       at,
       problem: problems.get(name) ?? null,
     });

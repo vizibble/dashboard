@@ -18,8 +18,10 @@ import { evaluateAlert, type EvaluatedRule } from '@/lib/alerts/evaluate-alert';
 import { alertUrl, emailRuleOf, metricLabelOf } from '@/lib/alerts/run-alert';
 import { resolveScope } from '@/lib/analytics/analytics-engine';
 import { can } from '@/lib/auth/permissions';
-import { ApiError, body, parse, sendData, textParam, uuidParam } from '@/lib/core/http';
+import { ApiError, body, parse, sendData, uuidParam } from '@/lib/core/http';
+import { logger } from '@/lib/core/logger';
 import { sendComposedMessage } from '@/lib/email/email';
+import { currentOrganisationId } from '@/middleware/require-organisation-member';
 import { currentUserId } from '@/middleware/require-user';
 import {
   findAlertQuery,
@@ -39,10 +41,6 @@ import {
   findUserEmailQuery,
 } from '@/models/organisation.models';
 
-function organisationParam(req: Request) {
-  return textParam(req.params.organisationId, 'organisation id');
-}
-
 const toNumber = (value: string | null) => (value === null ? null : Number(value));
 
 function presentSummary(
@@ -52,7 +50,7 @@ function presentSummary(
   return {
     id: rule.id,
     name: rule.name,
-    enabled: rule.enabled,
+    enabled: rule.pausedAt === null,
     metricKey: rule.metricKey,
     operator: rule.operator,
     threshold: Number(rule.threshold),
@@ -102,20 +100,20 @@ function presentEvent(event: AlertEventRow) {
 async function alertOrThrow(req: Request) {
   const id = uuidParam(req.params.alertId, 'alert id');
 
-  const rule = await findAlertQuery(id, organisationParam(req));
+  const rule = await findAlertQuery(id, currentOrganisationId(req));
 
   if (!rule) {
-    throw new ApiError(404, 'Alert not found');
+    throw new ApiError(404, 'Alert not found.');
   }
 
   return rule;
 }
 
 async function sendDetail(req: Request, res: Response, id: string, status = 200) {
-  const rule = await findAlertQuery(id, organisationParam(req));
+  const rule = await findAlertQuery(id, currentOrganisationId(req));
 
   if (!rule) {
-    throw new ApiError(404, 'Alert not found');
+    throw new ApiError(404, 'Alert not found.');
   }
 
   return sendData(res, await presentDetail(rule, can(req, { alert: ['update'] })), status, alertDetailSchema);
@@ -157,7 +155,7 @@ function asRule(input: ParsedAlertInput): CheckableRule {
 function asInput(rule: AlertRuleDetail) {
   return {
     name: rule.name,
-    enabled: rule.enabled,
+    enabled: rule.pausedAt === null,
     sources: rule.sources,
     metric_key: rule.metricKey,
     operator: rule.operator,
@@ -218,7 +216,7 @@ async function sampleEmail(
 }
 
 async function saveAndRespond(req: Request, res: Response, id: string | null, input: ParsedAlertInput) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   await assertSourcesInOrganisation(organisationId, input);
   if (id) {
@@ -231,7 +229,7 @@ async function saveAndRespond(req: Request, res: Response, id: string | null, in
 }
 
 export async function listAlertsController(req: Request, res: Response) {
-  const rows = await listAlertsQuery(organisationParam(req));
+  const rows = await listAlertsQuery(currentOrganisationId(req));
 
   const canEdit = can(req, { alert: ['update'] });
 
@@ -275,10 +273,10 @@ export async function setAlertEnabledController(req: Request, res: Response) {
 
   const { enabled } = parse(alertEnabledSchema, body(req));
 
-  const row = await setAlertEnabledQuery(id, organisationParam(req), enabled);
+  const row = await setAlertEnabledQuery(id, currentOrganisationId(req), enabled);
 
   if (!row) {
-    throw new ApiError(404, 'Alert not found');
+    throw new ApiError(404, 'Alert not found.');
   }
 
   return sendDetail(req, res, id);
@@ -287,10 +285,10 @@ export async function setAlertEnabledController(req: Request, res: Response) {
 export async function deleteAlertController(req: Request, res: Response) {
   const id = uuidParam(req.params.alertId, 'alert id');
 
-  const row = await removeAlertQuery(id, organisationParam(req));
+  const row = await removeAlertQuery(id, currentOrganisationId(req));
 
   if (!row) {
-    throw new ApiError(404, 'Alert not found');
+    throw new ApiError(404, 'Alert not found.');
   }
 
   return res.status(204).end();
@@ -306,7 +304,7 @@ export async function listAlertEventsController(req: Request, res: Response) {
 
 /** Checks a draft against current data and returns the email it would send. */
 export async function previewAlertController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const input = parse(alertInputSchema, body(req));
 
@@ -332,14 +330,14 @@ export async function previewAlertController(req: Request, res: Response) {
 
 /** Sends the saved alert's email, marked as a test, to the signed-in user only. */
 export async function testAlertController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const rule = await alertOrThrow(req);
 
   const to = await findUserEmailQuery(currentUserId(req));
 
   if (!to) {
-    throw new ApiError(400, 'Your account has no email address');
+    throw new ApiError(400, 'Your account has no email address.');
   }
   const { email } = await sampleEmail(organisationId, rule, { test: true, alertId: rule.id });
 
@@ -356,7 +354,7 @@ export async function testAlertController(req: Request, res: Response) {
       attachments: [],
     });
   } catch (error) {
-    console.error('[alerts] test email failed', error);
+    logger.error('Test alert email failed', { error });
     throw new ApiError(502, "The test email couldn't be sent. Try again in a moment.");
   }
 

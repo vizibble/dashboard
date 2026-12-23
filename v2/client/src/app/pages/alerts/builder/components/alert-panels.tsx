@@ -2,6 +2,7 @@ import {
   alertCalculations,
   alertFrequencies,
   alertOperators,
+  machineStateMetric,
   MAX_ALERT_RECIPIENTS,
 } from '@vizibble/shared/alerts';
 
@@ -69,9 +70,16 @@ export function ConditionPanel({
         value={draft.metric_key}
         metrics={metrics}
         isLoading={isLoading}
+        label="Watch"
         numericOnly
         error={errorOf('metric_key')}
-        onChange={(chosen) => patch({ metric_key: chosen.key })}
+        onChange={(chosen) => {
+          patch({ metric_key: chosen.key });
+          // Machine state is always the value right now.
+          if (machineStateMetric(chosen.key)) {
+            setFrequency('instant');
+          }
+        }}
       />
       <OptionRadios
         id="alert-operator"
@@ -97,14 +105,16 @@ export function ConditionPanel({
         />
         <FieldError>{errorOf('threshold')}</FieldError>
       </Field>
-      <OptionRadios
-        id="alert-frequency"
-        label="How often"
-        value={draft.frequency}
-        options={alertFrequencies}
-        labels={FREQUENCY_LABELS}
-        onChange={setFrequency}
-      />
+      {!machineStateMetric(draft.metric_key) && (
+        <OptionRadios
+          id="alert-frequency"
+          label="How often"
+          value={draft.frequency}
+          options={alertFrequencies}
+          labels={FREQUENCY_LABELS}
+          onChange={setFrequency}
+        />
+      )}
       {draft.frequency !== 'instant' && (
         <OptionRadios
           id="alert-calculation"

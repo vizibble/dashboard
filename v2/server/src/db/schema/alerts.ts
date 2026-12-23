@@ -1,6 +1,12 @@
+import {
+  alertCalculations,
+  alertEventKinds,
+  alertFrequencies,
+  alertOperators,
+  alertStatuses,
+} from '@vizibble/shared/alerts';
 import { sql } from 'drizzle-orm';
 import {
-  boolean,
   check,
   foreignKey,
   index,
@@ -14,6 +20,7 @@ import {
 
 import { user } from './auth';
 import { device } from './devices';
+import { oneOf } from './one-of';
 import { organization } from './organisation';
 
 /**
@@ -29,7 +36,8 @@ export const alertRule = pgTable(
       .notNull()
       .references(() => organization.id, { onDelete: 'cascade' }),
     name: text('name').notNull(),
-    enabled: boolean('enabled').default(true).notNull(),
+    /** When the rule was paused; null while it is active. */
+    pausedAt: timestamp('paused_at', { withTimezone: true }),
     metricKey: text('metric_key').notNull(),
     operator: text('operator').notNull(),
     threshold: numeric('threshold', { precision: 30, scale: 10 }).notNull(),
@@ -46,21 +54,14 @@ export const alertRule = pgTable(
   },
   (table) => [
     unique('alert_rules_organization_id_id_unique').on(table.organizationId, table.id),
-    check('alert_rules_frequency_check', sql`${table.frequency} in ('instant', 'hourly', 'daily', 'weekly')`),
-    check(
-      'alert_rules_calculation_check',
-      sql`${table.calculation} in ('latest', 'avg', 'min', 'max', 'sum')`,
-    ),
+    check('alert_rules_frequency_check', oneOf(table.frequency, alertFrequencies)),
+    check('alert_rules_calculation_check', oneOf(table.calculation, alertCalculations)),
     // Instant alerts read the newest value; the others summarise a period.
     check(
       'alert_rules_calculation_matches_frequency_check',
       sql`(${table.frequency} = 'instant') = (${table.calculation} = 'latest')`,
     ),
-    check(
-      'alert_rules_operator_check',
-      sql`${table.operator} in ('above', 'at_or_above', 'below', 'at_or_below')`,
-    ),
-    index('alert_rules_organization_enabled_idx').on(table.organizationId, table.enabled),
+    check('alert_rules_operator_check', oneOf(table.operator, alertOperators)),
   ],
 );
 
@@ -110,7 +111,7 @@ export const alertState = pgTable(
       columns: [table.organizationId, table.deviceId],
       foreignColumns: [device.organizationId, device.id],
     }).onDelete('cascade'),
-    check('alert_states_status_check', sql`${table.status} in ('ok', 'firing')`),
+    check('alert_states_status_check', oneOf(table.status, alertStatuses)),
     // Device-side lookup for the cascade; the primary key only serves the rule side.
     index('alert_states_device_id_idx').on(table.deviceId),
   ],
@@ -142,7 +143,7 @@ export const alertEvent = pgTable(
       columns: [table.organizationId, table.ruleId],
       foreignColumns: [alertRule.organizationId, alertRule.id],
     }).onDelete('cascade'),
-    check('alert_events_kind_check', sql`${table.kind} in ('triggered', 'resolved')`),
+    check('alert_events_kind_check', oneOf(table.kind, alertEventKinds)),
     check(
       'alert_events_period_order_check',
       sql`${table.periodFrom} is null or ${table.periodTo} is null or ${table.periodFrom} < ${table.periodTo}`,

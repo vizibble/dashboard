@@ -18,10 +18,10 @@ export async function requireUser(req: Request, _res: Response, next: NextFuncti
   });
 
   if (!session) {
-    throw new ApiError(401, 'Authentication required');
+    throw new ApiError(401, 'Authentication required.');
   }
   if (!session.user.emailVerified) {
-    throw new ApiError(403, 'Email verification required');
+    throw new ApiError(403, 'Email verification required.');
   }
   req.userId = session.user.id;
   next();
@@ -29,7 +29,7 @@ export async function requireUser(req: Request, _res: Response, next: NextFuncti
 
 export function currentUserId(req: Request): string {
   if (!req.userId) {
-    throw new ApiError(401, 'Authentication required');
+    throw new ApiError(401, 'Authentication required.');
   }
 
   return req.userId;

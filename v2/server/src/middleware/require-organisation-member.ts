@@ -20,7 +20,7 @@ declare global {
  */
 export async function requireOrganisationMember(req: Request, _res: Response, next: NextFunction) {
   if (!req.userId) {
-    throw new ApiError(401, 'Authentication required');
+    throw new ApiError(401, 'Authentication required.');
   }
 
   const organisationId = textParam(req.params.organisationId, 'organisation id');
@@ -28,7 +28,7 @@ export async function requireOrganisationMember(req: Request, _res: Response, ne
   const membership = await findMembershipQuery(organisationId, req.userId);
 
   if (!membership) {
-    throw new ApiError(403, 'Organisation access denied');
+    throw new ApiError(403, 'Organisation access denied.');
   }
   req.organisationId = organisationId;
   req.memberRole = membership.role;
@@ -37,7 +37,7 @@ export async function requireOrganisationMember(req: Request, _res: Response, ne
 
 export function currentOrganisationId(req: Request): string {
   if (!req.organisationId) {
-    throw new ApiError(400, 'Organisation is required');
+    throw new ApiError(400, 'Organisation is required.');
   }
 
   return req.organisationId;
@@ -45,7 +45,7 @@ export function currentOrganisationId(req: Request): string {
 
 export function currentMemberRole(req: Request): string {
   if (!req.memberRole) {
-    throw new ApiError(403, 'Organisation membership is required');
+    throw new ApiError(403, 'Organisation membership is required.');
   }
 
   return req.memberRole;

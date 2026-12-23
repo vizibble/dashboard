@@ -1,7 +1,8 @@
 import type { Request, Response } from 'express';
 
 import { setDeviceContext, toContextChange } from '@/lib/context/set-context';
-import { ApiError, body, parse, sendData, textParam, uuidParam } from '@/lib/core/http';
+import { ApiError, body, parse, sendData, uuidParam } from '@/lib/core/http';
+import { currentOrganisationId } from '@/middleware/require-organisation-member';
 import { currentUserId } from '@/middleware/require-user';
 import {
   listContextAtQuery,
@@ -13,16 +14,14 @@ import { contextHistoryQuerySchema, deviceContextSchema, setContextSchema } from
 
 const DAY = 86_400_000;
 
-const organisationParam = (req: Request) => textParam(req.params.organisationId, 'organisation id');
-
 async function deviceOf(req: Request) {
   const found = await findDeviceRowQuery(
     uuidParam(req.params.deviceId, 'machine id'),
-    organisationParam(req),
+    currentOrganisationId(req),
   );
 
   if (!found) {
-    throw new ApiError(404, 'Machine not found');
+    throw new ApiError(404, 'Machine not found.');
   }
 
   return found;
@@ -84,7 +83,7 @@ export async function setDeviceContextController(req: Request, res: Response) {
   );
 
   if (skipped.length > 0) {
-    throw new ApiError(400, `Not context keys of this machine's template: ${skipped.join(', ')}`);
+    throw new ApiError(400, `Not context keys of this machine's template: ${skipped.join(', ')}.`);
   }
 
   return getDeviceContextController(req, res);

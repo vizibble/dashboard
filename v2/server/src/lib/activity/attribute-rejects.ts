@@ -1,3 +1,5 @@
+import { rejectedCount } from '@vizibble/shared/job-cards';
+
 /** One job's details and rejects, as recorded. */
 export type JobRejects = {
   /** Part of the job inside the range, 0 to 1. */
@@ -30,10 +32,18 @@ export function attributeRejects(jobs: JobRejects[], keys: string[]) {
       ]),
     );
 
-    const entries = [
-      ...(job.machineTotal === null ? [] : [{ quantity: job.machineTotal, reason: null, operator: null }]),
-      ...job.entries,
-    ];
+    let entries = job.entries;
+
+    // Pieces the machine counted that nobody has explained yet.
+    if (job.machineTotal !== null) {
+      const explained = entries.reduce((sum, entry) => sum + entry.quantity, 0);
+
+      const rest = rejectedCount(job.machineTotal, entries) - explained;
+
+      if (rest > 0 || entries.length === 0) {
+        entries = [...entries, { quantity: rest, reason: null, operator: null }];
+      }
+    }
 
     for (const { quantity: whole, reason, operator } of entries) {
       const quantity = whole * job.share;

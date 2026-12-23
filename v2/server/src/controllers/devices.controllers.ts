@@ -1,7 +1,8 @@
 import type { Request, Response } from 'express';
 
-import { ApiError, body, parse, sendData, textParam, uuidParam } from '@/lib/core/http';
+import { ApiError, body, parse, sendData, uuidParam } from '@/lib/core/http';
 import { hashKey, newKey } from '@/lib/core/keys';
+import { currentOrganisationId } from '@/middleware/require-organisation-member';
 import {
   findDeviceQuery,
   insertDeviceQuery,
@@ -20,25 +21,21 @@ import {
   updateDeviceSchema,
 } from '@vizibble/shared/devices';
 
-function organisationParam(req: Request) {
-  return textParam(req.params.organisationId, 'organisation id');
-}
-
 /** Devices can only live in leaf locations of their own organisation. */
 async function assertLeafLocation(organisationId: string, locationId: string) {
   const location = await findLocationQuery(locationId, organisationId);
 
   if (!location) {
-    throw new ApiError(400, 'The spot must belong to this organisation');
+    throw new ApiError(400, 'The spot must belong to this organisation.');
   }
   if (location.can_have_children) {
-    throw new ApiError(400, 'Machines can only be assigned to spots');
+    throw new ApiError(400, 'Machines can only be assigned to spots.');
   }
 }
 
 async function assertTemplate(organisationId: string, templateId: string) {
   if (!(await findTemplateQuery(templateId, organisationId))) {
-    throw new ApiError(400, 'Template must belong to this organisation');
+    throw new ApiError(400, 'Template must belong to this organisation.');
   }
 }
 
@@ -46,7 +43,7 @@ async function deviceOrThrow(id: string, organisationId: string) {
   const row = await findDeviceQuery(id, organisationId);
 
   if (!row) {
-    throw new ApiError(404, 'Machine not found');
+    throw new ApiError(404, 'Machine not found.');
   }
 
   return row;
@@ -57,7 +54,7 @@ export async function listDevicesController(req: Request, res: Response) {
 
   return sendData(
     res,
-    await listDevicesQuery(organisationParam(req), {
+    await listDevicesQuery(currentOrganisationId(req), {
       locationId: typeof locationId === 'string' ? uuidParam(locationId, 'location id') : undefined,
       templateId: typeof templateId === 'string' ? uuidParam(templateId, 'template id') : undefined,
     }),
@@ -67,7 +64,7 @@ export async function listDevicesController(req: Request, res: Response) {
 }
 
 export async function createDeviceController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const values = parse(createDeviceSchema, body(req));
 
@@ -99,7 +96,7 @@ export async function createDeviceController(req: Request, res: Response) {
 }
 
 export async function getDeviceController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const id = uuidParam(req.params.deviceId, 'machine id');
 
@@ -109,7 +106,7 @@ export async function getDeviceController(req: Request, res: Response) {
 }
 
 export async function updateDeviceController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const id = uuidParam(req.params.deviceId, 'machine id');
 
@@ -139,21 +136,21 @@ export async function updateDeviceController(req: Request, res: Response) {
   const updated = await updateDeviceQuery(id, organisationId, patch);
 
   if (!updated) {
-    throw new ApiError(404, 'Machine not found');
+    throw new ApiError(404, 'Machine not found.');
   }
 
   return sendData(res, await deviceOrThrow(id, organisationId), 200, deviceSchema);
 }
 
 export async function deleteDeviceController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const id = uuidParam(req.params.deviceId, 'machine id');
 
   const deleted = await removeDeviceQuery(id, organisationId);
 
   if (!deleted) {
-    throw new ApiError(404, 'Machine not found');
+    throw new ApiError(404, 'Machine not found.');
   }
 
   return res.status(204).send();
@@ -161,7 +158,7 @@ export async function deleteDeviceController(req: Request, res: Response) {
 
 /** Hardware swap: the new board gets a new key; the old one stops working at once. */
 export async function rotateDeviceKeyController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const id = uuidParam(req.params.deviceId, 'machine id');
 

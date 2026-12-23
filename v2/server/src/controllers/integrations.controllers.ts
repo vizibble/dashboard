@@ -2,12 +2,7 @@ import { fromNodeHeaders } from 'better-auth/node';
 import type { Request, Response } from 'express';
 import { randomBytes, randomInt } from 'node:crypto';
 
-import {
-  deviceStatus,
-  OFFLINE_AFTER_SECONDS,
-  resolveScope,
-  runAnalyticsBatch,
-} from '@/lib/analytics/analytics-engine';
+import { deviceStatus, resolveScope, runAnalyticsBatch } from '@/lib/analytics/analytics-engine';
 import { resolveTimeRange } from '@/lib/analytics/time-range';
 import { auth } from '@/lib/auth/auth';
 import { env } from '@/lib/config/env';
@@ -86,7 +81,7 @@ function digitsOnly(value: string) {
   return value.replace(/\D/g, '');
 }
 
-// --- Integration management (signed-in user) ------------------------------------------
+// Integration management (signed-in user)
 
 export async function getIntegrationsController(req: Request, res: Response) {
   const config = env.AI_INTEGRATIONS;
@@ -151,14 +146,14 @@ export async function createWhatsappLinkCodeController(req: Request, res: Respon
   const config = env.AI_INTEGRATIONS;
 
   if (!config.enabled || !config.whatsappNumber) {
-    throw new ApiError(409, 'WhatsApp is not available on this deployment');
+    throw new ApiError(409, 'WhatsApp is not available on this deployment.');
   }
   const values = parse(createWhatsappLinkCodeSchema, body(req));
 
   const membership = await findMembershipQuery(values.organisation_id, currentUserId(req));
 
   if (!membership) {
-    throw new ApiError(403, 'Organisation access denied');
+    throw new ApiError(403, 'Organisation access denied.');
   }
 
   const code = newLinkCode();
@@ -195,7 +190,7 @@ export async function revokeWhatsappGrantController(req: Request, res: Response)
   const revoked = await revokeGrantQuery(grantId, currentUserId(req));
 
   if (!revoked) {
-    throw new ApiError(404, 'Connection not found');
+    throw new ApiError(404, 'Connection not found.');
   }
 
   return res.status(204).send();
@@ -210,7 +205,7 @@ export async function disconnectAiClientController(req: Request, res: Response) 
   );
 
   if (consents.length === 0) {
-    throw new ApiError(404, 'Connection not found');
+    throw new ApiError(404, 'Connection not found.');
   }
 
   const headers = fromNodeHeaders(req.headers);
@@ -226,13 +221,13 @@ export async function disconnectAiClientController(req: Request, res: Response) 
   return res.status(204).send();
 }
 
-// --- Integration API (Vera) ------------------------------------------------------------
+// Integration API (Vera)
 
 export async function getIntegrationMeController(req: Request, res: Response) {
   const user = await findVerifiedUserQuery(currentUserId(req));
 
   if (!user) {
-    throw new ApiError(401, 'The user account is not available');
+    throw new ApiError(401, 'The user account is not available.');
   }
   const memberships = await listUserMembershipsQuery(user.id);
 
@@ -261,7 +256,7 @@ export async function getIntegrationOrganisationController(req: Request, res: Re
   const organisation = await findOrganisationQuery(currentOrganisationId(req));
 
   if (!organisation) {
-    throw new ApiError(404, 'Organisation not found');
+    throw new ApiError(404, 'Organisation not found.');
   }
 
   return sendData(
@@ -292,7 +287,6 @@ export async function listScopedDevicesController(req: Request, res: Response) {
   return sendData(
     res,
     {
-      offlineAfterSeconds: OFFLINE_AFTER_SECONDS,
       truncated,
       devices: devices.map((device) => ({
         id: device.id,
@@ -300,7 +294,7 @@ export async function listScopedDevicesController(req: Request, res: Response) {
         locationId: device.locationId ?? '',
         templateName: device.templateName,
         lastSeenAt: device.lastSeenAt,
-        status: deviceStatus(device.lastSeenAt, now),
+        status: deviceStatus(device.lastSeenAt, device.offAfterMinutes, now),
       })),
     },
     200,
@@ -327,7 +321,7 @@ function decodeCursor(value: string): ReadingsCursor {
   } catch {
     // Falls through to the 400 below.
   }
-  throw new ApiError(400, 'Invalid cursor');
+  throw new ApiError(400, 'Invalid cursor.');
 }
 
 function readingValue(row: {
@@ -345,7 +339,7 @@ function readingValue(row: {
     return row.valueBoolean;
   }
 
-  throw new ApiError(500, 'Reading has no value');
+  throw new ApiError(500, 'Reading has no value.');
 }
 
 export async function listReadingsController(req: Request, res: Response) {
@@ -360,7 +354,7 @@ export async function listReadingsController(req: Request, res: Response) {
   );
 
   if (range.to.getTime() - range.from.getTime() > MAX_READINGS_RANGE_DAYS * 24 * 60 * 60 * 1000) {
-    throw new ApiError(400, `Raw readings are limited to ${MAX_READINGS_RANGE_DAYS} days per request`);
+    throw new ApiError(400, `Raw readings are limited to ${MAX_READINGS_RANGE_DAYS} days per request.`);
   }
   const rows = await listReadingsPageQuery({
     organisationId: currentOrganisationId(req),
@@ -407,7 +401,7 @@ export async function renderChartController(req: Request, res: Response) {
   const { query, chart_type } = parse(chartRequestSchema, body(req));
 
   if (query.mode !== 'series') {
-    throw new ApiError(400, 'Charts need a time-series query (mode "series")');
+    throw new ApiError(400, 'Charts need a time-series query (mode "series").');
   }
   const calendar = await findCalendarQuery(currentOrganisationId(req));
 
@@ -448,7 +442,7 @@ export async function completeWhatsappLinkController(req: Request, res: Response
   });
 
   if (!grant) {
-    throw new ApiError(422, 'This code is invalid, expired or already used');
+    throw new ApiError(422, 'This code is invalid, expired or already used.');
   }
 
   return sendData(
@@ -467,7 +461,7 @@ export async function completeWhatsappLinkController(req: Request, res: Response
 /** The user unlinked from WhatsApp itself ("unlink"); revokes the grant Vera presented. */
 export async function revokeCurrentGrantController(req: Request, res: Response) {
   if (req.integration?.kind !== 'grant' || !req.integration.grantId) {
-    throw new ApiError(400, 'Only a linked-account delegation can be revoked');
+    throw new ApiError(400, 'Only a linked-account delegation can be revoked.');
   }
   await revokeGrantQuery(req.integration.grantId, currentUserId(req));
 

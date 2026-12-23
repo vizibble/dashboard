@@ -67,33 +67,31 @@ export function WidgetDataFields({
         chooseSourceMode={chooseSourceMode}
       />
 
-      {values.type !== 'map' && (
-        <Field>
-          <FieldLabel htmlFor="widget-range">Time period</FieldLabel>
-          <Select
-            value={values.time_range ?? FOLLOW_DASHBOARD}
-            onValueChange={(value) =>
-              value === FOLLOW_DASHBOARD
-                ? changeTimeRange(null)
-                : isOneOf(timeRanges, value) && changeTimeRange(value)
-            }
-          >
-            <SelectTrigger id="widget-range" className="w-full">
-              <SelectValue />
-            </SelectTrigger>
-            <SelectContent>
-              <SelectItem value={FOLLOW_DASHBOARD}>Same as dashboard</SelectItem>
-              {availableTimeRanges(hasShifts, values.time_range).map((range) => (
-                <SelectItem key={range} value={range}>
-                  {TIME_RANGE_LABELS[range]}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
-        </Field>
-      )}
+      <Field>
+        <FieldLabel htmlFor="widget-range">Time period</FieldLabel>
+        <Select
+          value={values.time_range ?? FOLLOW_DASHBOARD}
+          onValueChange={(value) =>
+            value === FOLLOW_DASHBOARD
+              ? changeTimeRange(null)
+              : isOneOf(timeRanges, value) && changeTimeRange(value)
+          }
+        >
+          <SelectTrigger id="widget-range" className="w-full">
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value={FOLLOW_DASHBOARD}>Same as dashboard</SelectItem>
+            {availableTimeRanges(hasShifts, values.time_range).map((range) => (
+              <SelectItem key={range} value={range}>
+                {TIME_RANGE_LABELS[range]}
+              </SelectItem>
+            ))}
+          </SelectContent>
+        </Select>
+      </Field>
 
-      {values.time_range === 'custom' && values.type !== 'map' && (
+      {values.time_range === 'custom' && (
         <>
           <DateTimeField
             id="widget-from"

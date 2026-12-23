@@ -78,13 +78,6 @@ export function resultToCsv(result: AnalyticsResult): string {
       header.push('Previous period');
     }
 
-    // Map widgets carry each device's position.
-    const hasPosition = result.values.some((item) => item.latitude != null || item.longitude != null);
-
-    if (hasPosition) {
-      header.push('Latitude', 'Longitude');
-    }
-
     rows.push(formatCsvRow(header));
 
     for (const item of result.values) {
@@ -92,9 +85,6 @@ export function resultToCsv(result: AnalyticsResult): string {
 
       if (hasPrevious) {
         row.push(item.previous);
-      }
-      if (hasPosition) {
-        row.push(item.latitude, item.longitude);
       }
 
       rows.push(formatCsvRow(row));

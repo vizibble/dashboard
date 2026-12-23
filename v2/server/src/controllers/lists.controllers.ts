@@ -6,7 +6,8 @@ import {
 } from '@vizibble/shared/lists';
 import type { Request, Response } from 'express';
 
-import { ApiError, body, parse, sendData, textParam, uuidParam } from '@/lib/core/http';
+import { ApiError, body, isUniqueViolation, parse, sendData, uuidParam } from '@/lib/core/http';
+import { currentOrganisationId } from '@/middleware/require-organisation-member';
 import { listContextCatalogueQuery } from '@/models/context.models';
 import {
   deleteOptionQuery,
@@ -15,16 +16,14 @@ import {
   updateOptionQuery,
 } from '@/models/lists.models';
 
-const organisationParam = (req: Request) => textParam(req.params.organisationId, 'organisation id');
-
 /** Every text job detail has a list. */
 const textKeys = async (organisationId: string) =>
   (await listContextCatalogueQuery(organisationId)).filter((key) => key.data_type === 'string');
 
-const duplicate = (name: string) => new ApiError(409, `"${name}" is already in the list`);
+const duplicate = (name: string) => new ApiError(409, `"${name}" is already in the list.`);
 
 export async function getListsController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const [keys, options] = await Promise.all([textKeys(organisationId), listOptionsQuery(organisationId)]);
 
@@ -39,14 +38,14 @@ export async function getListsController(req: Request, res: Response) {
 }
 
 export async function createOptionController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const values = parse(createOptionSchema, body(req));
 
   const keys = await textKeys(organisationId);
 
   if (!keys.some((key) => key.id === values.parameter_id)) {
-    throw new ApiError(404, 'List not found');
+    throw new ApiError(404, 'List not found.');
   }
   const created = await insertOptionQuery({
     id: crypto.randomUUID(),
@@ -64,23 +63,22 @@ export async function createOptionController(req: Request, res: Response) {
   return sendData(res, created, 201, listOptionSchema);
 }
 
-const isUniqueViolation = (error: unknown): boolean =>
-  typeof error === 'object' &&
-  error !== null &&
-  (('code' in error && error.code === '23505') || ('cause' in error && isUniqueViolation(error.cause)));
-
 export async function updateOptionController(req: Request, res: Response) {
   const values = parse(saveOptionSchema, body(req));
 
   try {
-    const row = await updateOptionQuery(uuidParam(req.params.optionId, 'entry id'), organisationParam(req), {
-      name: values.name,
-      idealRate: values.ideal_rate ?? null,
-      countsPerUnit: values.counts_per_unit ?? null,
-    });
+    const row = await updateOptionQuery(
+      uuidParam(req.params.optionId, 'entry id'),
+      currentOrganisationId(req),
+      {
+        name: values.name,
+        idealRate: values.ideal_rate ?? null,
+        countsPerUnit: values.counts_per_unit ?? null,
+      },
+    );
 
     if (!row) {
-      throw new ApiError(404, 'Entry not found');
+      throw new ApiError(404, 'Entry not found.');
     }
 
     return sendData(res, row, 200, listOptionSchema);
@@ -93,8 +91,8 @@ export async function updateOptionController(req: Request, res: Response) {
 }
 
 export async function deleteOptionController(req: Request, res: Response) {
-  if (!(await deleteOptionQuery(uuidParam(req.params.optionId, 'entry id'), organisationParam(req)))) {
-    throw new ApiError(404, 'Entry not found');
+  if (!(await deleteOptionQuery(uuidParam(req.params.optionId, 'entry id'), currentOrganisationId(req)))) {
+    throw new ApiError(404, 'Entry not found.');
   }
   res.status(204).end();
 }

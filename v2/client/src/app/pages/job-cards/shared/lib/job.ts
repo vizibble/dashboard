@@ -1,5 +1,5 @@
 import { oeeContextKeys } from '@vizibble/shared/context';
-import type { JobCard } from '@vizibble/shared/job-cards';
+import { type JobCard, rejectedCount } from '@vizibble/shared/job-cards';
 
 const countFormatter = new Intl.NumberFormat('en-IN', { maximumFractionDigits: 2 });
 
@@ -8,12 +8,9 @@ export const formatCount = (value: number) => countFormatter.format(value);
 
 export const jobValue = (job: JobCard, key: string) => job.values.find((value) => value.key === key)?.value;
 
-/** Entries people made plus the total the machine sent. */
-export function rejectedTotal(job: JobCard) {
-  const machine = Number(jobValue(job, oeeContextKeys.rejected) ?? 0);
+export const machineRejects = (job: JobCard) => Number(jobValue(job, oeeContextKeys.rejected) ?? 0);
 
-  return job.rejects.reduce((total, entry) => total + entry.quantity, machine);
-}
+export const rejectedTotal = (job: JobCard) => rejectedCount(machineRejects(job), job.rejects);
 
 /** Operators of the job, the latest last. */
 export function operatorsOf(job: JobCard) {

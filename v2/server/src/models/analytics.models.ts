@@ -17,6 +17,7 @@ export type ScopeDevice = {
   locationId: string | null;
   templateName: string;
   lastSeenAt: Date | null;
+  offAfterMinutes: number;
 };
 
 export type ResolvedMetric = {
@@ -122,8 +123,9 @@ export async function resolveScopeDevicesQuery(
     location_id: string | null;
     template_name: string;
     last_seen_at: string | null;
+    off_after_minutes: number;
   }>(sql`
-    select d.id, d.name, d.location_id, dt.name as template_name, d.last_seen_at
+    select d.id, d.name, d.location_id, dt.name as template_name, d.last_seen_at, dt.off_after_minutes
     from devices d
     join device_templates dt on dt.id = d.template_id
     where d.organization_id = ${organisationId}
@@ -138,6 +140,7 @@ export async function resolveScopeDevicesQuery(
     locationId: row.location_id,
     templateName: row.template_name,
     lastSeenAt: row.last_seen_at ? new Date(row.last_seen_at) : null,
+    offAfterMinutes: row.off_after_minutes,
   }));
 
   return { devices, truncated: rows.length > limit };
@@ -157,10 +160,10 @@ export async function resolveMetricQuery(deviceIds: string[], metricKey: string)
     data_type: string;
     is_counter: boolean;
   }>(sql`
-    select d.id as device_id, p.key, p.label, p.unit, p.symbol, p.data_type, p.is_counter
+    select d.id as device_id, p.key, p.label, p.unit, p.symbol, p.data_type, p.kind = 'counter' as is_counter
     from devices d
     join template_parameters tp on tp.template_id = d.template_id
-    join parameters p on p.id = tp.parameter_id and p.key = ${metricKey} and p.kind in ('reading', 'calculated')
+    join parameters p on p.id = tp.parameter_id and p.key = ${metricKey} and p.kind in ('reading', 'counter', 'calculated')
     where d.id = any(${idList(deviceIds)})`);
 
   return rows.map((row) => ({
@@ -190,7 +193,7 @@ export async function discoverMetricsQuery(deviceIds: string[]) {
     device_count: number;
   }>(sql`
     select md.key,
-      bool_or(md.is_counter) as is_counter,
+      bool_or(md.kind = 'counter') as is_counter,
       mode() within group (order by md.label) as label,
       mode() within group (order by md.unit) as unit,
       mode() within group (order by md.symbol) as symbol,
@@ -198,7 +201,7 @@ export async function discoverMetricsQuery(deviceIds: string[]) {
       count(distinct d.id)::int as device_count
     from devices d
     join template_parameters tp on tp.template_id = d.template_id
-    join parameters md on md.id = tp.parameter_id and md.kind in ('reading', 'calculated')
+    join parameters md on md.id = tp.parameter_id and md.kind in ('reading', 'counter', 'calculated')
     where d.id = any(${idList(deviceIds)})
     group by md.key
     order by label, md.key`);

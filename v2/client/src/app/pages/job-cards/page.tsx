@@ -1,4 +1,3 @@
-import { ArrowLeftIcon } from '@phosphor-icons/react';
 import type { JobCard } from '@vizibble/shared/job-cards';
 import { useState } from 'react';
 import { Link, useSearchParams } from 'react-router-dom';
@@ -6,14 +5,18 @@ import { Link, useSearchParams } from 'react-router-dom';
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { usePermissions } from '@/app/pages/(organisation)/shared/hooks/use-permission';
 import { StopDialog } from '@/app/pages/activity/shared/components/stop-dialog';
-import { useFetchActivities } from '@/app/pages/activity/shared/hooks/use-activity-queries';
+import type { DetectedStop } from '@/app/pages/activity/shared/components/timeline';
+import {
+  useFetchActivities,
+  useFetchActivitiesSince,
+} from '@/app/pages/activity/shared/hooks/use-activity-queries';
 import { useFetchDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
 import { ContinueDialog } from '@/app/pages/job-cards/components/continue-dialog';
 import { EndJobDialog } from '@/app/pages/job-cards/components/end-job-dialog';
 import { JobCardItem } from '@/app/pages/job-cards/components/job-card-item';
 import { JobDialog } from '@/app/pages/job-cards/components/job-dialog';
-import { type MachineAction, MachinePanel } from '@/app/pages/job-cards/components/machine-panel';
-import { MachineRow } from '@/app/pages/job-cards/components/machine-row';
+import { MachineDrawer } from '@/app/pages/job-cards/components/machine-drawer';
+import { MachineTile } from '@/app/pages/job-cards/components/machine-tile';
 import { RejectDialog } from '@/app/pages/job-cards/components/reject-dialog';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
 import {
@@ -21,6 +24,7 @@ import {
   useFetchJobCards,
 } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
 import { formatCount, namesDuring } from '@/app/pages/job-cards/shared/lib/job';
+import { type MachineAction, machineNow } from '@/app/pages/job-cards/shared/lib/machine';
 import { useFetchPickLists } from '@/app/pages/production-setup/shared/hooks/use-lists';
 import { useFetchStopReasons } from '@/app/pages/production-setup/shared/hooks/use-stop-reason-queries';
 import { SearchInput } from '@/app/shared/components/forms/search-input';
@@ -32,16 +36,28 @@ import { Button } from '@/app/shared/components/ui/button';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
-/** State filters above the list; a machine with no signal counts as off. */
+const VIEWS = [
+  { id: 'machines', label: 'Machines' },
+  { id: 'paused', label: 'Paused' },
+  { id: 'history', label: 'History' },
+] as const;
+
+/** Filters above the tiles; a machine with no signal counts as off. */
 const FILTERS = [
   { id: 'all', label: 'All' },
+  { id: 'action', label: 'Needs action' },
   { id: 'running', label: 'Running' },
-  { id: 'idle', label: 'Stopped' },
+  { id: 'idle', label: 'Idle' },
   { id: 'off', label: 'Off' },
 ] as const;
 
+const CHOICE =
+  'text-muted-foreground hover:text-foreground aria-pressed:bg-card aria-pressed:text-foreground focus-visible:ring-ring min-h-9 cursor-pointer rounded-full px-3 text-sm focus-visible:ring-2 focus-visible:outline-none aria-pressed:shadow-sm';
+
 /** The form open for a machine. */
 type Open = { deviceId: string; action: MachineAction; job?: JobCard; remaining: number | null };
+
+type Stopping = { deviceId: string; detected: DetectedStop };
 
 export function JobCardsPage() {
   const { organisation } = useOrganisationContext();
@@ -50,7 +66,7 @@ export function JobCardsPage() {
 
   const [searchParams] = useSearchParams();
 
-  const [history, setHistory] = useState(false);
+  const [view, setView] = useState<(typeof VIEWS)[number]['id']>('machines');
 
   const [search, setSearch] = useState('');
 
@@ -63,8 +79,10 @@ export function JobCardsPage() {
     linked ? { action: 'start', deviceId: linked, remaining: null } : undefined,
   );
 
-  // The machine shown in the panel. On phones nothing is picked until a row is tapped.
-  const [selected, setSelected] = useState(linked ?? '');
+  // The machine shown in the drawer.
+  const [selected, setSelected] = useState<string>();
+
+  const [stopping, setStopping] = useState<Stopping>();
 
   const [continuing, setContinuing] = useState<JobCard>();
 
@@ -104,22 +122,38 @@ export function JobCardsPage() {
       .flatMap((card) => (card.device_id === deviceId && card.ended_at ? [card.ended_at] : []))
       .sort((a, b) => b.getTime() - a.getTime())[0];
 
-  const tiles = machines.map((machine, index) => {
-    const activity = activities[index]?.data;
+  const sinceStarts = useFetchActivitiesSince(
+    organisation.id,
+    machines.map((machine) => ({ deviceId: machine.id, from: runningOn(machine.id)?.started_at })),
+  );
+
+  const tiles = machines.map(({ id, name }, index) => {
+    const context = contexts[index];
 
     return {
-      ...machine,
-      activity,
+      id,
+      name,
       // A template without job details (a meter, a sensor) has nothing to enter.
-      hasDetails: contexts[index]?.data?.current.length !== 0,
-      state: activity?.has_rule ? activity.periods.at(-1)?.state : undefined,
+      hasDetails: context?.data?.current.length !== 0,
+      machine: machineNow({
+        job: runningOn(id),
+        activity: activities[index]?.data,
+        sinceStart: sinceStarts[index]?.data,
+        context: context?.data,
+        now: context?.dataUpdatedAt ?? 0,
+      }),
     };
   });
 
-  const production = tiles.filter((tile) => tile.hasDetails || runningOn(tile.id));
+  type Tile = (typeof tiles)[number];
+
+  const production = tiles.filter((tile) => tile.hasDetails || tile.machine.job);
 
   const inFilter = (id: typeof filter) =>
-    production.filter((tile) => id === 'all' || (tile.state ?? 'off') === id);
+    production.filter(
+      ({ machine }) =>
+        id === 'all' || (id === 'action' ? machine.needsAction : (machine.state ?? 'off') === id),
+    );
 
   const shown = inFilter(filter).filter((tile) =>
     tile.name.toLowerCase().includes(search.trim().toLowerCase()),
@@ -147,27 +181,15 @@ export function JobCardsPage() {
 
   const close = () => setOpen(undefined);
 
-  const stop = openTile?.activity?.stops.findLast((item) => !item.stop);
+  const current = tiles.find((tile) => tile.id === selected);
 
-  // Wide screens always show a machine.
-  const current = tiles.find((tile) => tile.id === selected) ?? shown[0];
-
-  const list = (rows: typeof tiles) => (
-    <ul className="bg-card divide-y overflow-hidden rounded-lg border">
-      {rows.map((tile) => (
-        <MachineRow
-          key={tile.id}
-          deviceId={tile.id}
-          deviceName={tile.name}
-          job={runningOn(tile.id)}
-          activity={tile.activity}
-          active={tile.id === current?.id}
-          chosen={tile.id === selected}
-          onOpen={() => setSelected(tile.id)}
-        />
-      ))}
-    </ul>
-  );
+  const act = ({ id, machine }: Tile, action: MachineAction) => {
+    if (action !== 'why') {
+      setOpen({ action, deviceId: id, job: machine.job, remaining: machine.remaining });
+    } else if (machine.unexplained) {
+      setStopping({ deviceId: id, detected: machine.unexplained });
+    }
+  };
 
   let content = <LoadingState label="Loading" variant="inline" />;
 
@@ -180,7 +202,7 @@ export function JobCardsPage() {
         }
       />
     );
-  } else if (devices.data && cards.data && !history) {
+  } else if (devices.data && cards.data && view === 'machines') {
     content =
       production.length === 0 ? (
         <EmptyState
@@ -196,19 +218,18 @@ export function JobCardsPage() {
           }
         />
       ) : (
-        <div className="grid items-start gap-4 lg:h-[calc(100dvh-16rem)] lg:min-h-112 lg:grid-cols-[21rem_minmax(0,1fr)] lg:grid-rows-1">
-          <div className={`flex min-h-0 flex-col gap-3 lg:h-full ${selected ? 'max-lg:hidden' : ''}`}>
-            <div role="group" aria-label="Show machines" className="bg-muted grid grid-cols-4 rounded-lg p-1">
+        <div className="grid gap-4">
+          <div className="flex flex-wrap items-center justify-between gap-3">
+            <div role="group" aria-label="Show machines" className="bg-muted flex flex-wrap rounded-3xl p-1">
               {FILTERS.map(({ id, label }) => (
                 <button
                   key={id}
                   type="button"
                   aria-pressed={filter === id}
                   onClick={() => setFilter(id)}
-                  className="text-muted-foreground aria-pressed:bg-card aria-pressed:text-foreground focus-visible:ring-ring grid rounded-md py-1 text-xs focus-visible:ring-2 focus-visible:outline-none aria-pressed:shadow-sm"
+                  className={CHOICE}
                 >
-                  <span className="text-base font-semibold tabular-nums">{inFilter(id).length}</span>
-                  {label}
+                  {label} <span className="font-semibold tabular-nums">{inFilter(id).length}</span>
                 </button>
               ))}
             </div>
@@ -223,75 +244,57 @@ export function JobCardsPage() {
                 containerClassName="flex-none sm:max-w-72"
               />
             )}
-
-            {paused.length > 0 && (
-              <section aria-label="Paused jobs" className="bg-card rounded-xl border px-4 py-2">
-                <h2 className="py-1 text-sm font-medium">Paused jobs</h2>
-                <ul className="divide-y text-sm">
-                  {paused.map((card) => (
-                    <li key={card.id} className="flex flex-wrap items-center justify-between gap-2 py-2">
-                      <span>
-                        {[namesDuring(card, 'item').at(-1)?.value, card.device_name]
-                          .filter(Boolean)
-                          .join(' on ')}
-                        {card.remaining !== null && (
-                          <span className="text-muted-foreground">, {formatCount(card.remaining)} left</span>
-                        )}
-                      </span>
-                      {canEdit && (
-                        <Button size="sm" variant="link" onClick={() => setContinuing(card)}>
-                          Continue
-                        </Button>
-                      )}
-                    </li>
-                  ))}
-                </ul>
-              </section>
-            )}
-
-            {shown.length === 0 ? (
-              <EmptyState title="No machines match" />
-            ) : (
-              <div className="scrollbar-subtle min-h-0 lg:overflow-y-auto">{list(shown)}</div>
-            )}
           </div>
 
-          {current && (
-            <div className={`min-h-0 lg:h-full ${selected ? '' : 'max-lg:hidden'}`}>
-              <Button variant="ghost" size="sm" className="mb-2 lg:hidden" onClick={() => setSelected('')}>
-                <ArrowLeftIcon aria-hidden="true" /> All machines
-              </Button>
-              <MachinePanel
-                key={current.id}
-                deviceId={current.id}
-                deviceName={current.name}
-                job={runningOn(current.id)}
-                activity={current.activity}
-                canEdit={canEdit}
-                onAction={(action, remaining) =>
-                  setOpen({ action, remaining, deviceId: current.id, job: runningOn(current.id) })
-                }
-                onPause={(remaining) => {
-                  const job = runningOn(current.id);
-
-                  if (job) {
-                    patch(job, { ended_at: new Date().toISOString(), paused: true, remaining }, 'Job paused');
-                  }
-                }}
-              />
-            </div>
+          {shown.length === 0 ? (
+            <EmptyState
+              title={filter === 'action' && !search ? 'Nothing needs action' : 'No machines match'}
+            />
+          ) : (
+            <ul className="grid grid-cols-[repeat(auto-fill,minmax(min(100%,17rem),1fr))] gap-4">
+              {shown.map((tile) => (
+                <MachineTile
+                  key={tile.id}
+                  name={tile.name}
+                  machine={tile.machine}
+                  canEdit={canEdit}
+                  onOpen={() => setSelected(tile.id)}
+                  onAction={(action) => act(tile, action)}
+                />
+              ))}
+            </ul>
           )}
         </div>
+      );
+  } else if (devices.data && cards.data && view === 'paused') {
+    content =
+      paused.length === 0 ? (
+        <EmptyState title="No paused jobs" />
+      ) : (
+        <ul className="bg-card divide-y rounded-2xl border px-4">
+          {paused.map((card) => (
+            <li key={card.id} className="flex flex-wrap items-center justify-between gap-2 py-3">
+              <span>
+                {[namesDuring(card, 'item').at(-1)?.value, card.device_name].filter(Boolean).join(' on ')}
+                {card.remaining !== null && (
+                  <span className="text-muted-foreground">, {formatCount(card.remaining)} left</span>
+                )}
+              </span>
+              {canEdit && (
+                <Button variant="outline" className="border-border" onClick={() => setContinuing(card)}>
+                  Continue
+                </Button>
+              )}
+            </li>
+          ))}
+        </ul>
       );
   } else if (devices.data && cards.data) {
     const sorted = [...all].sort((a, b) => b.started_at.getTime() - a.started_at.getTime());
 
     content =
       sorted.length === 0 ? (
-        <EmptyState
-          title="No jobs yet"
-          action={<Button onClick={() => setHistory(false)}>Go to machines</Button>}
-        />
+        <EmptyState title="No jobs yet" />
       ) : (
         <div className="grid gap-2">
           {sorted.map((card) => (
@@ -309,14 +312,27 @@ export function JobCardsPage() {
   return (
     <PageContainer size="wide">
       <PageHeader
-        title={history ? 'Job history' : 'Shop floor'}
+        title="Shop floor"
         actions={
-          <Button variant="outline" onClick={() => setHistory((value) => !value)}>
-            {history ? 'Back to machines' : 'History'}
-          </Button>
+          <div role="group" aria-label="View" className="bg-muted flex rounded-full p-1">
+            {VIEWS.map(({ id, label }) => (
+              <button
+                key={id}
+                type="button"
+                aria-pressed={view === id}
+                onClick={() => setView(id)}
+                className={CHOICE}
+              >
+                {label}
+                {id === 'paused' && paused.length > 0 && (
+                  <span className="font-semibold tabular-nums"> {paused.length}</span>
+                )}
+              </button>
+            ))}
+          </div>
         }
       />
-      {canEdit && !history && lists?.every((entry) => entry.options.length === 0) && (
+      {canEdit && view === 'machines' && lists?.every((entry) => entry.options.length === 0) && (
         <p className="text-muted-foreground text-sm">
           <Link to="/production-setup" className="text-foreground underline underline-offset-4">
             Add your operators and items
@@ -325,6 +341,25 @@ export function JobCardsPage() {
         </p>
       )}
       {content}
+
+      {current && (
+        <MachineDrawer
+          key={current.id}
+          name={current.name}
+          machine={current.machine}
+          canEdit={canEdit}
+          onAction={(action) => act(current, action)}
+          onStop={(detected) => setStopping({ deviceId: current.id, detected })}
+          onPause={() => {
+            const { job, remaining } = current.machine;
+
+            if (job) {
+              patch(job, { ended_at: new Date().toISOString(), paused: true, remaining }, 'Job paused');
+            }
+          }}
+          onClose={() => setSelected(undefined)}
+        />
+      )}
 
       {canEdit && openTile && cards.data && (open?.action === 'start' || open?.action === 'change') && (
         <JobDialog
@@ -344,8 +379,15 @@ export function JobCardsPage() {
       {open?.action === 'move' && open.job && (
         <ContinueDialog job={open.job} remaining={open.remaining} machines={free} onClose={close} />
       )}
-      {open?.action === 'why' && openTile && stop && (
-        <StopDialog deviceId={openTile.id} reasons={reasons} draft={stop} canDelete={false} onClose={close} />
+      {stopping && (
+        <StopDialog
+          deviceId={stopping.deviceId}
+          reasons={reasons}
+          stop={stopping.detected.stop ?? undefined}
+          draft={stopping.detected}
+          canDelete={can({ context: ['delete'] })}
+          onClose={() => setStopping(undefined)}
+        />
       )}
       {continuing && (
         <ContinueDialog

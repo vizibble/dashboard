@@ -22,13 +22,13 @@ function purgeExpired() {
   });
 }
 
-/** Cleans old completed and failed BullMQ jobs from Redis so memory remains bounded. */
+/** Clears finished BullMQ jobs so Redis memory does not keep growing. */
 async function purgeRedisQueues() {
   try {
     const queues = [emailQueue, maintenanceQueue(), whatsappQueue()];
 
     for (const q of queues) {
-      // Aggressively clean any completed and failed jobs older than 15 minutes
+      // Completed jobs are kept for 15 minutes, failed ones for an hour.
       await q.clean(15 * 60 * 1000, 50, 'completed');
       await q.clean(60 * 60 * 1000, 20, 'failed');
     }

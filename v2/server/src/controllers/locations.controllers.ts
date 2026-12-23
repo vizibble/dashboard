@@ -1,6 +1,7 @@
 import type { Request, Response } from 'express';
 
-import { ApiError, body, parse, sendData, textParam, uuidParam } from '@/lib/core/http';
+import { ApiError, body, parse, sendData, uuidParam } from '@/lib/core/http';
+import { currentOrganisationId } from '@/middleware/require-organisation-member';
 import {
   findLocationQuery,
   hasLocationChildrenQuery,
@@ -13,13 +14,13 @@ import {
 import { createLocationSchema, locationSchema, renameLocationSchema } from '@vizibble/shared/locations';
 
 export async function listLocationsController(req: Request, res: Response) {
-  const organisationId = textParam(req.params.organisationId, 'organisation id');
+  const organisationId = currentOrganisationId(req);
 
   return sendData(res, await listLocationsQuery(organisationId), 200, locationSchema.array());
 }
 
 export async function createLocationController(req: Request, res: Response) {
-  const organisationId = textParam(req.params.organisationId, 'organisation id');
+  const organisationId = currentOrganisationId(req);
 
   const values = parse(createLocationSchema, body(req));
 
@@ -27,10 +28,10 @@ export async function createLocationController(req: Request, res: Response) {
     const parent = await findLocationQuery(values.parent_id, organisationId);
 
     if (!parent) {
-      throw new ApiError(400, 'Parent area not found');
+      throw new ApiError(400, 'Parent area not found.');
     }
     if (!parent.can_have_children) {
-      throw new ApiError(400, 'An area cannot contain sub-locations');
+      throw new ApiError(400, 'An area cannot contain sub-locations.');
     }
   }
 
@@ -46,21 +47,21 @@ export async function createLocationController(req: Request, res: Response) {
 }
 
 export async function getLocationController(req: Request, res: Response) {
-  const organisationId = textParam(req.params.organisationId, 'organisation id');
+  const organisationId = currentOrganisationId(req);
 
   const id = uuidParam(req.params.locationId, 'location id');
 
   const location = await findLocationQuery(id, organisationId);
 
   if (!location) {
-    throw new ApiError(404, 'Location not found');
+    throw new ApiError(404, 'Location not found.');
   }
 
   return sendData(res, location, 200, locationSchema);
 }
 
 export async function updateLocationController(req: Request, res: Response) {
-  const organisationId = textParam(req.params.organisationId, 'organisation id');
+  const organisationId = currentOrganisationId(req);
 
   const id = uuidParam(req.params.locationId, 'location id');
 
@@ -71,21 +72,21 @@ export async function updateLocationController(req: Request, res: Response) {
   });
 
   if (!updated) {
-    throw new ApiError(404, 'Location not found');
+    throw new ApiError(404, 'Location not found.');
   }
 
   return sendData(res, updated, 200, locationSchema);
 }
 
 export async function deleteLocationController(req: Request, res: Response) {
-  const organisationId = textParam(req.params.organisationId, 'organisation id');
+  const organisationId = currentOrganisationId(req);
 
   const id = uuidParam(req.params.locationId, 'location id');
 
   const existing = await findLocationQuery(id, organisationId);
 
   if (!existing) {
-    throw new ApiError(404, 'Location not found');
+    throw new ApiError(404, 'Location not found.');
   }
   if (await hasLocationChildrenQuery(id, organisationId)) {
     throw new ApiError(
@@ -99,7 +100,7 @@ export async function deleteLocationController(req: Request, res: Response) {
   const deleted = await removeLocationQuery(id, organisationId);
 
   if (!deleted) {
-    throw new ApiError(404, 'Location not found');
+    throw new ApiError(404, 'Location not found.');
   }
 
   return res.status(204).send();

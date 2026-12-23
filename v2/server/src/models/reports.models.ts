@@ -1,5 +1,5 @@
 import type { ParsedReportInput, ReportRunStatus } from '@vizibble/shared/reports';
-import { and, asc, desc, eq, inArray, ne, notInArray } from 'drizzle-orm';
+import { and, asc, desc, eq, inArray, isNull, ne, notInArray, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
 import { report, reportRecipient, reportRun, reportWeekday } from '@/db/schema';
@@ -126,18 +126,20 @@ export type ReportDetailRow = NonNullable<Awaited<ReturnType<typeof findReportQu
 
 /** Every enabled report, for syncing the BullMQ schedulers on worker start. */
 export async function listEnabledReportsQuery() {
-  const rows = await db.select().from(report).where(eq(report.enabled, true));
+  const rows = await db.select().from(report).where(isNull(report.pausedAt));
 
   const details = await scheduleDetails(rows.map((row) => row.id));
 
   return rows.map((row) => withSchedule(row, details));
 }
 
+/** Pausing keeps the first pause time when the report was already paused. */
+const pausedAtFor = (enabled: boolean) => (enabled ? null : sql`coalesce(${report.pausedAt}, now())`);
+
 function reportColumns(input: ParsedReportInput) {
   return {
     name: input.name,
     subject: input.subject,
-    enabled: input.enabled,
     frequency: input.frequency,
     sendTime: input.send_time,
     dayOfMonth: input.frequency === 'monthly' ? input.day_of_month : null,
@@ -170,6 +172,7 @@ export function insertReportQuery(organisationId: string, userId: string, input:
       id,
       organizationId: organisationId,
       createdBy: userId,
+      pausedAt: input.enabled ? null : new Date(),
       ...reportColumns(input),
     });
     await insertChildren(tx, organisationId, id, input);
@@ -183,7 +186,7 @@ export function replaceReportQuery(id: string, organisationId: string, input: Pa
   return db.transaction(async (tx) => {
     await tx
       .update(report)
-      .set(reportColumns(input))
+      .set({ ...reportColumns(input), pausedAt: pausedAtFor(input.enabled) })
       .where(and(eq(report.id, id), eq(report.organizationId, organisationId)));
     await tx.delete(reportWeekday).where(eq(reportWeekday.reportId, id));
     await tx.delete(reportRecipient).where(eq(reportRecipient.reportId, id));
@@ -194,7 +197,7 @@ export function replaceReportQuery(id: string, organisationId: string, input: Pa
 export async function setReportEnabledQuery(id: string, organisationId: string, enabled: boolean) {
   const [row] = await db
     .update(report)
-    .set({ enabled })
+    .set({ pausedAt: pausedAtFor(enabled) })
     .where(and(eq(report.id, id), eq(report.organizationId, organisationId)))
     .returning({ id: report.id });
 

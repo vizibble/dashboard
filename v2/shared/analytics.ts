@@ -35,8 +35,6 @@ export const analyticsQuerySchema = z
     time_to: timestampSchema.nullable().optional(),
     /** Summary mode: also compute the preceding period of the same length or calendar unit. */
     compare_previous: z.boolean().default(false),
-    latitude_metric: metricKeySchema.nullable().optional(),
-    longitude_metric: metricKeySchema.nullable().optional(),
   })
   .strict()
   .refine(
@@ -94,8 +92,6 @@ export const summaryValueSchema = z.object({
   t: z.coerce.date().nullable(),
   count: z.number(),
   previous: valueSchema.optional(),
-  latitude: z.number().nullable().optional(),
-  longitude: z.number().nullable().optional(),
 });
 
 export const missingReasons = ['metric_not_in_template', 'incompatible_type', 'no_data'] as const;
@@ -134,6 +130,8 @@ export const discoveredMetricSchema = metricInfoSchema.extend({
 
 export const connectivityStatuses = ['online', 'offline', 'never'] as const;
 
+export type ConnectivityStatus = (typeof connectivityStatuses)[number];
+
 export const deviceStatusSchema = z.object({
   id: z.string(),
   name: z.string(),
@@ -144,7 +142,6 @@ export const deviceStatusSchema = z.object({
 });
 
 export const deviceStatusListSchema = z.object({
-  offline_after_seconds: z.number(),
   devices: z.array(deviceStatusSchema),
 });
 
@@ -183,8 +180,6 @@ type WidgetConfig = Pick<
   | 'time_range'
   | 'time_from'
   | 'time_to'
-  | 'latitude_metric'
-  | 'longitude_metric'
   | 'sources'
 >;
 
@@ -236,7 +231,7 @@ export function sourcesScope(sources: WidgetSource[]): AnalyticsScope {
     device_ids: deviceIds,
     location_ids: locationIds,
     template_ids: templateIds,
-    include_child_locations: sources.every((source) => source.include_child_locations !== false),
+    include_child_locations: true,
   };
 }
 
@@ -270,30 +265,16 @@ function widgetTime(widget: WidgetConfig, filters: DashboardFilters) {
 const SUMMARY_TYPES: readonly WidgetConfig['type'][] = [
   'kpi',
   'gauge',
-  'radial',
-  'thermometer',
-  'level',
-  'battery',
-  'linear',
-  'compass',
   'donut',
-  'indicator',
-  'map',
+  'status',
   'oee',
+  'losses',
   'activity',
   'breakdown',
 ];
 
 /** Widgets that always combine every device into one value or one line. */
-const SINGLE_VALUE_TYPES: readonly WidgetConfig['type'][] = [
-  'gauge',
-  'radial',
-  'thermometer',
-  'level',
-  'battery',
-  'compass',
-  'stat',
-];
+const SINGLE_VALUE_TYPES: readonly WidgetConfig['type'][] = ['gauge'];
 
 function queryMode(widget: WidgetConfig): AnalyticsQuery['mode'] {
   if (SUMMARY_TYPES.includes(widget.type)) {
@@ -304,18 +285,6 @@ function queryMode(widget: WidgetConfig): AnalyticsQuery['mode'] {
   }
 
   return 'series';
-}
-
-/** Only maps read position parameters. */
-function positionMetrics(widget: WidgetConfig) {
-  if (widget.type !== 'map') {
-    return { latitude_metric: null, longitude_metric: null };
-  }
-
-  return {
-    latitude_metric: widget.latitude_metric,
-    longitude_metric: widget.longitude_metric,
-  };
 }
 
 /** Builds the analytics query of a widget. */
@@ -348,7 +317,6 @@ export function buildWidgetQuery(
       aggregation !== 'latest' &&
       aggregation !== 'raw' &&
       (widget.compare_previous ?? true),
-    ...positionMetrics(widget),
     ...widgetTime(widget, filters),
   };
 }

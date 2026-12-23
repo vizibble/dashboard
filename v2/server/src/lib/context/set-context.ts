@@ -81,7 +81,12 @@ export async function setDeviceContext(
 ) {
   const keys = await listDeviceContextKeysQuery(device.templateId);
 
-  const values = await withItemDefaults(device.organizationId, keys, incoming);
+  // Per moment: a device's offline backlog can hold several item changes, each with its own defaults.
+  const moments = [...Map.groupBy(incoming, (value) => value.at.getTime()).values()];
+
+  const values = (
+    await Promise.all(moments.map((moment) => withItemDefaults(device.organizationId, keys, moment)))
+  ).flat();
 
   const { changes, skipped } = resolveContextChanges(device.id, keys, values);
 

@@ -10,7 +10,8 @@ import type { Request, Response } from 'express';
 import { z } from 'zod';
 
 import { resolveContextChanges, withItemDefaults } from '@/lib/context/set-context';
-import { ApiError, body, parse, sendData, textParam, uuidParam } from '@/lib/core/http';
+import { ApiError, body, parse, sendData, uuidParam } from '@/lib/core/http';
+import { currentOrganisationId } from '@/middleware/require-organisation-member';
 import { currentUserId } from '@/middleware/require-user';
 import {
   listContextAtQuery,
@@ -31,8 +32,6 @@ import {
 } from '@/models/job-cards.models';
 
 type CardRow = Awaited<ReturnType<typeof listJobCardsQuery>>[number];
-
-const organisationParam = (req: Request) => textParam(req.params.organisationId, 'organisation id');
 
 const listQuerySchema = z.object({ device_id: z.string().optional() });
 
@@ -105,7 +104,7 @@ async function changesFor(
   const { changes, skipped } = resolveContextChanges(card.deviceId, keys, incoming);
 
   if (skipped.length > 0) {
-    throw new ApiError(400, `Not context keys of this machine's template: ${skipped.join(', ')}`);
+    throw new ApiError(400, `Not context keys of this machine's template: ${skipped.join(', ')}.`);
   }
 
   return changes;
@@ -155,7 +154,7 @@ async function sendCard(res: Response, id: string, organisationId: string, statu
   const card = await findJobCardQuery(id, organisationId);
 
   if (!card) {
-    throw new ApiError(404, 'Job card not found');
+    throw new ApiError(404, 'Job card not found.');
   }
   const [result] = await withValues([card]);
 
@@ -165,7 +164,7 @@ async function sendCard(res: Response, id: string, organisationId: string, statu
 export async function listJobCardsController(req: Request, res: Response) {
   const { device_id: deviceId } = parse(listQuerySchema, req.query);
 
-  const cards = await listJobCardsQuery(organisationParam(req), deviceId);
+  const cards = await listJobCardsQuery(currentOrganisationId(req), deviceId);
 
   return sendData(res, await withValues(cards), 200, jobCardSchema.array());
 }
@@ -173,19 +172,19 @@ export async function listJobCardsController(req: Request, res: Response) {
 /** A minute of slack for phones whose clock runs ahead. */
 function assertNotFuture(at: Date) {
   if (at.getTime() > Date.now() + 60_000) {
-    throw new ApiError(400, 'The time cannot be in the future');
+    throw new ApiError(400, 'The time cannot be in the future.');
   }
 }
 
 export async function createJobCardController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const values = parse(createJobCardSchema, body(req));
 
   const found = await findDeviceRowQuery(values.device_id, organisationId);
 
   if (!found) {
-    throw new ApiError(404, 'Machine not found');
+    throw new ApiError(404, 'Machine not found.');
   }
   const startedAt = values.started_at ? new Date(values.started_at) : new Date();
 
@@ -213,7 +212,7 @@ export async function createJobCardController(req: Request, res: Response) {
 }
 
 export async function updateJobCardController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const id = uuidParam(req.params.jobCardId, 'job card id');
 
@@ -222,20 +221,21 @@ export async function updateJobCardController(req: Request, res: Response) {
   const card = await findJobCardQuery(id, organisationId);
 
   if (!card) {
-    throw new ApiError(404, 'Job card not found');
+    throw new ApiError(404, 'Job card not found.');
   }
   const endedAt = typeof values.ended_at === 'string' ? new Date(values.ended_at) : values.ended_at;
 
-  if (endedAt && endedAt <= card.started_at) {
-    throw new ApiError(400, 'The end time must be after the job started');
-  }
-  if (endedAt) {
-    assertNotFuture(endedAt);
+  const startedAt = values.started_at ? new Date(values.started_at) : undefined;
+
+  for (const time of [startedAt, endedAt]) {
+    if (time) {
+      assertNotFuture(time);
+    }
   }
   const at = values.at ? new Date(values.at) : undefined;
 
   if (at && (at < card.started_at || at.getTime() > Date.now() || (card.ended_at && at >= card.ended_at))) {
-    throw new ApiError(400, 'The time must be during the job');
+    throw new ApiError(400, 'The time must be during the job.');
   }
   // A correction replaces the last thing entered for that key; a key never set belongs to the start.
   const history = at ? [] : await listJobCardChangesQuery([card.id]);
@@ -258,11 +258,13 @@ export async function updateJobCardController(req: Request, res: Response) {
       .map((key) => key.id),
   );
 
-  const keys = endedAt
+  const ends = endedAt && !card.ended_at;
+
+  const keys = ends
     ? (await listDeviceContextKeysQuery(card.template_id)).filter((key) => !speed.includes(key.key))
     : [];
 
-  const cleared = endedAt
+  const cleared = ends
     ? keys.map((key) => ({
         deviceId: card.device_id,
         definitionId: key.id,
@@ -273,18 +275,21 @@ export async function updateJobCardController(req: Request, res: Response) {
     : [];
 
   // A detail filled in after the job ended must not stay on the machine afterwards.
+  const endedBefore = card.ended_at;
+
   const closing =
-    card.ended_at && endedAt === undefined
+    endedBefore && endedAt === undefined
       ? changes
           .filter((change) => !history.some((row) => row.definition_id === change.definitionId))
           .filter((change) => !speedIds.has(change.definitionId))
-          .map((change) => ({ ...change, at: card.ended_at!, valueText: null, valueNumber: null }))
+          .map((change) => ({ ...change, at: endedBefore, valueText: null, valueNumber: null }))
       : [];
 
   await updateJobCardQuery(
     card,
     {
       endedAt,
+      startedAt,
       paused: values.paused,
       remaining: values.remaining,
       changes: at ? [] : changes,
@@ -299,10 +304,13 @@ export async function updateJobCardController(req: Request, res: Response) {
 }
 
 async function cardOfRequest(req: Request) {
-  const card = await findJobCardQuery(uuidParam(req.params.jobCardId, 'job card id'), organisationParam(req));
+  const card = await findJobCardQuery(
+    uuidParam(req.params.jobCardId, 'job card id'),
+    currentOrganisationId(req),
+  );
 
   if (!card) {
-    throw new ApiError(404, 'Job card not found');
+    throw new ApiError(404, 'Job card not found.');
   }
 
   return card;
@@ -316,7 +324,7 @@ export async function createRejectController(req: Request, res: Response) {
   const at = values.at ? new Date(values.at) : new Date();
 
   if (at < card.started_at || at.getTime() > Date.now()) {
-    throw new ApiError(400, 'The time must be after the job started and not in the future');
+    throw new ApiError(400, 'The time must be after the job started and not in the future.');
   }
   const names = new Set(
     (await listJobCardChangesQuery([card.id])).flatMap((row) =>
@@ -325,7 +333,7 @@ export async function createRejectController(req: Request, res: Response) {
   );
 
   if (values.operator && !names.has(values.operator)) {
-    throw new ApiError(400, 'Choose an operator who worked on this job');
+    throw new ApiError(400, 'Choose an operator who worked on this job.');
   }
   await insertJobRejectQuery({
     id: crypto.randomUUID(),
@@ -338,24 +346,27 @@ export async function createRejectController(req: Request, res: Response) {
     createdBy: currentUserId(req),
   });
 
-  return sendCard(res, card.id, organisationParam(req), 201);
+  return sendCard(res, card.id, currentOrganisationId(req), 201);
 }
 
 export async function deleteRejectController(req: Request, res: Response) {
   const card = await cardOfRequest(req);
 
   if (!(await deleteJobRejectQuery(uuidParam(req.params.rejectId, 'entry id'), card.id))) {
-    throw new ApiError(404, 'Entry not found');
+    throw new ApiError(404, 'Entry not found.');
   }
 
-  return sendCard(res, card.id, organisationParam(req), 200);
+  return sendCard(res, card.id, currentOrganisationId(req), 200);
 }
 
 export async function deleteJobCardController(req: Request, res: Response) {
-  const card = await findJobCardQuery(uuidParam(req.params.jobCardId, 'job card id'), organisationParam(req));
+  const card = await findJobCardQuery(
+    uuidParam(req.params.jobCardId, 'job card id'),
+    currentOrganisationId(req),
+  );
 
   if (!card) {
-    throw new ApiError(404, 'Job card not found');
+    throw new ApiError(404, 'Job card not found.');
   }
   await deleteJobCardQuery(card);
   res.status(204).end();

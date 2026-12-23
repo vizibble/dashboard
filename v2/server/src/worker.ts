@@ -2,6 +2,7 @@ import type { Worker } from 'bullmq';
 
 import { startAlertSweep } from '@/lib/alerts/run-alert';
 import { env } from '@/lib/config/env';
+import { logger } from '@/lib/core/logger';
 import { syncReportSchedules } from '@/lib/reports/run-report';
 import { startEmailWorker } from '@/workers/email.worker';
 
@@ -20,10 +21,10 @@ if (env.AI_INTEGRATIONS.enabled) {
     const { startWhatsappWorker } = await import('@/workers/whatsapp.worker');
 
     workers.push(startWhatsappWorker());
-    console.log('WhatsApp assistant worker started');
+    logger.info('WhatsApp assistant worker started');
   }
 }
-console.log('Email worker started');
+logger.info('Email worker started');
 
 await Promise.all([syncReportSchedules(), startAlertSweep()]);
 

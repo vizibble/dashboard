@@ -76,7 +76,6 @@ const sourceInputSchema = z
     device_id: idSchema.nullable().optional(),
     location_id: idSchema.nullable().optional(),
     template_id: idSchema.nullable().optional(),
-    include_child_locations: z.boolean().optional(),
   })
   .strict()
   .refine((value) => [value.device_id, value.location_id, value.template_id].filter(Boolean).length === 1, {

@@ -5,6 +5,7 @@ import type { Request, Response } from 'express';
 import { resolveScope, runAnalyticsBatch } from '@/lib/analytics/analytics-engine';
 import { can } from '@/lib/auth/permissions';
 import { ApiError, body, parse, sendData, serialize, textParam, uuidParam } from '@/lib/core/http';
+import { currentOrganisationId } from '@/middleware/require-organisation-member';
 import { currentUserId } from '@/middleware/require-user';
 import { discoverMetricsQuery } from '@/models/analytics.models';
 import {
@@ -52,10 +53,6 @@ import {
   type WidgetInput,
 } from '@vizibble/shared/dashboards';
 
-function organisationParam(req: Request) {
-  return textParam(req.params.organisationId, 'organisation id');
-}
-
 /** Whether the signed-in member may edit dashboards; private ones only reach their creator. */
 function canEditDashboards(req: Request) {
   return can(req, { dashboard: ['update'] });
@@ -97,18 +94,15 @@ async function presentDetail(row: DashboardRow, canEdit: boolean) {
       metricKey: widget.metricKey,
       aggregation: widget.aggregation,
       bucketSize: widget.bucketSize,
-      splitByDevice: widget.splitByDevice,
-      comparePrevious: widget.comparePrevious,
+      splitByDevice: widget.groupBy === 'device',
+      comparePrevious: widget.compareTo === 'previous_period',
       timeRange: widget.timeRange,
       timeFrom: widget.timeFrom,
       timeTo: widget.timeTo,
-      latitudeMetric: widget.latitudeMetric,
-      longitudeMetric: widget.longitudeMetric,
       sources: widget.sources.map((source) => ({
         deviceId: source.deviceId,
         locationId: source.locationId,
         templateId: source.templateId,
-        includeChildLocations: source.includeChildLocations,
       })),
       decimals: widget.decimals,
       showUnit: widget.showUnit,
@@ -132,14 +126,14 @@ async function presentDetail(row: DashboardRow, canEdit: boolean) {
 }
 
 async function dashboardOrThrow(req: Request) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const id = uuidParam(req.params.dashboardId, 'dashboard id');
 
   const row = await findDashboardQuery(id, organisationId, currentUserId(req));
 
   if (!row) {
-    throw new ApiError(404, 'Dashboard not found');
+    throw new ApiError(404, 'Dashboard not found.');
   }
 
   return row;
@@ -150,7 +144,7 @@ const editableDashboardOrThrow = dashboardOrThrow;
 
 // Dashboards
 export async function listDashboardsController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const filters = parse(dashboardListQuerySchema, req.query);
 
@@ -170,35 +164,37 @@ export async function listDashboardsController(req: Request, res: Response) {
 }
 
 export async function createDashboardController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const values = parse(createDashboardSchema, body(req));
 
   if (values.location_id && !(await findLocationQuery(values.location_id, organisationId))) {
-    throw new ApiError(400, 'Location must belong to this organisation');
+    throw new ApiError(400, 'Location must belong to this organisation.');
   }
   if (values.device_id && !(await findDeviceQuery(values.device_id, organisationId))) {
-    throw new ApiError(400, 'Machine must belong to this organisation');
+    throw new ApiError(400, 'Machine must belong to this organisation.');
   }
   if (values.template_id && !(await findTemplateQuery(values.template_id, organisationId))) {
-    throw new ApiError(400, 'Template must belong to this organisation');
+    throw new ApiError(400, 'Template must belong to this organisation.');
   }
-  const row = await insertDashboardQuery({
-    id: crypto.randomUUID(),
-    organizationId: organisationId,
-    name: values.name,
-    description: values.description ?? null,
-    scope: values.scope,
-    locationId: values.location_id ?? null,
-    deviceId: values.device_id ?? null,
-    templateId: values.template_id ?? null,
-    createdBy: currentUserId(req),
-    visibility: values.visibility ?? 'organisation',
-    isDefault: values.is_default ?? false,
-    timeRange: values.time_range ?? '24h',
-    timeFrom: values.time_from ? new Date(values.time_from) : null,
-    timeTo: values.time_to ? new Date(values.time_to) : null,
-  });
+  const row = await insertDashboardQuery(
+    {
+      id: crypto.randomUUID(),
+      organizationId: organisationId,
+      name: values.name,
+      description: values.description ?? null,
+      scope: values.scope,
+      locationId: values.location_id ?? null,
+      deviceId: values.device_id ?? null,
+      templateId: values.template_id ?? null,
+      createdBy: currentUserId(req),
+      visibility: values.visibility ?? 'organisation',
+      timeRange: values.time_range ?? '24h',
+      timeFrom: values.time_from ? new Date(values.time_from) : null,
+      timeTo: values.time_to ? new Date(values.time_to) : null,
+    },
+    values.is_default ?? false,
+  );
 
   return sendData(res, await presentDetail(row, canEditDashboards(req)), 201, dashboardDetailSchema);
 }
@@ -229,19 +225,16 @@ export async function updateDashboardController(req: Request, res: Response) {
   if (values.visibility !== undefined) {
     patch.visibility = values.visibility;
   }
-  if (values.is_default !== undefined) {
-    patch.isDefault = values.is_default;
-  }
   if (values.time_range !== undefined) {
     patch.timeRange = timeRange;
     patch.timeFrom = custom && values.time_from ? new Date(values.time_from) : null;
     patch.timeTo = custom && values.time_to ? new Date(values.time_to) : null;
   }
 
-  const updated = await updateDashboardQuery(current, patch);
+  const updated = await updateDashboardQuery(current, patch, values.is_default);
 
   if (!updated) {
-    throw new ApiError(404, 'Dashboard not found');
+    throw new ApiError(404, 'Dashboard not found.');
   }
 
   return sendData(res, await presentDetail(updated, canEditDashboards(req)), 200, dashboardDetailSchema);
@@ -253,7 +246,7 @@ export async function deleteDashboardController(req: Request, res: Response) {
   const deleted = await removeDashboardQuery(row.id, row.organizationId);
 
   if (!deleted) {
-    throw new ApiError(404, 'Dashboard not found');
+    throw new ApiError(404, 'Dashboard not found.');
   }
 
   return res.status(204).send();
@@ -273,7 +266,7 @@ async function validateWidget(dashboard: DashboardRow, values: WidgetInput) {
           device_ids: sources.flatMap((s) => (s.device_id ? [s.device_id] : [])),
           location_ids: sources.flatMap((s) => (s.location_id ? [s.location_id] : [])),
           template_ids: sources.flatMap((s) => (s.template_id ? [s.template_id] : [])),
-          include_child_locations: sources.every((s) => s.include_child_locations !== false),
+          include_child_locations: true,
         }
       : {
           device_ids: dashboard.deviceId ? [dashboard.deviceId] : [],
@@ -286,7 +279,7 @@ async function validateWidget(dashboard: DashboardRow, values: WidgetInput) {
 
   const discoveredMetrics = await discoverMetricsQuery(devices.map((d) => d.id));
 
-  // Collect all metric keys that need validating — the primary key plus any aliases.
+  // The main metric and any aliases all need checking.
   const keysToCheck: { key: string; aggregation: string }[] = [];
 
   if (values.metric_key && values.aggregation) {
@@ -312,16 +305,6 @@ async function validateWidget(dashboard: DashboardRow, values: WidgetInput) {
       );
     }
   }
-
-  if (values.type === 'map') {
-    for (const key of [values.latitude_metric, values.longitude_metric]) {
-      const position = discoveredMetrics.find((row) => row.key === key);
-
-      if (!position || position.data_type === 'string' || position.data_type === 'boolean') {
-        throw new ApiError(400, 'Latitude and longitude must be numeric parameters');
-      }
-    }
-  }
 }
 
 function widgetColumns(values: WidgetInput): WidgetValues {
@@ -333,13 +316,11 @@ function widgetColumns(values: WidgetInput): WidgetValues {
     metricKey: values.metric_key ?? null,
     aggregation: values.aggregation ?? null,
     bucketSize: values.bucket_size ?? 'auto',
-    splitByDevice: values.split_by_device ?? true,
-    comparePrevious: values.compare_previous ?? true,
+    groupBy: (values.split_by_device ?? true) ? 'device' : null,
+    compareTo: (values.compare_previous ?? true) ? 'previous_period' : null,
     timeRange: values.time_range ?? null,
     timeFrom: custom && values.time_from ? new Date(values.time_from) : null,
     timeTo: custom && values.time_to ? new Date(values.time_to) : null,
-    latitudeMetric: values.type === 'map' ? (values.latitude_metric ?? null) : null,
-    longitudeMetric: values.type === 'map' ? (values.longitude_metric ?? null) : null,
     decimals: values.decimals ?? null,
     showUnit: values.show_unit ?? true,
     showLegend: values.show_legend ?? true,
@@ -359,7 +340,6 @@ function childRows(values: WidgetInput) {
       deviceId: source.device_id ?? null,
       locationId: source.location_id ?? null,
       templateId: source.template_id ?? null,
-      includeChildLocations: source.include_child_locations ?? true,
     })),
     thresholds: (values.thresholds ?? []).map((threshold) => ({
       value: String(threshold.value),
@@ -389,7 +369,7 @@ export async function updateWidgetController(req: Request, res: Response) {
   const widgetId = uuidParam(req.params.widgetId, 'widget id');
 
   if (!(await findWidgetQuery(widgetId, dashboard.id, dashboard.organizationId))) {
-    throw new ApiError(404, 'Widget not found');
+    throw new ApiError(404, 'Widget not found.');
   }
   const values = parse(widgetInputSchema, body(req));
 
@@ -416,7 +396,7 @@ export async function deleteWidgetController(req: Request, res: Response) {
   const deleted = await removeWidgetQuery(dashboard.organizationId, dashboard.id, widgetId);
 
   if (!deleted) {
-    throw new ApiError(404, 'Widget not found');
+    throw new ApiError(404, 'Widget not found.');
   }
 
   return res.status(204).send();
@@ -490,7 +470,7 @@ async function sharedDashboardOrThrow(req: Request) {
   const row = await findSharedDashboardQuery(token);
 
   if (!row) {
-    throw new ApiError(404, 'This link is invalid or has expired');
+    throw new ApiError(404, 'This link is invalid or has expired.');
   }
   const detail = dashboardDetailSchema.parse(serialize(await presentDetail(row, false)));
 

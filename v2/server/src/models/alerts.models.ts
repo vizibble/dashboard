@@ -1,5 +1,5 @@
-import type { AlertSource, ParsedAlertInput } from '@vizibble/shared/alerts';
-import { and, asc, desc, eq, inArray, isNull, ne, sql } from 'drizzle-orm';
+import { machineStateMetrics, type AlertSource, type ParsedAlertInput } from '@vizibble/shared/alerts';
+import { and, asc, desc, eq, inArray, isNull, ne, notInArray, or, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
 import { alertEvent, alertRule, alertRuleRecipient, alertState, target } from '@/db/schema';
@@ -32,17 +32,21 @@ async function sourcesAndRecipients(ruleIds: string[]) {
   const sources = new Map<string, Required<AlertSource>[]>();
 
   for (const row of sourceRows) {
-    let list = sources.get(row.alertRuleId!);
+    const ruleId = row.alertRuleId;
+
+    if (!ruleId) {
+      continue;
+    }
+    let list = sources.get(ruleId);
 
     if (!list) {
       list = [];
-      sources.set(row.alertRuleId!, list);
+      sources.set(ruleId, list);
     }
     list.push({
       device_id: row.deviceId,
       location_id: row.locationId,
       template_id: row.templateId,
-      include_child_locations: row.includeChildLocations,
     });
   }
   const recipients = new Map<string, string[]>();
@@ -114,16 +118,23 @@ export async function findAlertQuery(
 export async function listEnabledAlertsQuery(
   filter: { organisationId?: string; frequency?: 'instant' | 'periodic' } = {},
 ) {
-  const conditions = [eq(alertRule.enabled, true)];
+  const conditions = [isNull(alertRule.pausedAt)];
 
   if (filter.organisationId) {
     conditions.push(eq(alertRule.organizationId, filter.organisationId));
   }
+  // "instant" runs when readings arrive; "periodic" is the minute sweep, which also checks machine state.
+  const stateKeys = machineStateMetrics.map((metric) => metric.key);
+
   if (filter.frequency === 'instant') {
-    conditions.push(eq(alertRule.frequency, 'instant'));
+    conditions.push(eq(alertRule.frequency, 'instant'), notInArray(alertRule.metricKey, stateKeys));
   }
   if (filter.frequency === 'periodic') {
-    conditions.push(ne(alertRule.frequency, 'instant'));
+    const periodic = or(ne(alertRule.frequency, 'instant'), inArray(alertRule.metricKey, stateKeys));
+
+    if (periodic) {
+      conditions.push(periodic);
+    }
   }
   const rows = await db
     .select()
@@ -144,10 +155,12 @@ export async function listAlertEventsQuery(ruleId: string, organisationId: strin
 
 // Writing
 
+/** Pausing keeps the first pause time when the rule was already paused. */
+const pausedAtFor = (enabled: boolean) => (enabled ? null : sql`coalesce(${alertRule.pausedAt}, now())`);
+
 function ruleColumns(input: ParsedAlertInput) {
   return {
     name: input.name,
-    enabled: input.enabled,
     metricKey: input.metric_key,
     operator: input.operator,
     threshold: String(input.threshold),
@@ -168,7 +181,6 @@ async function insertChildren(tx: Tx, organisationId: string, ruleId: string, in
         deviceId: source.device_id ?? null,
         locationId: source.location_id ?? null,
         templateId: source.template_id ?? null,
-        includeChildLocations: source.include_child_locations ?? true,
       })),
     );
   }
@@ -188,9 +200,13 @@ export function insertAlertQuery(organisationId: string, userId: string, input: 
   return db.transaction(async (tx) => {
     const id = crypto.randomUUID();
 
-    await tx
-      .insert(alertRule)
-      .values({ id, organizationId: organisationId, createdBy: userId, ...ruleColumns(input) });
+    await tx.insert(alertRule).values({
+      id,
+      organizationId: organisationId,
+      createdBy: userId,
+      pausedAt: input.enabled ? null : new Date(),
+      ...ruleColumns(input),
+    });
     await insertChildren(tx, organisationId, id, input);
 
     return id;
@@ -205,7 +221,7 @@ export function replaceAlertQuery(id: string, organisationId: string, input: Par
   return db.transaction(async (tx) => {
     await tx
       .update(alertRule)
-      .set(ruleColumns(input))
+      .set({ ...ruleColumns(input), pausedAt: pausedAtFor(input.enabled) })
       .where(and(eq(alertRule.id, id), eq(alertRule.organizationId, organisationId)));
     await tx.delete(target).where(eq(target.alertRuleId, id));
     await tx.delete(alertRuleRecipient).where(eq(alertRuleRecipient.ruleId, id));
@@ -219,7 +235,7 @@ export function setAlertEnabledQuery(id: string, organisationId: string, enabled
   return db.transaction(async (tx) => {
     const [row] = await tx
       .update(alertRule)
-      .set({ enabled })
+      .set({ pausedAt: pausedAtFor(enabled) })
       .where(and(eq(alertRule.id, id), eq(alertRule.organizationId, organisationId)))
       .returning({ id: alertRule.id });
 

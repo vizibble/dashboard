@@ -14,7 +14,7 @@ export function can(req: Request, permissions: Permissions) {
 
 function assertCan(req: Request, permissions: Permissions) {
   if (!req.memberRole) {
-    throw new ApiError(401, 'Authentication required');
+    throw new ApiError(401, 'Authentication required.');
   }
   if (!can(req, permissions)) {
     throw new ApiError(403, "You don't have permission to do this");

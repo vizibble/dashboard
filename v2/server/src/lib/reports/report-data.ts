@@ -1,18 +1,16 @@
 import {
   sourcesScope,
   type AnalyticsResult,
-  type connectivityStatuses,
+  type ConnectivityStatus,
   type ParsedAnalyticsQuery,
 } from '@vizibble/shared/analytics';
 import type { ReportBlock, ReportBlockSource } from '@vizibble/shared/reports';
 
 import { deviceActivity } from '@/lib/activity/device-activity';
-import { OFFLINE_AFTER_SECONDS, resolveScope, runAnalyticsBatch } from '@/lib/analytics/analytics-engine';
+import { deviceStatus, resolveScope, runAnalyticsBatch } from '@/lib/analytics/analytics-engine';
 import type { Calendar } from '@/lib/analytics/time-range';
 import { ApiError } from '@/lib/core/http';
 import type { ReportWindow } from '@/lib/reports/report-period';
-
-type ConnectivityStatus = (typeof connectivityStatuses)[number];
 
 export type DeviceStatusData = {
   error: string | null;
@@ -59,7 +57,10 @@ async function breakdownFor(
       for (const { key, label, value, running, produced, rejected } of activity.has_rule
         ? activity.by_context
         : []) {
-        const group = keys.get(key) ?? { label, rows: new Map() };
+        const group = keys.get(key) ?? {
+          label,
+          rows: new Map<string, BreakdownData['groups'][number]['rows'][number]>(),
+        };
 
         const row = group.rows.get(value) ?? { value, running: 0, produced: null, rejected: 0 };
 
@@ -74,7 +75,9 @@ async function breakdownFor(
     }
 
     // Item and operator first, like the widget.
-    const rank = (key: string) => (key === 'item' ? 0 : key === 'operator' ? 1 : 2);
+    const order = ['item', 'operator'];
+
+    const rank = (key: string) => (order.includes(key) ? order.indexOf(key) : order.length);
 
     return {
       error: null,
@@ -101,8 +104,6 @@ function blockQueries(block: IdentifiedBlock, window: ReportWindow): ParsedAnaly
     time_from: window.from.toISOString(),
     time_to: window.to.toISOString(),
     bucket_size: 'auto' as const,
-    latitude_metric: null,
-    longitude_metric: null,
   };
 
   switch (block.type) {
@@ -145,7 +146,7 @@ function scopeLists(sources: ReportBlockSource[]) {
     device_ids: scope.device_ids ?? [],
     location_ids: scope.location_ids ?? [],
     template_ids: scope.template_ids ?? [],
-    include_child_locations: scope.include_child_locations ?? true,
+    include_child_locations: true,
   };
 }
 
@@ -163,7 +164,7 @@ async function deviceStatusFor(
       devices: devices.map((device) => ({
         name: device.name,
         lastSeenAt: device.lastSeenAt,
-        status: statusOf(device.lastSeenAt, now),
+        status: deviceStatus(device.lastSeenAt, device.offAfterMinutes, now),
       })),
     };
   } catch (error) {
@@ -172,14 +173,6 @@ async function deviceStatusFor(
       devices: [],
     };
   }
-}
-
-function statusOf(lastSeenAt: Date | null, now: number): ConnectivityStatus {
-  if (!lastSeenAt) {
-    return 'never';
-  }
-
-  return now - lastSeenAt.getTime() <= OFFLINE_AFTER_SECONDS * 1000 ? 'online' : 'offline';
 }
 
 /** Runs every data block's queries as one batch, so shared scopes and metrics resolve once. */

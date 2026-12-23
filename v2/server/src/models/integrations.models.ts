@@ -63,7 +63,7 @@ export async function findOrganisationQuery(id: string) {
   return row;
 }
 
-// --- AI clients (OAuth consents) ------------------------------------------------------
+// AI clients (OAuth consents)
 
 /** The user's consent for an OAuth client, only while it still covers `scope`. */
 export async function findClientConsentQuery(userId: string, clientId: string, scope: string) {
@@ -116,7 +116,7 @@ export async function revokeClientTokensQuery(userId: string, clientId: string) 
   });
 }
 
-// --- WhatsApp link codes and grants ----------------------------------------------------
+// WhatsApp link codes and grants
 
 /** Replaces any unused code the user has for this channel with a new one. */
 export async function replaceLinkCodeQuery(values: typeof integrationLinkCode.$inferInsert) {
@@ -241,7 +241,7 @@ export async function revokeGrantQuery(id: string, userId: string) {
   return row;
 }
 
-// --- Raw readings (keyset pagination) --------------------------------------------------
+// Raw readings (keyset pagination)
 
 export type ReadingsCursor = { timestamp: Date; metricKey: string };
 

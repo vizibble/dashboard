@@ -25,7 +25,7 @@ export async function deviceActivity(
   const rule = await findRunRuleQuery(deviceId, organisationId);
 
   if (!rule) {
-    throw new ApiError(404, 'Machine not found');
+    throw new ApiError(404, 'Machine not found.');
   }
   // Never count the future.
   const to = new Date(Math.min(range.to.getTime(), Date.now()));
@@ -33,7 +33,7 @@ export async function deviceActivity(
   const { from } = range;
 
   if (to.getTime() - from.getTime() > MAX_DAYS * 86_400_000) {
-    throw new ApiError(400, `Activity covers at most ${MAX_DAYS} days`);
+    throw new ApiError(400, `Activity covers at most ${MAX_DAYS} days.`);
   }
   const hasRule = Boolean(rule.metricKey && rule.rule);
 

@@ -34,7 +34,6 @@ const listDevicesWithLocations = async (
 
   return {
     organisation_id: organisationId,
-    offline_after_seconds: list.offline_after_seconds,
     truncated: list.truncated,
     devices: bounded.items.map((d) => ({
       id: d.id,
@@ -329,7 +328,6 @@ const deviceHealth = defineTool({
     return {
       total_devices: list.devices.length,
       online: list.devices.filter((d) => d.status === 'online').length,
-      offline_after_seconds: list.offline_after_seconds,
       offline: offline.sort((a, b) => (b.hours_since_last_data ?? 0) - (a.hours_since_last_data ?? 0)),
       never_reported: never,
       stale,

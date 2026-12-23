@@ -1,6 +1,7 @@
 import { Worker } from 'bullmq';
 
 import { runAlertJob } from '@/lib/alerts/run-alert';
+import { logger } from '@/lib/core/logger';
 import { createRedisConnection } from '@/lib/core/redis';
 import type { EmailJob } from '@/lib/email/email';
 import { deliverEmail } from '@/lib/email/email';
@@ -37,12 +38,10 @@ export function startEmailWorker(): Worker<EmailJob> {
 
   // Log job ids and types only; payloads contain addresses and tokens
   worker.on('completed', (job) => {
-    console.log(`[email] sent ${job.name} (${job.id})`);
+    logger.info('Email job sent', { job: job.name, jobId: job.id });
   });
   worker.on('failed', (job, error) => {
-    console.error(
-      `[email] ${job?.name} (${job?.id}) failed on attempt ${job?.attemptsMade}: ${error.message}`,
-    );
+    logger.error('Email job failed', { job: job?.name, jobId: job?.id, attempt: job?.attemptsMade, error });
     if (job?.data.type === 'report-run' && job.attemptsMade >= (job.opts.attempts ?? 1)) {
       void failReportRun(job, job.data, error);
     }

@@ -1,6 +1,5 @@
 import { routes } from '@vizibble/shared/routes';
 import { Router } from 'express';
-import { rateLimit } from 'express-rate-limit';
 
 import {
   createDashboardController,
@@ -19,6 +18,7 @@ import {
   updateWidgetController,
 } from '@/controllers/dashboards.controllers';
 import { requirePermission } from '@/lib/auth/permissions';
+import { createLimiter } from '@/middleware/rate-limit';
 import { requireOrganisationMember } from '@/middleware/require-organisation-member';
 import { requireUser } from '@/middleware/require-user';
 
@@ -62,12 +62,7 @@ dashboardsRouter
 
 // Public, read-only access through a share link: the token in the path is the only credential.
 // Per IP; a wall display refreshing every 10s with a few viewers stays well under this.
-const publicLimit = rateLimit({
-  windowMs: 60_000,
-  limit: 60,
-  standardHeaders: 'draft-8',
-  legacyHeaders: false,
-});
+const publicLimit = createLimiter('public-dashboard', { windowMs: 60_000, limit: 60 });
 
 dashboardsRouter.get(routes.publicDashboards.item, publicLimit, getPublicDashboardController);
 dashboardsRouter.post(routes.publicDashboards.query, publicLimit, queryPublicDashboardController);

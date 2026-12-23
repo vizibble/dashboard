@@ -42,6 +42,24 @@ export function meetsCondition(value: number, operator: AlertOperator, threshold
   }
 }
 
+/**
+ * What the system itself measures about a machine, watched like a reading: the minutes since it
+ * last sent data, or since it stopped (by its template's running rule). Counted within the shift.
+ */
+export const machineStateMetrics = [
+  { key: 'minutes_without_data', label: 'Minutes without data' },
+  { key: 'minutes_stopped', label: 'Minutes stopped' },
+].map((metric) => ({
+  ...metric,
+  unit: 'min',
+  symbol: null,
+  data_type: 'number' as const,
+  is_counter: false,
+}));
+
+export const machineStateMetric = (key: string | null) =>
+  machineStateMetrics.find((metric) => metric.key === key);
+
 // Input
 
 const sourceSchema = z
@@ -49,7 +67,6 @@ const sourceSchema = z
     device_id: idSchema.nullable().optional(),
     location_id: idSchema.nullable().optional(),
     template_id: idSchema.nullable().optional(),
-    include_child_locations: z.boolean().optional(),
   })
   .strict()
   .refine((value) => [value.device_id, value.location_id, value.template_id].filter(Boolean).length === 1, {
@@ -156,7 +173,6 @@ export const alertDetailSchema = alertSummarySchema.extend({
       device_id: z.string().nullable(),
       location_id: z.string().nullable(),
       template_id: z.string().nullable(),
-      include_child_locations: z.boolean(),
     }),
   ),
   recipients: z.array(z.string()),

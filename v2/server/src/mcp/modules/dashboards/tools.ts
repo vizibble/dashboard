@@ -157,7 +157,7 @@ const widgetFields = {
   type: z
     .enum(widgetTypes)
     .describe(
-      'Single value: kpi, stat (Trend), gauge, radial (Progress ring), thermometer, level (Tank level), battery, linear (Bar gauge), compass, donut, indicator (Status lamp). Over time: line, area, bar, state (Status timeline). Also table and map. oee, activity (Running timeline) and breakdown (By operator / item) need a running rule on the machine template.',
+      'Current value: kpi (one number, or one per machine), gauge, donut. Over time: line, bar, state (on/off timeline). Also table. status (each machine running, idle or off), activity (running timeline), oee, losses (top stop and reject reasons) and breakdown (by operator or item) need a running rule on the machine template.',
     ),
   metric_key: metricKeyInput,
   aggregation: z

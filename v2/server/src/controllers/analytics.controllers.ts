@@ -1,12 +1,8 @@
 import type { Request, Response } from 'express';
 
-import {
-  deviceStatus,
-  OFFLINE_AFTER_SECONDS,
-  resolveScope,
-  runAnalyticsBatch,
-} from '@/lib/analytics/analytics-engine';
-import { body, parse, sendData, textParam } from '@/lib/core/http';
+import { deviceStatus, resolveScope, runAnalyticsBatch } from '@/lib/analytics/analytics-engine';
+import { body, parse, sendData } from '@/lib/core/http';
+import { currentOrganisationId } from '@/middleware/require-organisation-member';
 import { discoverMetricsQuery } from '@/models/analytics.models';
 import { findCalendarQuery } from '@/models/organisation.models';
 import {
@@ -17,12 +13,8 @@ import {
   metricDiscoverySchema,
 } from '@vizibble/shared/analytics';
 
-function organisationParam(req: Request) {
-  return textParam(req.params.organisationId, 'organisation id');
-}
-
 export async function runAnalyticsController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const { queries } = parse(analyticsBatchSchema, body(req));
 
@@ -34,7 +26,7 @@ export async function runAnalyticsController(req: Request, res: Response) {
 }
 
 export async function discoverMetricsController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const { scope } = parse(metricDiscoverySchema, body(req));
 
@@ -51,7 +43,7 @@ export async function discoverMetricsController(req: Request, res: Response) {
 }
 
 export async function listDeviceStatusController(req: Request, res: Response) {
-  const organisationId = organisationParam(req);
+  const organisationId = currentOrganisationId(req);
 
   const { devices } = await resolveScope(organisationId, {
     device_ids: [],
@@ -65,14 +57,13 @@ export async function listDeviceStatusController(req: Request, res: Response) {
   return sendData(
     res,
     {
-      offlineAfterSeconds: OFFLINE_AFTER_SECONDS,
       devices: devices.map((device) => ({
         id: device.id,
         name: device.name,
         locationId: device.locationId ?? '',
         templateName: device.templateName,
         lastSeenAt: device.lastSeenAt,
-        status: deviceStatus(device.lastSeenAt, now),
+        status: deviceStatus(device.lastSeenAt, device.offAfterMinutes, now),
       })),
     },
     200,

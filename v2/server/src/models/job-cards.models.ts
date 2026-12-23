@@ -11,7 +11,7 @@ const cardColumns = {
   started_at: jobCard.startedAt,
   ended_at: jobCard.endedAt,
   created_by: user.name,
-  paused: jobCard.paused,
+  paused: sql<boolean>`${jobCard.status} = 'paused'`,
   remaining: jobCard.remaining,
   template_id: device.templateId,
 };
@@ -124,8 +124,14 @@ export function insertJobCardQuery(
     if (continues) {
       await tx
         .update(jobCard)
-        .set({ paused: false })
-        .where(and(eq(jobCard.id, continues), eq(jobCard.organizationId, by.organisationId)));
+        .set({ status: 'ended' })
+        .where(
+          and(
+            eq(jobCard.id, continues),
+            eq(jobCard.organizationId, by.organisationId),
+            eq(jobCard.status, 'paused'),
+          ),
+        );
     }
     await setContextQuery(
       { organisationId: by.organisationId, source: 'user', setBy: by.userId, keepSame: true },
@@ -160,6 +166,58 @@ async function deleteClearedQuery(card: StoredCard, executor: Executor) {
 }
 
 /**
+ * A job's values sit at its start, and their clearing at its end, so both move with the time.
+ * What the move passes over is dropped; moving a start later keeps the latest value.
+ */
+async function moveStartQuery(deviceId: string, from: Date, to: Date, executor: Executor) {
+  const at = (time: Date) => sql`${time.toISOString()}::timestamptz`;
+
+  if (to > from) {
+    await executor.execute(sql`
+      delete from device_context c where c.device_id = ${deviceId} and c.at >= ${at(from)} and c.at < ${at(to)}
+        and exists (select 1 from device_context n where n.device_id = c.device_id
+          and n.parameter_id = c.parameter_id and n.at > c.at and n.at <= ${at(to)})`);
+    await executor.execute(sql`
+      update device_context set at = ${at(to)}
+      where device_id = ${deviceId} and at >= ${at(from)} and at < ${at(to)}`);
+  } else {
+    await executor.execute(sql`
+      delete from device_context where device_id = ${deviceId} and at >= ${at(to)} and at < ${at(from)}
+        and parameter_id in (select parameter_id from device_context
+          where device_id = ${deviceId} and at = ${at(from)})`);
+    await executor.execute(sql`
+      update device_context set at = ${at(to)} where device_id = ${deviceId} and at = ${at(from)}`);
+  }
+}
+
+async function moveEndQuery(deviceId: string, from: Date, to: Date, executor: Executor) {
+  const at = (time: Date) => sql`${time.toISOString()}::timestamptz`;
+
+  const [low, high] = from < to ? [from, to] : [to, from];
+
+  await executor.execute(sql`
+    delete from device_context where device_id = ${deviceId} and at > ${at(low)} and at < ${at(high)}`);
+  // A value already at the new end belongs to the next job, so it stays.
+  await executor.execute(sql`
+    update device_context c set at = ${at(to)} where c.device_id = ${deviceId} and c.at = ${at(from)}
+      and not exists (select 1 from device_context n
+        where n.device_id = c.device_id and n.parameter_id = c.parameter_id and n.at = ${at(to)})`);
+}
+
+/** The state after an update, or undefined when it stays. A job without an end is always running. */
+function statusAfter(card: StoredCard, endedAt: Date | null | undefined, paused: boolean | undefined) {
+  if (!(endedAt === undefined ? card.ended_at : endedAt)) {
+    return 'running';
+  }
+  if (paused === undefined) {
+    // Correcting the end of a paused job leaves it paused.
+    return card.ended_at ? undefined : 'ended';
+  }
+
+  return paused ? 'paused' : 'ended';
+}
+
+/**
  * `changes` replace a value at the same moment; `added` are new changes during the job, and
  * `cleared` empties the job's details from the end time. Neither repeats the value already there.
  */
@@ -167,6 +225,7 @@ export function updateJobCardQuery(
   card: StoredCard,
   update: {
     endedAt: Date | null | undefined;
+    startedAt?: Date;
     paused?: boolean;
     remaining?: number | null;
     changes: ContextChangeValues[];
@@ -179,14 +238,23 @@ export function updateJobCardQuery(
 ) {
   const target = { organisationId: by.organisationId, source: 'user' as const, setBy: by.userId };
 
-  const { endedAt, paused, remaining } = update;
+  const { endedAt, startedAt, paused, remaining } = update;
 
   return db.transaction(async (tx) => {
-    if (endedAt !== undefined) {
-      await deleteClearedQuery(card, tx);
+    // The job row goes first: the database refuses an overlap or an end before the start.
+    if (startedAt || endedAt !== undefined || paused !== undefined) {
+      await tx
+        .update(jobCard)
+        .set({ startedAt, endedAt, status: statusAfter(card, endedAt, paused), remaining })
+        .where(eq(jobCard.id, card.id));
     }
-    if (endedAt !== undefined || paused !== undefined) {
-      await tx.update(jobCard).set({ endedAt, paused, remaining }).where(eq(jobCard.id, card.id));
+    if (startedAt) {
+      await moveStartQuery(card.device_id, card.started_at, startedAt, tx);
+    }
+    if (endedAt && card.ended_at) {
+      await moveEndQuery(card.device_id, card.ended_at, endedAt, tx);
+    } else if (endedAt !== undefined) {
+      await deleteClearedQuery(card, tx);
     }
     await setContextQuery({ ...target, keepSame: true }, update.changes, tx);
     await setContextQuery(target, [...update.added, ...update.cleared], tx);

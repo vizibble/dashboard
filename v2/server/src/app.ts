@@ -10,6 +10,7 @@ import { auth } from '@/lib/auth/auth';
 import { env } from '@/lib/config/env';
 import { LOCAL_IMAGE_STORAGE_DIR } from '@/lib/media/object-storage';
 import { errorHandler } from '@/middleware/error-handler';
+import { requestContext } from '@/middleware/request-context';
 
 import { activityRouter } from '@/routes/activity.routes';
 import { alertsRouter } from '@/routes/alerts.routes';
@@ -49,13 +50,12 @@ const OAUTH_PATHS = [
 
 export const app = express();
 
-// Configure trust proxy specifically for local loopback & standard reverse proxies (prevents express-rate-limit warning)
+// Trust only proxies on our own network, so express-rate-limit sees the real client IP.
 app.set('trust proxy', 'loopback, linklocal, uniquelocal');
 
-// Application configuration
 app.disable('x-powered-by');
+app.use(requestContext);
 
-// CORS
 if (env.AI_INTEGRATIONS.enabled) {
   app.use(OAUTH_CORS_PATHS, cors({ origin: true, credentials: false }));
 }
@@ -125,12 +125,8 @@ if (env.AI_INTEGRATIONS.enabled) {
 
 // Authentication
 app.all(`${API_PREFIX}/auth/*splat`, (req, res) => {
-  const forwarded = req.headers['x-forwarded-for'];
-
-  const clientIp =
-    typeof forwarded === 'string'
-      ? forwarded.split(',')[0]?.trim() || '127.0.0.1'
-      : req.socket.remoteAddress || '127.0.0.1';
+  // req.ip follows the trust proxy setting, so a forged X-Forwarded-For is ignored.
+  const clientIp = req.ip ?? '127.0.0.1';
 
   req.headers['x-forwarded-for'] = clientIp;
   req.headers['x-real-ip'] = clientIp;
@@ -143,7 +139,6 @@ const apiV2Router = express.Router();
 
 apiV2Router.use(express.json({ limit: '256kb' }));
 
-// Resource routes
 apiV2Router.use(locationsRouter);
 apiV2Router.use(templatesRouter);
 apiV2Router.use(devicesRouter);
@@ -162,10 +157,8 @@ apiV2Router.use(integrationsRouter);
 
 app.use(API_PREFIX, apiV2Router);
 
-// Not found
 app.use((_req, res) => {
   res.status(404).json({ error: 'Not found' });
 });
 
-// Error handling
 app.use(errorHandler);

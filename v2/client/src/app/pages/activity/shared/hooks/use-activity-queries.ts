@@ -7,13 +7,16 @@ export function useFetchActivity(organisationId: string, deviceId: string, perio
   return useQuery(activityQueries.activity(organisationId, deviceId, period));
 }
 
-export function useFetchActivitySince(organisationId: string, deviceId: string, from: Date | undefined) {
-  return useQuery(activityQueries.since(organisationId, deviceId, from));
-}
-
 /** One per device, in the same order. */
 export function useFetchActivities(organisationId: string, deviceIds: string[], period: ActivityPeriod) {
   return useQueries({
     queries: deviceIds.map((deviceId) => activityQueries.activity(organisationId, deviceId, period)),
+  });
+}
+
+/** Activity from each device's own start until now, in the same order; skipped without a start. */
+export function useFetchActivitiesSince(organisationId: string, starts: { deviceId: string; from?: Date }[]) {
+  return useQueries({
+    queries: starts.map(({ deviceId, from }) => activityQueries.since(organisationId, deviceId, from)),
   });
 }

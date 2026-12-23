@@ -1,5 +1,6 @@
 import type {
   AnalyticsResult,
+  ConnectivityStatus,
   MetricInfo,
   MissingDevice,
   ParsedAnalyticsQuery,
@@ -16,6 +17,7 @@ import {
   type ResolvedRange,
 } from '@/lib/analytics/time-range';
 import { ApiError } from '@/lib/core/http';
+import { logger } from '@/lib/core/logger';
 import {
   bucketedAggregateQuery,
   bucketStartsQuery,
@@ -43,14 +45,16 @@ const MAX_SCOPE_DEVICES = 100;
 
 const MAX_RAW_ROWS = 5000;
 
-export const OFFLINE_AFTER_SECONDS = 600;
-
-export function deviceStatus(lastSeenAt: Date | null, now: number) {
+export function deviceStatus(
+  lastSeenAt: Date | null,
+  offAfterMinutes: number,
+  now: number,
+): ConnectivityStatus {
   if (!lastSeenAt) {
     return 'never';
   }
 
-  return now - lastSeenAt.getTime() <= OFFLINE_AFTER_SECONDS * 1000 ? 'online' : 'offline';
+  return now - lastSeenAt.getTime() <= offAfterMinutes * 60_000 ? 'online' : 'offline';
 }
 const SLOW_QUERY_MS = 500;
 
@@ -66,13 +70,13 @@ export async function resolveScope(organisationId: string, scope: Scope) {
   ]);
 
   if (deviceIds.length !== new Set(scope.device_ids).size) {
-    throw new ApiError(400, 'One or more machines were not found');
+    throw new ApiError(400, 'One or more machines were not found.');
   }
   if (locationIds.length !== new Set(scope.location_ids).size) {
-    throw new ApiError(400, 'One or more locations were not found');
+    throw new ApiError(400, 'One or more locations were not found.');
   }
   if (templateIds.length !== new Set(scope.template_ids).size) {
-    throw new ApiError(400, 'One or more templates were not found');
+    throw new ApiError(400, 'One or more templates were not found.');
   }
 
   return resolveScopeDevicesQuery(
@@ -239,13 +243,13 @@ async function runAnalyticsQuery(
   const supported = aggregationsByDataType[picked.metric.data_type];
 
   if (!supported.includes(query.aggregation)) {
-    throw new ApiError(400, `"${picked.metric.label}" can't be calculated as ${query.aggregation}`);
+    throw new ApiError(400, `"${picked.metric.label}" can't be calculated as ${query.aggregation}.`);
   }
 
   if (query.aggregation === 'increase' && !picked.metric.is_counter) {
     throw new ApiError(
       400,
-      `"${picked.metric.label}" isn't a running total, so it has no change over a period`,
+      `"${picked.metric.label}" isn't a running total, so it has no change over a period.`,
     );
   }
   // A running total keeps growing, so adding or averaging its readings means nothing.
@@ -256,7 +260,7 @@ async function runAnalyticsQuery(
   const deviceIds = picked.deviceIds;
 
   if (query.aggregation === 'raw' && query.mode === 'summary') {
-    throw new ApiError(400, 'Raw readings can only be shown over time');
+    throw new ApiError(400, 'Raw readings can only be shown over time.');
   }
 
   const latestOnly = query.aggregation === 'latest';
@@ -333,16 +337,14 @@ async function runAnalyticsQuery(
 function finish(result: AnalyticsResult, started: number, query: ParsedAnalyticsQuery) {
   result.duration_ms = Math.round(performance.now() - started);
   if (result.duration_ms > SLOW_QUERY_MS) {
-    console.warn(
-      `[analytics] slow query ${result.duration_ms}ms`,
-      JSON.stringify({
-        metric: query.metric_key,
-        aggregation: query.aggregation,
-        mode: query.mode,
-        range: query.time_range,
-        devices: result.series.length || result.values.length,
-      }),
-    );
+    logger.warn('Slow analytics query', {
+      durationMs: result.duration_ms,
+      metric: query.metric_key,
+      aggregation: query.aggregation,
+      mode: query.mode,
+      range: query.time_range,
+      devices: result.series.length || result.values.length,
+    });
   }
 
   return result;
@@ -355,29 +357,7 @@ async function latestValues(
   names: Map<string, string>,
   result: AnalyticsResult,
 ): Promise<SummaryValue[]> {
-  const [rows, latitudes, longitudes] = await Promise.all([
-    // The value must fall in the chosen period; a position may be older (where it was last seen).
-    latestReadingsQuery(deviceIds, query.metric_key, range.to, range.from),
-    query.latitude_metric
-      ? latestReadingsQuery(deviceIds, query.latitude_metric, range.to)
-      : Promise.resolve([]),
-    query.longitude_metric
-      ? latestReadingsQuery(deviceIds, query.longitude_metric, range.to)
-      : Promise.resolve([]),
-  ]);
-
-  const numberOf = (list: RawValueRow[]) =>
-    new Map(
-      list.map((row) => {
-        const value = readValue(row);
-
-        return [row.device_id, typeof value === 'number' ? value : null];
-      }),
-    );
-
-  const lat = numberOf(latitudes);
-
-  const lon = numberOf(longitudes);
+  const rows = await latestReadingsQuery(deviceIds, query.metric_key, range.to, range.from);
 
   const byDevice = new Map(rows.map((row) => [row.device_id, row]));
 
@@ -399,11 +379,6 @@ async function latestValues(
       t: row ? new Date(row.t) : null,
       count: row ? 1 : 0,
     };
-
-    if (query.latitude_metric) {
-      entry.latitude = lat.get(id) ?? null;
-      entry.longitude = lon.get(id) ?? null;
-    }
 
     return entry;
   });

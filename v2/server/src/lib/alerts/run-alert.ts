@@ -1,8 +1,9 @@
-import type {
-  AlertCalculation,
-  AlertEventKind,
-  AlertFrequency,
-  AlertOperator,
+import {
+  machineStateMetric,
+  type AlertCalculation,
+  type AlertEventKind,
+  type AlertFrequency,
+  type AlertOperator,
 } from '@vizibble/shared/alerts';
 
 import { renderAlertEmail, type AlertEmailRule } from '@/lib/alerts/alert-email';
@@ -11,6 +12,7 @@ import { enqueueAlertNotification, ensureAlertSweep } from '@/lib/alerts/alert-s
 import { evaluateAlert } from '@/lib/alerts/evaluate-alert';
 import type { Calendar } from '@/lib/analytics/time-range';
 import { env } from '@/lib/config/env';
+import { logger } from '@/lib/core/logger';
 import { sendComposedMessage, type AlertJob } from '@/lib/email/email';
 import {
   applyEvaluationQuery,
@@ -45,6 +47,11 @@ export function emailRuleOf(
 
 /** The metric's display name and unit, from the devices that report it. */
 export async function metricLabelOf(metricKey: string, deviceIds: string[]) {
+  const state = machineStateMetric(metricKey);
+
+  if (state) {
+    return { label: state.label, unit: state.unit };
+  }
   const metrics = deviceIds.length > 0 ? await discoverMetricsQuery(deviceIds) : [];
 
   const metric = metrics.find((candidate) => candidate.key === metricKey);
@@ -111,7 +118,7 @@ async function checkRules(rules: AlertRuleDetail[]) {
     }
   }
   if (failures.length > 0) {
-    console.error('[alerts] checks failed', failures);
+    logger.error('Alert checks failed', { failures });
   }
 }
 
@@ -189,5 +196,5 @@ export async function runAlertJob(data: AlertJob) {
 
 export async function startAlertSweep() {
   await ensureAlertSweep();
-  console.log('[alerts] checking hourly, daily and weekly alerts as each period ends');
+  logger.info('Alert sweep started');
 }

@@ -1,4 +1,5 @@
-import { timeRanges } from '@vizibble/shared/dashboards';
+import { aggregations } from '@vizibble/shared/common';
+import { bucketSizes, timeRanges, widgetTypes } from '@vizibble/shared/dashboards';
 import { relations, sql } from 'drizzle-orm';
 import {
   boolean,
@@ -8,6 +9,7 @@ import {
   integer,
   numeric,
   pgTable,
+  primaryKey,
   text,
   timestamp,
   unique,
@@ -43,7 +45,10 @@ export const dashboard = pgTable(
       onDelete: 'set null',
     }),
     visibility: text('visibility').default('organisation').notNull(),
-    isDefault: boolean('is_default').default(false).notNull(),
+    // What the dashboard is for: its location, device, template or else the organisation.
+    scopeId: text('scope_id')
+      .generatedAlwaysAs(sql`coalesce(location_id, device_id, template_id, organization_id)`)
+      .notNull(),
     timeRange: text('time_range').default('24h').notNull(),
     timeFrom: timestamp('time_from', { withTimezone: true }),
     timeTo: timestamp('time_to', { withTimezone: true }),
@@ -55,6 +60,8 @@ export const dashboard = pgTable(
   },
   (table) => [
     unique('dashboards_organization_id_id_unique').on(table.organizationId, table.id),
+    // Target of the default_dashboards foreign key.
+    unique('dashboards_organization_id_id_scope_unique').on(table.organizationId, table.id, table.scopeId),
     foreignKey({
       name: 'dashboards_location_same_organization_fk',
       columns: [table.organizationId, table.locationId],
@@ -88,15 +95,29 @@ export const dashboard = pgTable(
       sql`(${table.timeRange} = 'custom') = (${table.timeFrom} is not null and ${table.timeTo} is not null)
         and (${table.timeFrom} is null or ${table.timeFrom} < ${table.timeTo})`,
     ),
-    // At most one default dashboard per scope target.
-    uniqueIndex('dashboards_default_unique')
-      .on(
-        table.organizationId,
-        table.scope,
-        sql`coalesce(${table.locationId}, ${table.deviceId}, ${table.templateId}, '')`,
-      )
-      .where(sql`${table.isDefault}`),
     index('dashboards_organization_scope_idx').on(table.organizationId, table.scope),
+  ],
+);
+
+/**
+ * The dashboard that opens first for an organisation, location, device or template. The primary key
+ * allows one per scope; the foreign key only accepts a dashboard of that same scope.
+ */
+export const defaultDashboard = pgTable(
+  'default_dashboards',
+  {
+    organizationId: text('organization_id').notNull(),
+    scopeId: text('scope_id').notNull(),
+    dashboardId: text('dashboard_id').notNull(),
+  },
+  (table) => [
+    primaryKey({ columns: [table.organizationId, table.scopeId] }),
+    foreignKey({
+      name: 'default_dashboards_dashboard_same_scope_fk',
+      columns: [table.organizationId, table.dashboardId, table.scopeId],
+      foreignColumns: [dashboard.organizationId, dashboard.id, dashboard.scopeId],
+    }).onDelete('cascade'),
+    index('default_dashboards_dashboard_idx').on(table.dashboardId),
   ],
 );
 
@@ -118,15 +139,13 @@ export const dashboardWidget = pgTable(
     metricKey: text('metric_key').notNull(),
     aggregation: text('aggregation'),
     bucketSize: text('bucket_size').default('auto').notNull(),
-    splitByDevice: boolean('split_by_device').default(true).notNull(),
-    // Headline values compare with the previous period; only applies to a value widget with a calculation.
-    comparePrevious: boolean('compare_previous').default(true).notNull(),
+    // One result per device; null combines them all.
+    groupBy: text('group_by', { enum: ['device'] }).default('device'),
+    // What headline values compare with, null for nothing; only applies to a value widget with a calculation.
+    compareTo: text('compare_to', { enum: ['previous_period'] }).default('previous_period'),
     timeRange: text('time_range'),
     timeFrom: timestamp('time_from', { withTimezone: true }),
     timeTo: timestamp('time_to', { withTimezone: true }),
-    // Map widgets: a device is placed at its latest readings of these two metrics.
-    latitudeMetric: text('latitude_metric'),
-    longitudeMetric: text('longitude_metric'),
 
     // Presentation
     decimals: integer('decimals'),
@@ -157,18 +176,11 @@ export const dashboardWidget = pgTable(
       columns: [table.organizationId, table.dashboardId],
       foreignColumns: [dashboard.organizationId, dashboard.id],
     }).onDelete('cascade'),
-    check(
-      'dashboard_widgets_type_check',
-      sql`${table.type} in ('kpi', 'stat', 'line', 'area', 'bar', 'gauge', 'radial', 'thermometer', 'level', 'battery', 'linear', 'compass', 'donut', 'indicator', 'state', 'table', 'map', 'oee', 'activity', 'breakdown')`,
-    ),
-    check(
-      'dashboard_widgets_aggregation_check',
-      sql`${table.aggregation} in ('latest', 'raw', 'avg', 'min', 'max', 'sum', 'count', 'increase')`,
-    ),
-    check(
-      'dashboard_widgets_bucket_size_check',
-      sql`${table.bucketSize} in ('auto', '1m', '5m', '15m', '1h', '6h', '1d', '1w')`,
-    ),
+    check('dashboard_widgets_type_check', oneOf(table.type, widgetTypes)),
+    check('dashboard_widgets_aggregation_check', oneOf(table.aggregation, aggregations)),
+    check('dashboard_widgets_group_by_check', sql`${table.groupBy} in ('device')`),
+    check('dashboard_widgets_compare_to_check', sql`${table.compareTo} in ('previous_period')`),
+    check('dashboard_widgets_bucket_size_check', oneOf(table.bucketSize, bucketSizes)),
     check('dashboard_widgets_time_range_check', oneOf(table.timeRange, timeRanges)),
     check(
       'dashboard_widgets_min_max_check',
@@ -178,10 +190,6 @@ export const dashboardWidget = pgTable(
       'dashboard_widgets_custom_range_check',
       sql`(${table.timeRange} is not distinct from 'custom') = (${table.timeFrom} is not null and ${table.timeTo} is not null)
         and (${table.timeFrom} is null or ${table.timeFrom} < ${table.timeTo})`,
-    ),
-    check(
-      'dashboard_widgets_map_metrics_check',
-      sql`(${table.type} = 'map') = (${table.latitudeMetric} is not null and ${table.longitudeMetric} is not null)`,
     ),
     check(
       'dashboard_widgets_layout_check',

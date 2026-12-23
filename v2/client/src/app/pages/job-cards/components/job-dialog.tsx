@@ -1,4 +1,3 @@
-import { oeeContextKeys } from '@vizibble/shared/context';
 import type { JobCard } from '@vizibble/shared/job-cards';
 import { useState } from 'react';
 
@@ -6,6 +5,12 @@ import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { PickField } from '@/app/pages/job-cards/components/pick-field';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
 import { useFetchDeviceContext } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
+import {
+  inShopFloorOrder,
+  isEntered,
+  SPEED_KEYS,
+  STARTS_NEW_JOB,
+} from '@/app/pages/job-cards/shared/lib/job-fields';
 import { useFetchPickLists } from '@/app/pages/production-setup/shared/hooks/use-lists';
 import { DateTimeField } from '@/app/shared/components/forms/date-time-field';
 import { Button } from '@/app/shared/components/ui/button';
@@ -22,11 +27,6 @@ import { Label } from '@/app/shared/components/ui/label';
 import { Spinner } from '@/app/shared/components/ui/spinner';
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
-
-/** What, who, how many; anything else the template adds comes after. */
-const ORDER = ['item', 'operator', 'target'];
-
-const rank = (key: string) => (ORDER.includes(key) ? ORDER.indexOf(key) : ORDER.length);
 
 const isFuture = (date: Date) => date.getTime() > Date.now();
 
@@ -76,22 +76,19 @@ export function JobDialog({
 
   const templateKeys = deviceContext?.current ?? [];
 
-  // Speed comes from the item's list entry, so it is only typed when there is no list.
-  const hidden: string[] = [oeeContextKeys.rejected];
+  const speedFromList =
+    optionsOf(STARTS_NEW_JOB).length > 0 && templateKeys.some((key) => key.key === STARTS_NEW_JOB);
 
-  if (optionsOf('item').length > 0 && templateKeys.some((key) => key.key === 'item')) {
-    hidden.push(oeeContextKeys.idealRate, oeeContextKeys.countsPerUnit);
-  }
-
-  const keys = templateKeys
-    .filter((key) => !hidden.includes(key.key))
-    .sort((a, b) => rank(a.key) - rank(b.key));
+  const keys = inShopFloorOrder(
+    templateKeys.filter((key) => isEntered(key) && !(speedFromList && SPEED_KEYS.includes(key.key))),
+  );
 
   // A change starts from what is on the machine now; a new job starts empty.
   const before = (key: string) =>
     job ? String(templateKeys.find((item) => item.key === key)?.value ?? '') : '';
 
-  const newItem = Boolean(job) && values.item !== undefined && values.item !== before('item');
+  const newItem =
+    Boolean(job) && values[STARTS_NEW_JOB] !== undefined && values[STARTS_NEW_JOB] !== before(STARTS_NEW_JOB);
 
   // The old target belongs to the old item.
   const valueOf = (key: string) => values[key] ?? (newItem && key === 'target' ? '' : before(key));

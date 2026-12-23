@@ -1,6 +1,12 @@
-import { meetsCondition, type AlertOperator, type AlertSource } from '@vizibble/shared/alerts';
+import {
+  machineStateMetric,
+  meetsCondition,
+  type AlertOperator,
+  type AlertSource,
+} from '@vizibble/shared/alerts';
 import type { MetricInfo, ParsedAnalyticsQuery } from '@vizibble/shared/analytics';
 
+import { machineStateValues } from '@/lib/alerts/machine-state';
 import { runAnalyticsBatch } from '@/lib/analytics/analytics-engine';
 import type { Calendar } from '@/lib/analytics/time-range';
 import { ApiError } from '@/lib/core/http';
@@ -31,36 +37,13 @@ export async function evaluateAlert(
   calendar: Calendar,
   period: CheckedPeriod | null = null,
 ): Promise<Evaluation> {
-  const query: ParsedAnalyticsQuery = {
-    id: 'alert',
-    scope: scopeOf(rule.sources),
-    metric_key: rule.metricKey ?? '',
-    aggregation: (period ? rule.calculation : 'latest') as ParsedAnalyticsQuery['aggregation'],
-    mode: 'summary',
-    bucket_size: 'auto',
-    split_by_device: true,
-    time_range: period ? 'custom' : '24h',
-    time_from: period ? period.from.toISOString() : null,
-    time_to: period ? period.to.toISOString() : null,
-    compare_previous: false,
-    latitude_metric: null,
-    longitude_metric: null,
-  };
-
-  const [result] = await runAnalyticsBatch(calendar, [query]);
-
-  if (!result) {
-    throw new Error('The alert check returned no result');
-  }
-  if (result.error) {
-    throw new ApiError(400, result.error);
-  }
+  const { values, metric } = await measure(rule, calendar, period);
 
   const operator = rule.operator as AlertOperator;
 
   const limit = Number(rule.threshold);
 
-  const checks = result.values.flatMap((entry): DeviceCheck[] => {
+  const checks = values.flatMap((entry): DeviceCheck[] => {
     if (!entry.device_id) {
       return [];
     }
@@ -76,5 +59,45 @@ export async function evaluateAlert(
     ];
   });
 
-  return { checks, metric: result.metric };
+  return { checks, metric };
+}
+
+/** Each machine's value: what the system measures about it, or a summary of its readings. */
+async function measure(rule: EvaluatedRule, calendar: Calendar, period: CheckedPeriod | null) {
+  const state = machineStateMetric(rule.metricKey);
+
+  if (state) {
+    const values = await machineStateValues(
+      state.key,
+      scopeOf(rule.sources),
+      Number(rule.threshold),
+      calendar,
+    );
+
+    return { values, metric: state };
+  }
+  const query: ParsedAnalyticsQuery = {
+    id: 'alert',
+    scope: scopeOf(rule.sources),
+    metric_key: rule.metricKey ?? '',
+    aggregation: (period ? rule.calculation : 'latest') as ParsedAnalyticsQuery['aggregation'],
+    mode: 'summary',
+    bucket_size: 'auto',
+    split_by_device: true,
+    time_range: period ? 'custom' : '24h',
+    time_from: period ? period.from.toISOString() : null,
+    time_to: period ? period.to.toISOString() : null,
+    compare_previous: false,
+  };
+
+  const [result] = await runAnalyticsBatch(calendar, [query]);
+
+  if (!result) {
+    throw new Error('The alert check returned no result');
+  }
+  if (result.error) {
+    throw new ApiError(400, result.error);
+  }
+
+  return { values: result.values, metric: result.metric };
 }

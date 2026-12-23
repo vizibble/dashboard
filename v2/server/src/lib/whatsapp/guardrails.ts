@@ -83,13 +83,13 @@ function toWhatsappFormat(text: string): string {
 
 const UUID = /\b[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}\b/gi;
 
-const INTERNAL_NAME = /`?\b(?:[a-z]+_)+[a-z]+\b`?/g;
+// The first group matches links and email addresses, which keep their underscores.
+const INTERNAL_NAME = /(https?:\/\/\S+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)|`?\b(?:[a-z]+_)+[a-z]+\b`?/g;
 
 /**
  * Last line of defence against internals reaching a phone: raw ids are removed and
  * snake_case names (tool and field names) are turned into plain words. The prompt tells the model not to write them; this
- * catches the occasional slip. Ordinary words never contain an underscore, so nothing else
- * is touched.
+ * catches the occasional slip. Links and email addresses are left as written.
  */
 function scrubInternals(text: string): string {
   return (
@@ -97,7 +97,10 @@ function scrubInternals(text: string): string {
       .replace(/\s*\(\s*(?:id\s*[:=]\s*)?[0-9a-f]{8}-[0-9a-f-]{27}\s*\)/gi, '')
       .replace(UUID, '')
       // Spaced rather than removed, so a machine named like "pump_no" keeps its name.
-      .replace(INTERNAL_NAME, (name) => name.replace(/`/g, '').replace(/_/g, ' '))
+      .replace(
+        INTERNAL_NAME,
+        (name: string, kept?: string) => kept ?? name.replace(/`/g, '').replace(/_/g, ' '),
+      )
       .replace(/[ \t]{2,}/g, ' ')
       .replace(/ +([,.;:!?])/g, '$1')
   );

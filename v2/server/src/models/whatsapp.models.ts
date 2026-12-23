@@ -3,7 +3,7 @@ import { eq, lt, sql } from 'drizzle-orm';
 import { db } from '@/db/client';
 import { aiPendingApproval, aiToolCall, aiWebhookEvent, aiWhatsappIdentity } from '@/db/schema';
 
-// --- Linked WhatsApp numbers ---------------------------------------------------------------
+// Linked WhatsApp numbers
 
 export async function findIdentityByHashQuery(externalIdHash: string) {
   const [row] = await db
@@ -41,7 +41,7 @@ export async function touchIdentityQuery(identityId: string, activeOrganisationI
     .where(eq(aiWhatsappIdentity.id, identityId));
 }
 
-// --- Changes waiting for the user's YES/NO -------------------------------------------------
+// Changes waiting for the user's YES/NO
 
 export async function upsertPendingApprovalQuery(values: typeof aiPendingApproval.$inferInsert) {
   const { id: _id, identityId: _identity, ...changes } = values;
@@ -62,7 +62,7 @@ export async function takePendingApprovalQuery(identityId: string) {
   return row ?? null;
 }
 
-// --- WhatsApp deliveries (de-duplication only; no payload is stored) -----------------------
+// WhatsApp deliveries (de-duplication only; no payload is stored)
 
 /** Records the event once; returns its id only the first time Meta delivers it. */
 export async function recordWebhookEventQuery(
@@ -104,13 +104,13 @@ export async function findWebhookEventStatusQuery(eventId: string) {
   return row?.status ?? null;
 }
 
-// --- Tool-call audit (names and outcomes only; written on behalf of Vera) ------------------
+// Tool-call audit (names and outcomes only; written on behalf of Vera)
 
 export async function insertToolCallQuery(values: Omit<typeof aiToolCall.$inferInsert, 'id' | 'createdAt'>) {
   await db.insert(aiToolCall).values({ id: crypto.randomUUID(), ...values });
 }
 
-// --- Retention -----------------------------------------------------------------------------
+// Retention
 
 /** Removes rows past their retention period and proposals that have expired. */
 export async function purgeExpiredQuery(retention: { webhookEventBefore: Date; toolCallBefore: Date }) {

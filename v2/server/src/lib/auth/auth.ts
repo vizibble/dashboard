@@ -1,11 +1,13 @@
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
 import { oauthProvider } from '@better-auth/oauth-provider';
 import { betterAuth } from 'better-auth';
+import { APIError, createAuthMiddleware } from 'better-auth/api';
 import { jwt, organization } from 'better-auth/plugins';
 
 import { db } from '@/db/client';
 import { databaseSchema } from '@/db/schema';
 import { env } from '@/lib/config/env';
+import { logger } from '@/lib/core/logger';
 import { consumeRateLimit } from '@/lib/core/redis';
 import {
   sendExistingAccountEmail,
@@ -121,6 +123,28 @@ export const auth = betterAuth({
     },
   },
 
+  // The limits above are per IP. This one is per account, so many addresses cannot take turns
+  // guessing one password.
+  hooks: {
+    before: createAuthMiddleware(async (ctx) => {
+      const email = (ctx.body as { email?: unknown } | undefined)?.email;
+
+      if (ctx.path !== '/sign-in/email' || typeof email !== 'string') {
+        return;
+      }
+      const { allowed } = await consumeRateLimit(`sign-in-account:${email.trim().toLowerCase()}`, {
+        window: 15 * 60,
+        max: 10,
+      });
+
+      if (!allowed) {
+        throw new APIError('TOO_MANY_REQUESTS', {
+          message: 'Too many sign-in attempts. Please wait 15 minutes.',
+        });
+      }
+    }),
+  },
+
   advanced: {
     ipAddress: {
       // Caddy overwrites these with the single client IP and the API is only reachable through Caddy,
@@ -177,7 +201,7 @@ export const auth = betterAuth({
             await updateSettingsQuery(organization.id, { timezone });
           } catch (error) {
             // The organisation exists either way; settings fall back to UTC until changed.
-            console.warn('[settings] could not save initial timezone', error);
+            logger.warn('Could not save the initial timezone', { error });
           }
         },
       },

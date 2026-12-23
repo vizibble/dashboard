@@ -1,5 +1,5 @@
 import { WarningCircleIcon } from '@phosphor-icons/react';
-import { Suspense, type ReactNode } from 'react';
+import type { ReactNode } from 'react';
 
 import { isRuleType } from '@/app/pages/dashboards/shared/lib/widget-capabilities';
 import type { AnalyticsResult } from '@/app/pages/dashboards/shared/types';
@@ -49,11 +49,7 @@ export function WidgetBody({ presentation, result, isLoading, isError, noActivit
   }
   const View = WIDGET_COMPONENTS[presentation.type];
 
-  return (
-    <Suspense fallback={<WidgetSkeleton />}>
-      <View presentation={presentation} result={result} />
-    </Suspense>
-  );
+  return <View presentation={presentation} result={result} />;
 }
 
 function WidgetMessage({ children, tone }: { children: ReactNode; tone?: 'error' }) {

@@ -103,14 +103,13 @@ function classify(input: ActivityInput): Minute[] {
     if (at < start) {
       continue;
     }
-    for (; nextChange < input.context.length && input.context[nextChange]!.at.getTime() <= at; nextChange++) {
-      const change = input.context[nextChange]!;
-
+    for (let change = input.context[nextChange]; change && change.at.getTime() <= at;) {
       if (change.value === null) {
         values.delete(change.key);
       } else {
         values.set(change.key, change.value);
       }
+      change = input.context[++nextChange];
     }
     const countsPerUnit = Number(values.get(oeeContextKeys.countsPerUnit) ?? 1) || 1;
 
@@ -179,7 +178,7 @@ export function buildActivity(input: ActivityInput): Omit<Activity, 'has_rule' |
   let nextStop = 0;
 
   const stopAt = (at: number) => {
-    while (nextStop < input.stops.length && input.stops[nextStop]!.ends_at.getTime() <= at) {
+    while ((input.stops[nextStop]?.ends_at.getTime() ?? Infinity) <= at) {
       nextStop++;
     }
     const stop = input.stops[nextStop];

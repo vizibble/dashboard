@@ -24,12 +24,27 @@ describe('attributeRejects', () => {
       ['operator'],
     );
 
-    expect(result.total).toBe(10);
+    expect(result.total).toBe(7);
     expect(Object.fromEntries(result.byValue.get('operator') ?? [])).toEqual({
-      Ramesh: 5,
-      'Shared job': 4,
+      Ramesh: 3,
+      'Shared job': 3,
       Suresh: 1,
     });
+  });
+
+  test("entries explain the machine's count; more of them than it counted wins", () => {
+    const job = (machineTotal: number) => ({
+      share: 1,
+      context: [],
+      machineTotal,
+      entries: [{ quantity: 5, reason: 'Burr', operator: null }],
+    });
+
+    expect(attributeRejects([job(12)], []).byReason).toEqual([
+      { reason: 'Burr', quantity: 5 },
+      { reason: 'No reason', quantity: 7 },
+    ]);
+    expect(attributeRejects([job(3)], []).byReason).toEqual([{ reason: 'Burr', quantity: 5 }]);
   });
 
   test('a job partly in the range gives that part', () => {

@@ -1,14 +1,17 @@
 import type { DeviceState } from '@vizibble/shared/activity';
 
-/** Like an andon light: `solid` for the panel's head, `tone` for the list's pill. */
-export const MACHINE_STATES = {
-  running: { label: 'Running', solid: 'bg-emerald-600 text-white', tone: 'green' },
-  idle: { label: 'Stopped', solid: 'bg-amber-400 text-amber-950', tone: 'orange' },
-  off: { label: 'Off', solid: 'bg-muted text-muted-foreground', tone: 'gray' },
-} as const satisfies Record<DeviceState, { label: string; solid: string; tone: string }>;
+import { STATE_LABELS } from '@/app/pages/activity/shared/lib/format';
+import { Indicator } from '@/app/shared/components/layout/page-header';
 
-export const NO_STATE = {
-  label: 'No signal',
-  solid: 'bg-muted text-muted-foreground',
-  tone: 'gray',
-} as const;
+/** Same colours as the timeline. */
+const TONES = { running: 'green', idle: 'orange', off: 'red' } as const satisfies Record<DeviceState, string>;
+
+/** The machine's state and for how long, like an andon light. */
+export function MachineStatus({ state, stateFor }: { state?: DeviceState; stateFor?: string }) {
+  return (
+    <Indicator tone={state ? TONES[state] : 'gray'}>
+      {state ? STATE_LABELS[state] : 'No signal'}
+      {stateFor && <span className="font-normal tabular-nums">{stateFor}</span>}
+    </Indicator>
+  );
+}
