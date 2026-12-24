@@ -19,14 +19,18 @@ const PRODUCT_FIXES: Record<string, string> = {
   Unknown: '',
 };
 
-// Codes and process from the client; unlisted products stay blank in the sheet
-const PRODUCTS: Record<string, { code: string; process: string }> = {
-  '10gm tablet': { code: '', process: '' },
-  '5GM': { code: '', process: '' },
-  '5MM': { code: '', process: '' },
-  '15MM': { code: '', process: '' },
-  '22MM': { code: '', process: '' },
-  ALLOY22MM: { code: '', process: '' },
+// Keyed by the device's product name. Code and process come from the client;
+// unlisted products keep the device name and leave both blank.
+const PRODUCTS: Record<
+  string,
+  { name: string; code: string; process: string }
+> = {
+  '10gm tablet': { name: '10 GM Tablet', code: '', process: '' },
+  '5GM': { name: '5 GM', code: '', process: '' },
+  '5MM': { name: '5 MM', code: '', process: '' },
+  '15MM': { name: '15 MM', code: '', process: '' },
+  '22MM': { name: '22 MM', code: '', process: '' },
+  ALLOY22MM: { name: 'Alloy 22 MM', code: '', process: '' },
 };
 
 interface Job {
@@ -138,10 +142,12 @@ async function main(): Promise<void> {
 
     const downTime =
       minuteOf(job.last) - minuteOf(job.first) + 1 - job.minutes.size;
-    const partChange =
-      previousProduct !== undefined && previousProduct !== job.product;
-    previousProduct = job.product;
     const info = PRODUCTS[job.product];
+    // Compared with the sheet's Product Name column, so use the shown name
+    const name = info?.name ?? job.product;
+    const partChange =
+      previousProduct !== undefined && previousProduct !== name;
+    previousProduct = name;
 
     rows.push([
       date,
@@ -149,7 +155,7 @@ async function main(): Promise<void> {
       entryNo,
       job.shift,
       info?.code ?? '',
-      job.product.replace(/^[=+\-@]+/, ''), // never let device text be a formula
+      name.replace(/^[=+\-@]+/, ''), // never let device text be a formula
       machine,
       info?.process ?? '',
       job.qty,
