@@ -16,10 +16,10 @@ function getInitialTheme(): Theme {
       return savedTheme;
     }
   } catch {
-    // Storage is optional; use the system preference.
+    // Storage is optional; fall back to light.
   }
 
-  return window.matchMedia('(prefers-color-scheme: dark)').matches ? 'dark' : 'light';
+  return 'light';
 }
 
 /** Current colour theme with a toggle. Applies the `dark` class and remembers the choice in localStorage. */

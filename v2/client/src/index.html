@@ -6,19 +6,15 @@
     <title>Vizibble</title>
     <script>
       (() => {
+        // Light unless the user picked dark
+        let theme = 'light';
         try {
-          const savedTheme = localStorage.getItem('theme');
-          const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
-          const theme =
-            savedTheme === 'light' || savedTheme === 'dark' ? savedTheme : prefersDark ? 'dark' : 'light';
-          document.documentElement.classList.toggle('dark', theme === 'dark');
-          document.documentElement.style.colorScheme = theme;
+          if (localStorage.getItem('theme') === 'dark') theme = 'dark';
         } catch {
-          document.documentElement.classList.toggle(
-            'dark',
-            window.matchMedia('(prefers-color-scheme: dark)').matches,
-          );
+          // Storage is optional
         }
+        document.documentElement.classList.toggle('dark', theme === 'dark');
+        document.documentElement.style.colorScheme = theme;
       })();
     </script>
     <script type="module" src="./frontend.tsx"></script>
