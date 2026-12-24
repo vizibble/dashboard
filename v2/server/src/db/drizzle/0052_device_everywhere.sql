@@ -11,7 +11,7 @@ DROP TABLE "devices";--> statement-breakpoint
 -- 2. Tables.
 ALTER TABLE "assets" RENAME TO "devices";--> statement-breakpoint
 ALTER TABLE "asset_templates" RENAME TO "device_templates";--> statement-breakpoint
-ALTER TABLE "asset_events" RENAME TO "device_events";--> statement-breakpoint
+ALTER TABLE IF EXISTS "asset_events" RENAME TO "device_events";--> statement-breakpoint
 ALTER TABLE "asset_stops" RENAME TO "device_stops";--> statement-breakpoint
 
 -- 3. Columns, constraints and indexes whose names say "asset".

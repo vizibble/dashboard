@@ -5,7 +5,7 @@ This guide deploys the **v2 application** to one Ubuntu EC2 server with Docker C
 The commands below assume:
 
 - The GitHub repository is cloned to `/opt/vizibble`.
-- The production branch is `main`.
+- The production branch is `version2`.
 - The app files are under `/opt/vizibble/v2`.
 - The EC2 login user is `ubuntu`.
 
@@ -20,7 +20,7 @@ Have these ready:
 - SMTP credentials for sending sign-in, invitation, and report emails.
 - A Cloudflare R2 bucket, S3 API credentials, and a public HTTPS domain for uploaded images.
 
-**Instance recommendation:** use at least 2 vCPUs, 4 GiB RAM, and a 40 GiB gp3 disk. The Compose file limits application containers, but the operating system, database, Docker image builds, and stored data also need resources. A 1 GiB “free tier” instance is not a reliable production target. AWS pricing and free-tier eligibility vary; check current charges before creating resources. An Elastic IP/public IPv4 address may also incur charges.
+**Instance recommendation:** 2 vCPUs, 2 GiB RAM, and a 20 GiB gp3 disk are enough to start, for example an ARM `t4g.small`. Add the swap file from step 2, because images are built on the server. Watch disk use: telemetry is compressed after 7 days but never deleted. Any other VPS provider with the same size works too. A 1 GiB “free tier” instance is not a reliable production target. AWS pricing and free-tier eligibility vary; check current charges before creating resources. An Elastic IP/public IPv4 address may also incur charges.
 
 ## 1. Create the EC2 instance and point your domain to it
 
@@ -72,12 +72,22 @@ sudo docker run --rm hello-world
 
 The application and its dependencies are built into Docker images, so you do not need to install Bun or PostgreSQL on the EC2 host.
 
+Add a 2 GiB swap file so image builds cannot run a small server out of memory:
+
+```bash
+sudo fallocate -l 2G /swapfile
+sudo chmod 600 /swapfile
+sudo mkswap /swapfile
+sudo swapon /swapfile
+echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
+```
+
 ## 3. Clone the repository and create the production environment file
 
 ```bash
 sudo mkdir -p /opt/vizibble
 sudo chown ubuntu:ubuntu /opt/vizibble
-git clone --branch main YOUR_REPOSITORY_URL /opt/vizibble
+git clone --branch version2 YOUR_REPOSITORY_URL /opt/vizibble
 cd /opt/vizibble/v2/infra
 cp .env.example .env
 chmod 600 .env
@@ -133,7 +143,7 @@ sudo docker compose config --quiet
 sudo docker compose up -d --build
 ```
 
-The first build may take several minutes. The `migrate` service runs database migrations before the API and worker start. Caddy requests a trusted certificate automatically when the DNS and firewall checks above are correct.
+The first build may take several minutes. The `migrate` service runs database migrations before the API and worker start. Background jobs (emails, alerts, reports) run in the `worker` container. Caddy requests a trusted certificate automatically when the DNS and firewall checks above are correct.
 
 Check service status:
 
@@ -178,9 +188,11 @@ The deployment uses Docker Compose directly. Updating containers can briefly int
 
 ```bash
 cd /opt/vizibble
-git pull --ff-only origin main
+git pull --ff-only origin version2
 cd /opt/vizibble/v2/infra
 sudo docker compose up -d --build --remove-orphans
+sudo docker image prune -f
+sudo docker builder prune -f --max-used-space 2GB
 sudo docker compose ps
 ```
 
@@ -206,8 +218,19 @@ sudo docker compose exec -T postgres \
 
 Run this from `/opt/vizibble/v2/infra`. Protect backup files as sensitive data, store copies outside the EC2 instance, and test restoring a backup before relying on it.
 
-## Optional: GitHub Actions deployment
+## Automatic deployment with GitHub Actions
 
-The checked-in [CI/CD workflow](../.github/workflows/ci-cd.yml) is under `v2/.github/workflows`. GitHub only discovers workflows under the repository-root `.github/workflows`, so this file does not currently run as a GitHub Actions workflow in this repository. Its paths also assume `infra/` and `server/` are at the repository root, while this app is under `v2/`.
+The [CI/CD workflow](../../.github/workflows/ci-cd.yml) lints and typechecks every push to `version2` that touches `v2/`, then connects to the server over SSH and runs the update from step 6.
 
-Use the manual update steps above unless you first move the workflow to the repository-root `.github/workflows`, update its CI and remote deployment paths to include `v2/`, and verify it on a non-production change. Only then add the `EC2_HOST`, `EC2_USER`, and `EC2_SSH_KEY` repository Actions secrets.
+Complete steps 1 to 4 first, then add two repository secrets under **Settings > Secrets and variables > Actions**:
+
+| Secret              | Value                                                  |
+| ------------------- | ------------------------------------------------------ |
+| `LIGHTSAIL_HOST`    | The server's static IP address                         |
+| `LIGHTSAIL_SSH_KEY` | The full private key of a key pair used only to deploy |
+
+GitHub's runners do not have fixed IP addresses, so TCP 22 must be open to all addresses. Keep password login disabled (the Ubuntu default) so only keys work.
+
+### Lightsail instead of EC2
+
+The $12 Lightsail plan (2 GB RAM, 2 vCPUs, 60 GB SSD) with Ubuntu 24.04 fits this app. Follow the same steps, using a Lightsail static IP in place of an Elastic IP and the instance's **Networking** tab in place of a security group. Open TCP 22, 80, and 443.

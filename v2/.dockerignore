@@ -17,6 +17,7 @@
 .vscode/
 .idea/
 **/.agents/
+**/.claude/
 
 # Documentation — not needed at runtime
 **/*.md
