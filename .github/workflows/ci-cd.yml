@@ -1,4 +1,4 @@
-name: CI/CD Pipeline
+name: v2 - Check and deploy
 
 on:
   push:
