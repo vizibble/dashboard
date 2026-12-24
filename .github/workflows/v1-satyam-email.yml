@@ -1,9 +1,9 @@
-name: Send Toppan Daily Performance Email
+name: v1 - Satyam daily email
 
 on:
   schedule:
-    # 8:00 AM IST is 2:30 AM UTC
-    - cron: '30 2 * * *'
+    # 8:15 AM IST is 2:45 AM UTC
+    - cron: '45 2 * * *'
   workflow_dispatch:
 
 jobs:
@@ -24,13 +24,14 @@ jobs:
           cd backend
           bun install
 
-      - name: Run Daily Report Script
+      - name: Run Satyam Daily Report Script
         run: |
           cd backend
-          bun run scripts/sendToppanDailyReport.ts
+          bun run scripts/sendSatyamDailyReport.ts
         env:
           DATABASE_URL: ${{ secrets.DATABASE_URL }}
           GMAIL_USER: ${{ secrets.GMAIL_USER }}
           GMAIL_APP_PASS: ${{ secrets.GMAIL_APP_PASS }}
-          TARGET_USER_ID: ${{ secrets.TARGET_USER_ID }}
+          SATYAM_DEVICE_ID: ${{ secrets.SATYAM_DEVICE_ID }}
+          WEBSITE_URL: ${{ secrets.WEBSITE_URL }}
           NODE_ENV: production
