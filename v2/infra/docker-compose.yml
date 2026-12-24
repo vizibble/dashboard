@@ -8,6 +8,10 @@ x-server-env: &server-env
   FRONTEND_URL: ${PUBLIC_URL}
   BETTER_AUTH_URL: ${PUBLIC_URL}
   BETTER_AUTH_SECRET: ${BETTER_AUTH_SECRET}
+  # No value: passed to the container only when set in infra/.env
+  BETTER_AUTH_SECRETS:
+  LOG_LEVEL:
+  VERA_PRIVACY_URL:
   GOOGLE_CLIENT_ID: ${GOOGLE_CLIENT_ID:-}
   GOOGLE_CLIENT_SECRET: ${GOOGLE_CLIENT_SECRET:-}
   SMTP_HOST: ${SMTP_HOST}
