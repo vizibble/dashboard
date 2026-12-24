@@ -16,7 +16,7 @@ x-server-env: &server-env
   SMTP_USER: ${SMTP_USER}
   SMTP_PASSWORD: ${SMTP_PASSWORD}
   SMTP_FROM: ${SMTP_FROM}
-  # AI & WhatsApp integration
+  # AI and WhatsApp (both optional)
   AI_INTEGRATIONS_ENABLED: ${AI_INTEGRATIONS_ENABLED:-false}
   VERA_SERVICE_TOKEN: ${VERA_SERVICE_TOKEN:-}
   AI_API_URL: http://api:3000
@@ -42,7 +42,7 @@ x-server-build: &server-build
   context: ..
   dockerfile: infra/docker/server.Dockerfile
 
-# Log rotation to prevent unconstrained disk growth on small VPS / EC2
+# Rotate container logs so they cannot fill the server's disk
 x-logging: &default-logging
   driver: json-file
   options:
@@ -50,7 +50,7 @@ x-logging: &default-logging
     max-file: '3'
 
 services:
-  # Caddy reverse proxy: handles SSL automatically, serves static frontend, routes API & MCP
+  # Caddy: gets HTTPS certificates, serves the web app, and proxies API, MCP and webhook traffic
   web:
     build:
       context: ..
@@ -79,7 +79,7 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  # Main API Server: REST endpoints, Socket.IO WebSockets, MCP Server, and WhatsApp Webhook
+  # API server: REST, Socket.IO, MCP and the WhatsApp webhook
   api:
     build: *server-build
     image: vizibble-server
@@ -120,7 +120,7 @@ services:
         reservations:
           memory: 128M
 
-  # Background Worker: BullMQ queues for emails, alerts, data retention, and WhatsApp AI processing
+  # Background worker: BullMQ jobs such as emails, alerts, reports and WhatsApp replies
   worker:
     image: vizibble-server
     command: ['bun', 'src/worker.ts']
@@ -149,7 +149,7 @@ services:
         reservations:
           memory: 64M
 
-  # Database Migrations: Runs automatic Drizzle migrations before API & Worker start
+  # Runs database migrations once, before the API and worker start
   migrate:
     image: vizibble-server
     command: ['bunx', 'drizzle-kit', 'migrate']
@@ -168,7 +168,7 @@ services:
     security_opt:
       - no-new-privileges:true
 
-  # Primary Database: TimescaleDB on PostgreSQL 17 with automated compression & chunking
+  # Database: PostgreSQL 17 with TimescaleDB, tuned for a 2 GB server
   postgres:
     build:
       context: ..
@@ -216,7 +216,7 @@ services:
         reservations:
           memory: 128M
 
-  # In-memory store: Redis tuned for ultra-low RAM footprint (fits in 15-25MB)
+  # Redis: job queues and short-lived data, limited to 32 MB. noeviction because BullMQ must not lose keys
   redis:
     image: redis:7.4-alpine
     command: >-

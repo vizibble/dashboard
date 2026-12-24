@@ -1,7 +1,7 @@
 FROM oven/bun:1.4.2-alpine AS deps
 WORKDIR /app
 
-# layer caching: lockfile and manifests change less frequently
+# Copy only the manifests first, so dependencies are reinstalled only when they change.
 COPY package.json bun.lock ./
 COPY server/package.json server/
 COPY client/package.json client/
@@ -19,7 +19,7 @@ RUN apk add --no-cache font-dejavu
 
 COPY --from=deps /app ./
 
-# shared dependencies change less frequently than server code
+# shared/ changes less often than server/, so copy it first to reuse the cached layer.
 COPY shared/ ./shared/
 COPY server/ ./server/
 

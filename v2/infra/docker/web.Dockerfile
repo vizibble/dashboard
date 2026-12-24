@@ -1,6 +1,7 @@
 FROM oven/bun:1.4.2-alpine AS deps
 WORKDIR /app
 
+# Copy only the manifests first, so dependencies are reinstalled only when they change.
 COPY package.json bun.lock ./
 COPY server/package.json server/
 COPY client/package.json client/
@@ -15,7 +16,7 @@ COPY --from=deps /app ./
 COPY shared/ ./shared/
 COPY client/ ./client/
 
-# inlined into client bundle at build time
+# Built into the client bundle, so changing it needs a rebuild.
 ARG BUN_PUBLIC_API_URL
 RUN test -n "$BUN_PUBLIC_API_URL" \
   || (echo "ERROR: BUN_PUBLIC_API_URL build arg is required" && exit 1)
