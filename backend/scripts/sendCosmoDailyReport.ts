@@ -1,6 +1,7 @@
 import 'dotenv/config';
 import pool from '../service/dbConnection.js';
 import transporter from '../service/nodemailer.js';
+import { getISTBoundaryTimestamps } from '../service/istWindow.js';
 
 interface SensorReadingRow {
   payload: Record<string, unknown>;
@@ -33,56 +34,6 @@ function escapeHtml(value: unknown): string {
         return char;
     }
   });
-}
-
-/**
- * Returns the reporting window: Previous 08:30 IST -> Current 08:30 IST
- * The returned Date objects represent UTC timestamps.
- */
-function getISTBoundaryTimestamps(): {
-  startTime: Date;
-  endTime: Date;
-} {
-  const now = new Date();
-  const formatter = new Intl.DateTimeFormat('en-GB', {
-    timeZone: 'Asia/Kolkata',
-    year: 'numeric',
-    month: '2-digit',
-    day: '2-digit',
-    hour: '2-digit',
-    minute: '2-digit',
-    second: '2-digit',
-    hourCycle: 'h23',
-  });
-  const parts = formatter.formatToParts(now);
-  const getPart = (type: Intl.DateTimeFormatPartTypes): number => {
-    const part = parts.find((item) => item.type === type);
-    if (!part)
-      throw new Error(`Unable to determine "${type}" from IST date formatter.`);
-    const value = Number(part.value);
-    if (!Number.isFinite(value))
-      throw new Error(`Invalid "${type}" value: ${part.value}`);
-    return value;
-  };
-  const year = getPart('year');
-  const month = getPart('month');
-  const day = getPart('day');
-  const hour = getPart('hour');
-  const minute = getPart('minute');
-  const second = getPart('second');
-
-  const IST_OFFSET_MS = 5.5 * 60 * 60 * 1000;
-  const DAY_MS = 24 * 60 * 60 * 1000;
-  const currentActualUTC = new Date(
-    Date.UTC(year, month - 1, day, hour, minute, second) - IST_OFFSET_MS
-  );
-  let endTime = new Date(
-    Date.UTC(year, month - 1, day, 8, 30, 0, 0) - IST_OFFSET_MS
-  );
-  if (currentActualUTC.getTime() < endTime.getTime()) {
-    endTime = new Date(endTime.getTime() - DAY_MS);
-  }
-  return { startTime: new Date(endTime.getTime() - DAY_MS), endTime };
 }
 
 function getISTTime(date: Date): { hour: number; minute: number } {
@@ -212,7 +163,9 @@ async function main(): Promise<void> {
 
       if (count != null) {
         const value = Number(count);
-        if (Number.isFinite(value)) dataMap.set(timestampMs, value);
+        // Several messages can land in one minute; negatives are rejections
+        if (Number.isFinite(value))
+          dataMap.set(timestampMs, (dataMap.get(timestampMs) ?? 0) + value);
       }
       if (operator != null) operatorMap.set(timestampMs, String(operator));
       if (product != null) productMap.set(timestampMs, String(product));
@@ -290,11 +243,11 @@ async function main(): Promise<void> {
 
       if (productionValue !== undefined) {
         currentStatus = productionValue > 0 ? 1 : 0;
+        cumulativeProduction += productionValue;
+        shift.production += productionValue;
         if (currentStatus === 1) {
-          cumulativeProduction += productionValue;
           activeMinutes++;
           shift.activeMin++;
-          shift.production += productionValue;
         } else {
           idleMinutes++;
           shift.idleMin++;
@@ -370,7 +323,7 @@ async function main(): Promise<void> {
         : uniqueProducts[0];
       if (!productKey || !hourlyProductCounts[productKey]) return;
 
-      const increment = Math.max(0, cumulativeValue - previousCumulativeValue);
+      const increment = cumulativeValue - previousCumulativeValue;
       const arr = hourlyProductCounts[productKey]!;
       arr[bucketIndex] = (arr[bucketIndex] ?? 0) + increment;
       previousCumulativeValue = cumulativeValue;
@@ -599,6 +552,11 @@ async function main(): Promise<void> {
       })
       .join('');
 
+    const sheetId = process.env.COSMO_SHEET_ID;
+    const sheetLinkHtml = sheetId
+      ? `<tr><td style="padding:24px 28px 0 28px;"><a href="https://docs.google.com/spreadsheets/d/${encodeURIComponent(sheetId)}/edit" style="display:inline-block;padding:11px 18px;border-radius:6px;background:#2563eb;color:#ffffff;font-size:13px;font-weight:700;text-decoration:none;">Fill production entries</a></td></tr>`
+      : '';
+
     // --- EMAIL HTML ---
     const emailHtml = `<!DOCTYPE html>
 <html lang="en">
@@ -630,6 +588,8 @@ async function main(): Promise<void> {
             </div>
           </td>
         </tr>
+
+        ${sheetLinkHtml}
 
         <!-- KPI GRID -->
         <tr>

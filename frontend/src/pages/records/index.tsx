@@ -1,6 +1,6 @@
 import { useState } from 'react';
 
-import { CalendarIcon } from 'lucide-react';
+import { CalendarIcon, Download } from 'lucide-react';
 
 import { DeviceSelect } from '@/components/device-select';
 import { Button } from '@/components/ui/button';
@@ -22,7 +22,10 @@ import { NodeCumulativeBarChart } from '@/pages/home/components/node-cumulative-
 import { ThreadBreakChart } from '@/pages/home/components/thread-break-chart';
 import { NodeAnalogCharts } from '@/pages/home/components/node-analog-charts';
 import { useNodeTimeSeries } from '@/pages/home/hooks/use-node-time-series';
-import { useLoomTimeSeries, type SensorHistoryData } from '@/pages/home/hooks/use-loom-time-series';
+import {
+  useLoomTimeSeries,
+  type SensorHistoryData,
+} from '@/pages/home/hooks/use-loom-time-series';
 import {
   DEFAULT_HUMIDITY_THRESHOLDS,
   DEFAULT_PRESSURE_THRESHOLDS,
@@ -33,6 +36,7 @@ import {
   getRpmOptions,
 } from '@/pages/home/utils/chart-options';
 import { formatTimeLabel } from '@/pages/home/utils/format-time';
+import { ExportDialog } from '@/pages/records/components/export-dialog';
 import { useAvailableDates } from '@/pages/records/hooks/use-available-dates';
 import { useDeviceRecords } from '@/pages/records/hooks/use-device-records';
 import { cn } from '@/utils/cn';
@@ -65,16 +69,21 @@ export const RecordsPage = () => {
     return isNaN(parsed.getTime()) ? undefined : parsed;
   });
   const [calendarOpen, setCalendarOpen] = useState(false);
+  const [exportOpen, setExportOpen] = useState(false);
   const [selectedDeviceId, setSelectedDeviceId] = useState<string | null>(
     paramDevice ?? null
   );
   const [selectedDeviceTypeState, setSelectedDeviceType] = useState<string>('');
 
   const selectedDeviceType =
-    devices.find((d) => d.device_id === selectedDeviceId)?.type ?? selectedDeviceTypeState;
+    devices.find((d) => d.device_id === selectedDeviceId)?.type ??
+    selectedDeviceTypeState;
 
   // Keep URL in sync with current selections
-  const syncParams = (deviceId: string | null, selectedDate: Date | undefined) => {
+  const syncParams = (
+    deviceId: string | null,
+    selectedDate: Date | undefined
+  ) => {
     const params: Record<string, string> = {};
     if (deviceId) params['device'] = deviceId;
     if (selectedDate) params['date'] = formatDateForApi(selectedDate) ?? '';
@@ -114,10 +123,10 @@ export const RecordsPage = () => {
   const history1 = data1?.rows ?? [];
   const history2 = data2?.rows ?? [];
   const historyRaw = [...history1, ...history2];
-  
+
   const shiftStartHour = 8;
   const shiftStartMinute = isCount && !isNode ? 30 : 0;
-  
+
   const startTimeObj = date ? new Date(date) : new Date();
   startTimeObj.setHours(shiftStartHour, shiftStartMinute, 0, 0);
   const startTimeMs = startTimeObj.getTime();
@@ -152,7 +161,7 @@ export const RecordsPage = () => {
     if (row.payload['rpm'] !== undefined) {
       rpmData.push(row.payload['rpm']);
     }
-    
+
     // Populate loomHistory with all payload fields
     for (const [key, val] of Object.entries(row.payload)) {
       if (!loomHistory[key]) {
@@ -171,10 +180,7 @@ export const RecordsPage = () => {
     isCount
   );
 
-  const nodeMetrics = useNodeTimeSeries(
-    loomHistory,
-    date || new Date()
-  );
+  const nodeMetrics = useNodeTimeSeries(loomHistory, date || new Date());
 
   const temperatureOptions = getTemperatureOptions({
     times,
@@ -192,8 +198,14 @@ export const RecordsPage = () => {
     thresholds: DEFAULT_PRESSURE_THRESHOLDS,
   });
   const rpmOptions = getRpmOptions({
-    times: isLoomStyle 
-      ? loomMetrics.times.map(t => new Date(t).toLocaleTimeString('en-IN', { hour: '2-digit', minute: '2-digit', hour12: false })) 
+    times: isLoomStyle
+      ? loomMetrics.times.map((t) =>
+          new Date(t).toLocaleTimeString('en-IN', {
+            hour: '2-digit',
+            minute: '2-digit',
+            hour12: false,
+          })
+        )
       : times,
     rpmData: isLoomStyle ? (loomMetrics.rpmValues as number[]) : rpmData,
   });
@@ -266,6 +278,16 @@ export const RecordsPage = () => {
               </PopoverContent>
             </Popover>
           </div>
+
+          <Button
+            className="sm:ml-auto"
+            variant="outline"
+            disabled={!date || isLoading || history.length === 0}
+            onClick={() => setExportOpen(true)}
+          >
+            <Download className="mr-2 h-4 w-4" />
+            Export CSV
+          </Button>
         </div>
       </div>
 
@@ -318,27 +340,31 @@ export const RecordsPage = () => {
             </div>
             {isLoomStyle && (
               <>
-                <LoomStats isHistory={true} summary={loomMetrics.summary} unit={isCount ? 'pcs' : 'kg'} />
+                <LoomStats
+                  isHistory={true}
+                  unit={isCount ? 'pcs' : 'kg'}
+                  summary={loomMetrics.summary}
+                />
                 <MachineStatusChart
                   key={`loomstat-${date.toISOString()}`}
-                  statusData={loomMetrics.statusData}
-                  summary={loomMetrics.summary}
-                  targetDate={date}
                   isCount={isCount}
+                  summary={loomMetrics.summary}
+                  statusData={loomMetrics.statusData}
+                  targetDate={date}
                 />
                 <LoomCumulativeBarChart
                   key={`loomcum-${date.toISOString()}`}
-                  times={loomMetrics.times}
+                  isCount={isCount}
+                  products={loomMetrics.products}
                   targetDate={date}
                   values={loomMetrics.cumulativeValues}
-                  products={loomMetrics.products}
-                  isCount={isCount}
+                  times={loomMetrics.times}
                 />
                 <Chart
                   key={`rpm-${date.toISOString()}`}
+                  hideStats
                   title="RPM"
                   options={rpmOptions}
-                  hideStats
                 />
               </>
             )}
@@ -346,8 +372,8 @@ export const RecordsPage = () => {
               <div className="space-y-5 md:space-y-6">
                 <NodeStats
                   isHistory={true}
-                  summary={nodeMetrics.summary}
                   unit="kg"
+                  summary={nodeMetrics.summary}
                 />
                 <NodeStatusChart
                   key={`nodestat-${date.toISOString()}`}
@@ -358,17 +384,17 @@ export const RecordsPage = () => {
                 <div className="grid grid-cols-1 lg:grid-cols-2 gap-4 md:gap-6">
                   <NodeCumulativeBarChart
                     key={`nodecum-${date.toISOString()}`}
+                    unit="kg"
+                    targetDate={date}
                     times={nodeMetrics.times}
                     values={nodeMetrics.cumulativeValues}
-                    targetDate={date}
-                    unit="kg"
                   />
                   <ThreadBreakChart
                     key={`nodetb-${date.toISOString()}`}
                     hourlyData={nodeMetrics.threadBreak.hourly}
-                    totalSeconds={nodeMetrics.threadBreak.totalSeconds}
-                    values={nodeMetrics.threadBreak.values}
                     targetDate={date}
+                    values={nodeMetrics.threadBreak.values}
+                    totalSeconds={nodeMetrics.threadBreak.totalSeconds}
                   />
                 </div>
                 <NodeAnalogCharts sensors={nodeMetrics.analogSensors} />
@@ -377,6 +403,22 @@ export const RecordsPage = () => {
           </div>
         )}
       </div>
+
+      {exportOpen && selectedDeviceId && date && (
+        <ExportDialog
+          date={date}
+          keys={Object.keys(loomHistory)}
+          deviceName={
+            devices.find((d) => d.device_id === selectedDeviceId)?.name ??
+            'records'
+          }
+          deviceId={selectedDeviceId}
+          availableDates={availableDates}
+          deviceType={selectedDeviceType}
+          shiftStartMinutes={shiftStartHour * 60 + shiftStartMinute}
+          onClose={() => setExportOpen(false)}
+        />
+      )}
     </main>
   );
 };

@@ -44,6 +44,14 @@ export async function handleGetDeviceHistory(
     const userId = (req as AuthenticatedRequest).user.user_id;
     const deviceId = req.query['deviceId'] as string;
 
+    const [permErr, hasPerm] = await expectError(
+      hasDevicePermission(userId, deviceId)
+    );
+    if (permErr || !hasPerm) {
+      ApiResponse.fail(res, ErrorCodes.UNAUTHORIZED_DEVICE_ACCESS, 403);
+      return;
+    }
+
     const [settingsErr, settings] = await expectError(getUserSettings(userId));
     if (settingsErr) {
       next(new APIError('Failed to fetch settings.', 500));

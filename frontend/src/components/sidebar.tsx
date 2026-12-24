@@ -9,8 +9,10 @@ import {
   SidebarMenuButton,
   SidebarMenuItem,
 } from '@/components/ui/sidebar';
-import { Bell, Home, Settings, Calendar } from 'lucide-react';
+import { Bell, Home, Settings, Calendar, LogOut } from 'lucide-react';
 import { Link, useLocation } from 'react-router-dom';
+
+import api from '@/api/axios';
 
 const NAV_ITEMS = [
   {
@@ -34,6 +36,13 @@ const NAV_ITEMS = [
     icon: Settings,
   },
 ];
+
+const logout = async () => {
+  await api.post('/api/auth/logout');
+  // Full reload drops the token, cached data and socket
+  window.location.replace('/#/login');
+  window.location.reload();
+};
 
 export function AppSidebar() {
   const location = useLocation();
@@ -70,7 +79,16 @@ export function AppSidebar() {
           </SidebarGroupContent>
         </SidebarGroup>
       </SidebarContent>
-      <SidebarFooter />
+      <SidebarFooter>
+        <SidebarMenu>
+          <SidebarMenuItem>
+            <SidebarMenuButton onClick={logout}>
+              <LogOut />
+              <span>Log out</span>
+            </SidebarMenuButton>
+          </SidebarMenuItem>
+        </SidebarMenu>
+      </SidebarFooter>
     </Sidebar>
   );
 }

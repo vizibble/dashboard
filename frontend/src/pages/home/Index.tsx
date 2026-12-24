@@ -77,6 +77,11 @@ export const HomePage = () => {
       </div>
 
       <div className="flex-1 p-3 sm:p-4 md:p-6 space-y-4 md:space-y-6">
+        {!selectedDeviceId && (
+          <div className="py-24 text-center text-muted-foreground">
+            Please select a device to view its dashboard.
+          </div>
+        )}
         {/* Loading history */}
         {selectedDeviceId && historyLoading && (
           <div className="flex items-center justify-center gap-2.5 text-sm font-medium text-muted-foreground py-16">

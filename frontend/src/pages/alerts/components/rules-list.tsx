@@ -110,7 +110,10 @@ export const RulesList = ({ selectedDevice }: RulesListProps) => {
                       variant="ghost"
                       disabled={deleteMutation.isPending}
                       size="icon"
-                      onClick={() => deleteMutation.mutate(rule.rule_id)}
+                      onClick={() => {
+                        if (window.confirm('Delete this rule?'))
+                          deleteMutation.mutate(rule.rule_id);
+                      }}
                     >
                       <Trash2 className="size-4" />
                       <span className="sr-only">Delete</span>

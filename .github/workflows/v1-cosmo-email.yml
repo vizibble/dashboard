@@ -24,7 +24,19 @@ jobs:
           cd backend
           bun install
 
+      - name: Update Cosmo Google Sheet
+        run: |
+          cd backend
+          bun run scripts/updateCosmoSheet.ts
+        env:
+          DATABASE_URL: ${{ secrets.DATABASE_URL }}
+          COSMO_DEVICE_ID: ${{ secrets.COSMO_DEVICE_ID }}
+          COSMO_SHEET_ID: ${{ secrets.COSMO_SHEET_ID }}
+          GOOGLE_SERVICE_ACCOUNT_JSON: ${{ secrets.GOOGLE_SERVICE_ACCOUNT_JSON }}
+          SHEET_WRITE: 'true'
+
       - name: Run Cosmo Daily Report Script
+        if: ${{ !cancelled() }}
         run: |
           cd backend
           bun run scripts/sendCosmoDailyReport.ts
@@ -34,3 +46,4 @@ jobs:
           GMAIL_APP_PASS: ${{ secrets.GMAIL_APP_PASS }}
           COSMO_DEVICE_ID: ${{ secrets.COSMO_DEVICE_ID }}
           NODE_ENV: production
+          COSMO_SHEET_ID: ${{ secrets.COSMO_SHEET_ID }}
