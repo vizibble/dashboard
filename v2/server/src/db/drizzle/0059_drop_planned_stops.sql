@@ -1,0 +1,1 @@
+ALTER TABLE "stop_reasons" DROP COLUMN "planned";

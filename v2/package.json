@@ -1,0 +1,47 @@
+{
+  "name": "vizibble",
+  "private": true,
+  "workspaces": {
+    "packages": [
+      "server",
+      "client",
+      "shared",
+      "infra",
+      "mobile"
+    ],
+    "catalog": {
+      "better-auth": "^1.7.20",
+      "zod": "^4.6.7",
+      "prettier": "^3.9.10",
+      "@types/bun": "^1.4.3"
+    }
+  },
+  "scripts": {
+    "build": "bun --filter '@vizibble/client' build",
+    "mobile": "bun --filter '@vizibble/mobile' start",
+    "typecheck": "bun --filter '*' typecheck",
+    "test": "bun --filter '@vizibble/server' test",
+    "lint": "bun --filter '*' lint",
+    "lint:fix": "bun --filter '*' lint:fix",
+    "format": "bun --filter '*' format",
+    "format:check": "bun --filter '*' format:check",
+    "check": "bun --filter '*' check",
+    "fix": "bun --filter '*' fix"
+  },
+  "overrides": {
+    "jose": "^6.2.17"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "@stylistic/eslint-plugin": "^6.0.1",
+    "eslint": "^9",
+    "eslint-config-prettier": "^10.1.8",
+    "eslint-plugin-tailwindcss": "^4.4.0",
+    "prettier": "catalog:",
+    "prettier-plugin-organize-imports": "^4.3.0",
+    "prettier-plugin-sh": "^0.20.2",
+    "prettier-plugin-tailwindcss": "^0.8.1",
+    "typescript": "^6.0.2",
+    "typescript-eslint": "^8.72.1"
+  }
+}

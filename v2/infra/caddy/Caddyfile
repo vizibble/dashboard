@@ -1,0 +1,54 @@
+# DOMAIN=localhost uses self-signed cert; real domain triggers automatic Let's Encrypt
+{$DOMAIN:localhost} {
+	encode zstd gzip
+
+	header {
+		Strict-Transport-Security "max-age=63072000; includeSubDomains; preload"
+		X-Content-Type-Options    "nosniff"
+		X-Frame-Options           "DENY"
+		Referrer-Policy           "strict-origin-when-cross-origin"
+		Permissions-Policy        "camera=(), microphone=(), geolocation=(), payment=()"
+		-Server
+	}
+
+	# API, OAuth & MCP endpoints (all served by the unified server)
+	@backend path /api/* /.well-known/oauth* /.well-known/openid* /webhooks/whatsapp* /mcp* /mcp
+	handle @backend {
+		reverse_proxy api:3000 {
+			# overwrite rather than append so clients cannot spoof their IP
+			header_up X-Forwarded-For {remote_host}
+			header_up X-Real-IP       {remote_host}
+
+			transport http {
+				dial_timeout            5s
+				response_header_timeout 90s
+			}
+		}
+	}
+
+	@scanners path /wp-admin* /wp-login* /wp-content* /xmlrpc.php /phpmyadmin* /.env /.git*
+	handle @scanners {
+		respond 404
+	}
+
+	handle {
+		root * /srv
+
+		# bun inlines content hashes into filenames. A missing asset must 404 (never fall back to
+		# index.html), or the browser caches HTML as a script after a deploy.
+		@hashed path_regexp \.(js|css|png|jpg|webp|svg|woff2?)$
+		handle @hashed {
+			header Cache-Control "public, max-age=31536000, immutable"
+			file_server
+		}
+
+		handle {
+			# html entry point must always revalidate
+			@html path / /index.html
+			header @html Cache-Control "no-cache"
+
+			try_files {path} /index.html
+			file_server
+		}
+	}
+}

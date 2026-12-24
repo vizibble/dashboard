@@ -1,0 +1,636 @@
+{
+  "version": "7",
+  "dialect": "postgresql",
+  "entries": [
+    {
+      "idx": 0,
+      "version": "7",
+      "when": 1792675344764,
+      "tag": "0000_init",
+      "breakpoints": true
+    },
+    {
+      "idx": 1,
+      "version": "7",
+      "when": 1792874053301,
+      "tag": "0001_iot_schema",
+      "breakpoints": true
+    },
+    {
+      "idx": 2,
+      "version": "7",
+      "when": 1793261293942,
+      "tag": "0002_clammy_captain_stacy",
+      "breakpoints": true
+    },
+    {
+      "idx": 3,
+      "version": "7",
+      "when": 1793261539838,
+      "tag": "0003_living_jimmy_woo",
+      "breakpoints": true
+    },
+    {
+      "idx": 4,
+      "version": "7",
+      "when": 1793285208851,
+      "tag": "0004_red_odin",
+      "breakpoints": true
+    },
+    {
+      "idx": 5,
+      "version": "7",
+      "when": 1793311807874,
+      "tag": "0005_magenta_nightshade",
+      "breakpoints": true
+    },
+    {
+      "idx": 6,
+      "version": "7",
+      "when": 1793375207755,
+      "tag": "0006_tearful_talon",
+      "breakpoints": true
+    },
+    {
+      "idx": 7,
+      "version": "7",
+      "when": 1794338417787,
+      "tag": "0007_template_catalogue",
+      "breakpoints": true
+    },
+    {
+      "idx": 8,
+      "version": "7",
+      "when": 1794339138662,
+      "tag": "0008_dashboards",
+      "breakpoints": true
+    },
+    {
+      "idx": 9,
+      "version": "7",
+      "when": 1794346505649,
+      "tag": "0009_ai_integrations",
+      "breakpoints": true
+    },
+    {
+      "idx": 10,
+      "version": "7",
+      "when": 1794686889985,
+      "tag": "0010_blushing_karma",
+      "breakpoints": true
+    },
+    {
+      "idx": 11,
+      "version": "7",
+      "when": 1794688498458,
+      "tag": "0011_third_micromacro",
+      "breakpoints": true
+    },
+    {
+      "idx": 12,
+      "version": "7",
+      "when": 1794761131555,
+      "tag": "0012_dashboard_template_scope",
+      "breakpoints": true
+    },
+    {
+      "idx": 13,
+      "version": "7",
+      "when": 1794806833403,
+      "tag": "0013_widget_column_position",
+      "breakpoints": true
+    },
+    {
+      "idx": 14,
+      "version": "7",
+      "when": 1794807009478,
+      "tag": "0014_telemetry_dedupe",
+      "breakpoints": true
+    },
+    {
+      "idx": 15,
+      "version": "7",
+      "when": 1794807034925,
+      "tag": "0015_telemetry_natural_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 16,
+      "version": "7",
+      "when": 1794807050617,
+      "tag": "0016_telemetry_hypertable",
+      "breakpoints": true
+    },
+    {
+      "idx": 17,
+      "version": "7",
+      "when": 1794831865252,
+      "tag": "0017_dashboard_share_links",
+      "breakpoints": true
+    },
+    {
+      "idx": 18,
+      "version": "7",
+      "when": 1794839688311,
+      "tag": "0018_organisation_settings",
+      "breakpoints": true
+    },
+    {
+      "idx": 19,
+      "version": "7",
+      "when": 1794839700956,
+      "tag": "0019_copy_organisation_timezone",
+      "breakpoints": true
+    },
+    {
+      "idx": 20,
+      "version": "7",
+      "when": 1794839706993,
+      "tag": "0020_drop_organization_timezone",
+      "breakpoints": true
+    },
+    {
+      "idx": 21,
+      "version": "7",
+      "when": 1794840124065,
+      "tag": "0021_remove_redundant_constraints",
+      "breakpoints": true
+    },
+    {
+      "idx": 22,
+      "version": "7",
+      "when": 1794841029014,
+      "tag": "0022_fix_telemetry_metric_type_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 23,
+      "version": "7",
+      "when": 1794841228917,
+      "tag": "0023_drop_dashboard_refresh_seconds",
+      "breakpoints": true
+    },
+    {
+      "idx": 24,
+      "version": "7",
+      "when": 1794843061159,
+      "tag": "0024_widget_y",
+      "breakpoints": true
+    },
+    {
+      "idx": 25,
+      "version": "7",
+      "when": 1794843066638,
+      "tag": "0025_pack_widget_positions",
+      "breakpoints": true
+    },
+    {
+      "idx": 26,
+      "version": "7",
+      "when": 1794843072296,
+      "tag": "0026_widget_grid_position",
+      "breakpoints": true
+    },
+    {
+      "idx": 27,
+      "version": "7",
+      "when": 1794847555019,
+      "tag": "0027_production_day_and_shifts",
+      "breakpoints": true
+    },
+    {
+      "idx": 28,
+      "version": "7",
+      "when": 1794848294719,
+      "tag": "0028_widget_template_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 29,
+      "version": "7",
+      "when": 1794900911983,
+      "tag": "0029_widget_compare_previous",
+      "breakpoints": true
+    },
+    {
+      "idx": 30,
+      "version": "7",
+      "when": 1794903491888,
+      "tag": "0030_widget_scada_types",
+      "breakpoints": true
+    },
+    {
+      "idx": 31,
+      "version": "7",
+      "when": 1794904825158,
+      "tag": "0031_email_reports",
+      "breakpoints": true
+    },
+    {
+      "idx": 32,
+      "version": "7",
+      "when": 1794913669853,
+      "tag": "0032_widget_visual_types",
+      "breakpoints": true
+    },
+    {
+      "idx": 33,
+      "version": "7",
+      "when": 1794914758194,
+      "tag": "0033_email_report_setup",
+      "breakpoints": true
+    },
+    {
+      "idx": 34,
+      "version": "7",
+      "when": 1794914760672,
+      "tag": "0034_drop_report_logo_url",
+      "breakpoints": true
+    },
+    {
+      "idx": 35,
+      "version": "7",
+      "when": 1794915348342,
+      "tag": "0035_remove_report_logo",
+      "breakpoints": true
+    },
+    {
+      "idx": 36,
+      "version": "7",
+      "when": 1794916006516,
+      "tag": "0036_remove_report_image_block",
+      "breakpoints": true
+    },
+    {
+      "idx": 37,
+      "version": "7",
+      "when": 1794921397487,
+      "tag": "0037_reports_acid_integrity",
+      "breakpoints": true
+    },
+    {
+      "idx": 38,
+      "version": "7",
+      "when": 1794922567107,
+      "tag": "0038_remove_report_header_label",
+      "breakpoints": true
+    },
+    {
+      "idx": 39,
+      "version": "7",
+      "when": 1794925204453,
+      "tag": "0039_alerts",
+      "breakpoints": true
+    },
+    {
+      "idx": 40,
+      "version": "7",
+      "when": 1794934843281,
+      "tag": "0040_alert_conditions",
+      "breakpoints": true
+    },
+    {
+      "idx": 41,
+      "version": "7",
+      "when": 1794934896825,
+      "tag": "0041_drop_alert_summaries",
+      "breakpoints": true
+    },
+    {
+      "idx": 42,
+      "version": "7",
+      "when": 1794936518544,
+      "tag": "0042_breezy_roulette",
+      "breakpoints": true
+    },
+    {
+      "idx": 43,
+      "version": "7",
+      "when": 1794936542418,
+      "tag": "0043_hard_black_bird",
+      "breakpoints": true
+    },
+    {
+      "idx": 44,
+      "version": "7",
+      "when": 1794936560277,
+      "tag": "0044_ai_merge",
+      "breakpoints": true
+    },
+    {
+      "idx": 45,
+      "version": "7",
+      "when": 1794942120963,
+      "tag": "0045_fair_falcon",
+      "breakpoints": true
+    },
+    {
+      "idx": 46,
+      "version": "7",
+      "when": 1795538605082,
+      "tag": "0046_add_email_image_support",
+      "breakpoints": true
+    },
+    {
+      "idx": 47,
+      "version": "7",
+      "when": 1797607482880,
+      "tag": "0047_assets_and_devices",
+      "breakpoints": true
+    },
+    {
+      "idx": 48,
+      "version": "7",
+      "when": 1797754323548,
+      "tag": "0048_jobs_and_stops",
+      "breakpoints": true
+    },
+    {
+      "idx": 49,
+      "version": "7",
+      "when": 1797758782458,
+      "tag": "0049_drop_stale_asset_template_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 50,
+      "version": "7",
+      "when": 1797758826766,
+      "tag": "0050_fix_telemetry_type_trigger_for_assets",
+      "breakpoints": true
+    },
+    {
+      "idx": 51,
+      "version": "7",
+      "when": 1797764570658,
+      "tag": "0051_one_device_per_asset",
+      "breakpoints": true
+    },
+    {
+      "idx": 52,
+      "version": "7",
+      "when": 1797765571926,
+      "tag": "0052_device_everywhere",
+      "breakpoints": true
+    },
+    {
+      "idx": 53,
+      "version": "7",
+      "when": 1797787281829,
+      "tag": "0053_drop_alert_severity",
+      "breakpoints": true
+    },
+    {
+      "idx": 54,
+      "version": "7",
+      "when": 1797787717723,
+      "tag": "0054_dashboard_widget_metrics",
+      "breakpoints": true
+    },
+    {
+      "idx": 55,
+      "version": "7",
+      "when": 1797789040446,
+      "tag": "0055_counter_metrics",
+      "breakpoints": true
+    },
+    {
+      "idx": 56,
+      "version": "7",
+      "when": 1797789809606,
+      "tag": "0056_run_rule_widgets",
+      "breakpoints": true
+    },
+    {
+      "idx": 57,
+      "version": "7",
+      "when": 1797792369296,
+      "tag": "0057_constraints_backfill",
+      "breakpoints": true
+    },
+    {
+      "idx": 58,
+      "version": "7",
+      "when": 1797792436073,
+      "tag": "0058_constraints_indexes",
+      "breakpoints": true
+    },
+    {
+      "idx": 59,
+      "version": "7",
+      "when": 1797793271838,
+      "tag": "0059_drop_planned_stops",
+      "breakpoints": true
+    },
+    {
+      "idx": 60,
+      "version": "7",
+      "when": 1797970509807,
+      "tag": "0060_context",
+      "breakpoints": true
+    },
+    {
+      "idx": 61,
+      "version": "7",
+      "when": 1797970524790,
+      "tag": "0061_drop_jobs",
+      "breakpoints": true
+    },
+    {
+      "idx": 62,
+      "version": "7",
+      "when": 1797971060183,
+      "tag": "0062_timescale_required",
+      "breakpoints": true
+    },
+    {
+      "idx": 63,
+      "version": "7",
+      "when": 1797971069379,
+      "tag": "0063_drop_telemetry_type_trigger",
+      "breakpoints": true
+    },
+    {
+      "idx": 64,
+      "version": "7",
+      "when": 1797972134454,
+      "tag": "0064_telemetry_rollups",
+      "breakpoints": true
+    },
+    {
+      "idx": 65,
+      "version": "7",
+      "when": 1797972603118,
+      "tag": "0065_job_cards",
+      "breakpoints": true
+    },
+    {
+      "idx": 66,
+      "version": "7",
+      "when": 1797972606918,
+      "tag": "0066_rejected_key",
+      "breakpoints": true
+    },
+    {
+      "idx": 67,
+      "version": "7",
+      "when": 1797973108061,
+      "tag": "0067_parameters",
+      "breakpoints": true
+    },
+    {
+      "idx": 68,
+      "version": "7",
+      "when": 1797973119053,
+      "tag": "0068_copy_parameters",
+      "breakpoints": true
+    },
+    {
+      "idx": 69,
+      "version": "7",
+      "when": 1797973133248,
+      "tag": "0069_drop_versions",
+      "breakpoints": true
+    },
+    {
+      "idx": 70,
+      "version": "7",
+      "when": 1797973713543,
+      "tag": "0070_data_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 71,
+      "version": "7",
+      "when": 1797973723573,
+      "tag": "0071_copy_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 72,
+      "version": "7",
+      "when": 1797973745095,
+      "tag": "0072_drop_old_sources",
+      "breakpoints": true
+    },
+    {
+      "idx": 73,
+      "version": "7",
+      "when": 1797973746000,
+      "tag": "0073_calculated_parameters",
+      "breakpoints": true
+    },
+    {
+      "idx": 74,
+      "version": "7",
+      "when": 1797973747000,
+      "tag": "0074_targets",
+      "breakpoints": true
+    },
+    {
+      "idx": 75,
+      "version": "7",
+      "when": 1797999502940,
+      "tag": "0075_drop_target_dashboard",
+      "breakpoints": true
+    },
+    {
+      "idx": 76,
+      "version": "7",
+      "when": 1798003120297,
+      "tag": "0076_drop_batch_grade",
+      "breakpoints": true
+    },
+    {
+      "idx": 77,
+      "version": "7",
+      "when": 1798004274281,
+      "tag": "0077_parameter_options",
+      "breakpoints": true
+    },
+    {
+      "idx": 78,
+      "version": "7",
+      "when": 1798005553233,
+      "tag": "0078_planned_stop_reasons",
+      "breakpoints": true
+    },
+    {
+      "idx": 79,
+      "version": "7",
+      "when": 1798007029662,
+      "tag": "0079_job_rejects_and_pause",
+      "breakpoints": true
+    },
+    {
+      "idx": 80,
+      "version": "7",
+      "when": 1798010335409,
+      "tag": "0080_breakdown_widget",
+      "breakpoints": true
+    },
+    {
+      "idx": 81,
+      "version": "7",
+      "when": 1798011392484,
+      "tag": "0081_reject_operator",
+      "breakpoints": true
+    },
+    {
+      "idx": 82,
+      "version": "7",
+      "when": 1798014388215,
+      "tag": "0082_schema_hardening",
+      "breakpoints": true
+    },
+    {
+      "idx": 83,
+      "version": "7",
+      "when": 1798016966028,
+      "tag": "0083_widget_cleanup",
+      "breakpoints": true
+    },
+    {
+      "idx": 84,
+      "version": "7",
+      "when": 1798017766449,
+      "tag": "0084_flags_to_state",
+      "breakpoints": true
+    },
+    {
+      "idx": 85,
+      "version": "7",
+      "when": 1798017784995,
+      "tag": "0085_drop_old_flags",
+      "breakpoints": true
+    },
+    {
+      "idx": 86,
+      "version": "7",
+      "when": 1798029460092,
+      "tag": "0086_one_list_mechanism",
+      "breakpoints": true
+    },
+    {
+      "idx": 87,
+      "version": "7",
+      "when": 1798029888991,
+      "tag": "0087_key_rules",
+      "breakpoints": true
+    },
+    {
+      "idx": 88,
+      "version": "7",
+      "when": 1798030769919,
+      "tag": "0088_keys_on_entries",
+      "breakpoints": true
+    },
+    {
+      "idx": 89,
+      "version": "7",
+      "when": 1798032029881,
+      "tag": "0089_device_wording",
+      "breakpoints": true
+    }
+  ]
+}

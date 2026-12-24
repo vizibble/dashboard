@@ -1,0 +1,251 @@
+import { aggregationsByWidget, dataTypesByWidget, type Aggregation } from '@vizibble/shared/dashboards';
+
+import {
+  aggregationOptions,
+  isNumericMetric,
+  isRuleType,
+  suggestWidgetType,
+} from '@/app/pages/dashboards/shared/lib/widget-capabilities';
+import type { DiscoveredMetric, Widget, WidgetInput, WidgetType } from '@/app/pages/dashboards/shared/types';
+
+/** Creating, converting, changing and validating a widget's editable input. */
+
+/** Where a widget's devices come from in the editor. */
+export type SourceMode = 'dashboard' | 'devices' | 'location' | 'template';
+
+export const SOURCE_MODES: readonly SourceMode[] = ['dashboard', 'devices', 'location', 'template'];
+
+const DEFAULT_SIZE: Record<WidgetType, { width: number; height: number }> = {
+  kpi: { width: 3, height: 1 },
+  gauge: { width: 3, height: 2 },
+  donut: { width: 4, height: 2 },
+  line: { width: 6, height: 2 },
+  bar: { width: 6, height: 2 },
+  state: { width: 6, height: 2 },
+  table: { width: 6, height: 2 },
+  status: { width: 4, height: 2 },
+  oee: { width: 4, height: 2 },
+  losses: { width: 6, height: 2 },
+  activity: { width: 6, height: 2 },
+  breakdown: { width: 6, height: 2 },
+};
+
+/** Headline widgets combine every device into one number; charts, bars, lamps and tables show each device. */
+function defaultSplitByDevice(type: WidgetType) {
+  return !['kpi', 'gauge'].includes(type);
+}
+
+/**
+ * Charts start as an average per time bucket: raw readings are capped and get noisy over
+ * longer ranges. Headline widgets start with the latest value.
+ */
+const PREFERRED_AGGREGATION: Partial<Record<WidgetType, Aggregation>> = {
+  line: 'avg',
+  bar: 'avg',
+};
+
+function defaultAggregation(type: WidgetType): Aggregation {
+  return PREFERRED_AGGREGATION[type] ?? aggregationsByWidget[type][0] ?? 'latest';
+}
+
+/** A blank widget of the given type with that type's default calculation. */
+export function emptyWidgetInput(type: WidgetType): WidgetInput {
+  return {
+    title: '',
+    type,
+    metric_key: '',
+    aggregation: defaultAggregation(type),
+    bucket_size: 'auto',
+    split_by_device: defaultSplitByDevice(type),
+    compare_previous: true,
+    time_range: null,
+    time_from: null,
+    time_to: null,
+    sources: [],
+    decimals: null,
+    show_unit: true,
+    show_legend: true,
+    color: null,
+    min_value: null,
+    max_value: null,
+    true_label: null,
+    false_label: null,
+    thresholds: [],
+    width: DEFAULT_SIZE[type].width,
+    height: DEFAULT_SIZE[type].height,
+  };
+}
+
+/**
+ * A saved widget as editable input, the inverse of what is saved. The return type requires every
+ * input field, so adding one without mapping it here fails to compile.
+ */
+export function widgetToInput(widget: Widget): Required<WidgetInput> {
+  return {
+    title: widget.title,
+    type: widget.type,
+    metric_key: widget.metric_key ?? '',
+    aggregation: widget.aggregation ?? 'latest',
+    bucket_size: widget.bucket_size,
+    split_by_device: widget.split_by_device,
+    compare_previous: widget.compare_previous,
+    time_range: widget.time_range,
+    time_from: widget.time_from?.toISOString() ?? null,
+    time_to: widget.time_to?.toISOString() ?? null,
+    sources: widget.sources,
+    decimals: widget.decimals,
+    show_unit: widget.show_unit,
+    show_legend: widget.show_legend,
+    color: widget.color,
+    min_value: widget.min_value,
+    max_value: widget.max_value,
+    true_label: widget.true_label,
+    false_label: widget.false_label,
+    thresholds: widget.thresholds,
+    width: widget.width,
+    height: widget.height,
+  };
+}
+
+/** How an existing widget chooses its devices. */
+export function initialSourceMode(input: WidgetInput): SourceMode {
+  if (input.sources?.some((source) => source.location_id)) {
+    return 'location';
+  }
+  if (input.sources?.some((source) => source.template_id)) {
+    return 'template';
+  }
+  if (input.sources?.length) {
+    return 'devices';
+  }
+
+  return 'dashboard';
+}
+
+/**
+ * Switches visualisation. Keeps the query when the new visualisation can still draw it,
+ * and resets the size for widgets that haven't been placed yet.
+ */
+export function withWidgetType(
+  current: WidgetInput,
+  type: WidgetType,
+  metrics: DiscoveredMetric[],
+  resetSize: boolean,
+): WidgetInput {
+  const stillCompatible = metrics.some(
+    (item) => item.key === current.metric_key && dataTypesByWidget[type].includes(item.data_type),
+  );
+
+  const next: WidgetInput = {
+    ...current,
+    type,
+    metric_key: stillCompatible ? current.metric_key : '',
+    aggregation: aggregationsByWidget[type].includes(current.aggregation ?? 'latest')
+      ? current.aggregation
+      : defaultAggregation(type),
+  };
+
+  // A widget not yet saved follows the new type's defaults; a saved one keeps its choices.
+  if (resetSize) {
+    next.split_by_device = defaultSplitByDevice(type);
+    next.width = DEFAULT_SIZE[type].width;
+    next.height = DEFAULT_SIZE[type].height;
+  }
+
+  return next;
+}
+
+/**
+ * Keeps the calculation when the parameter supports it, otherwise the first one that fits. A
+ * running total starts on "change over period", the only sum-like calculation that fits it.
+ */
+function aggregationFor(current: WidgetInput, metric: DiscoveredMetric | undefined): Aggregation {
+  const allowed = metric ? aggregationOptions(current.type, metric) : [];
+
+  const currentAggregation = current.aggregation ?? 'latest';
+
+  if (metric?.is_counter && allowed.includes('increase')) {
+    return 'increase';
+  }
+  if (allowed.includes(currentAggregation)) {
+    return currentAggregation;
+  }
+
+  return allowed[0] ?? currentAggregation;
+}
+
+/**
+ * Chooses a parameter. The widget is named after it unless the user has typed their own
+ * title, i.e. the title is empty or still the previous parameter's name.
+ */
+function withMetric(
+  current: WidgetInput,
+  key: string,
+  metric: DiscoveredMetric | undefined,
+  previous?: DiscoveredMetric,
+): WidgetInput {
+  const followsParameter = !current.title || current.title === previous?.label;
+
+  // Numbers start with a fixed number of decimals rather than leaving it open.
+  const defaultDecimals = metric?.data_type === 'integer' ? 0 : 1;
+
+  const decimals = current.decimals ?? (isNumericMetric(metric) ? defaultDecimals : null);
+
+  return {
+    ...current,
+    decimals,
+    metric_key: key,
+    aggregation: aggregationFor(current, metric),
+    title: followsParameter ? (metric?.label ?? current.title) : current.title,
+  };
+}
+
+/**
+ * Chooses a parameter and the visualisation that suits it. A visualisation the user picked
+ * stays unless it cannot show the parameter.
+ */
+export function withSuggestedMetric(
+  current: WidgetInput,
+  metric: DiscoveredMetric,
+  options: { metrics: DiscoveredMetric[]; keepType: boolean; resetSize: boolean },
+): WidgetInput {
+  const previous = options.metrics.find((item) => item.key === current.metric_key);
+
+  const fits = dataTypesByWidget[current.type].includes(metric.data_type);
+
+  const type = options.keepType && fits ? current.type : suggestWidgetType(metric);
+
+  const typed =
+    type === current.type ? current : withWidgetType(current, type, options.metrics, options.resetSize);
+
+  return withMetric(typed, metric.key, metric, previous);
+}
+
+/** The first problem with the widget's data settings, or null. */
+export function validateWidgetData(
+  values: WidgetInput,
+  options: { aggregations: readonly Aggregation[]; sourceMode: SourceMode },
+): string | null {
+  if (!values.metric_key) {
+    return 'Choose a reading.';
+  }
+  if (!isRuleType(values.type)) {
+    if (!values.aggregation || !options.aggregations.includes(values.aggregation)) {
+      return 'Choose a calculation.';
+    }
+  }
+  if (values.thresholds?.some((threshold) => !Number.isFinite(threshold.value))) {
+    return 'Enter a value for each colour change, or remove it.';
+  }
+  if (options.sourceMode !== 'dashboard' && !values.sources?.length) {
+    return 'Choose at least one device, a location or a template.';
+  }
+  if (values.time_range === 'custom' && (!values.time_from || !values.time_to)) {
+    return 'Set the custom time range.';
+  }
+  if (values.time_from && values.time_to && new Date(values.time_from) >= new Date(values.time_to)) {
+    return 'Start must be before end.';
+  }
+
+  return null;
+}

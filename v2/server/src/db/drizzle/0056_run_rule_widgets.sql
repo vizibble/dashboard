@@ -1,0 +1,4 @@
+ALTER TABLE "dashboard_widgets" DROP CONSTRAINT "dashboard_widgets_type_check";--> statement-breakpoint
+ALTER TABLE "device_templates" ADD COLUMN "off_after_minutes" integer DEFAULT 3 NOT NULL;--> statement-breakpoint
+ALTER TABLE "dashboard_widgets" ADD CONSTRAINT "dashboard_widgets_type_check" CHECK ("dashboard_widgets"."type" in ('kpi', 'stat', 'line', 'area', 'bar', 'gauge', 'radial', 'thermometer', 'level', 'battery', 'linear', 'compass', 'donut', 'indicator', 'state', 'table', 'map', 'oee', 'activity'));--> statement-breakpoint
+ALTER TABLE "device_templates" ADD CONSTRAINT "device_templates_off_after_check" CHECK ("device_templates"."off_after_minutes" between 1 and 1440);

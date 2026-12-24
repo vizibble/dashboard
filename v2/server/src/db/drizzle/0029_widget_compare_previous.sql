@@ -1,0 +1,1 @@
+ALTER TABLE "dashboard_widgets" ADD COLUMN "compare_previous" boolean DEFAULT true NOT NULL;

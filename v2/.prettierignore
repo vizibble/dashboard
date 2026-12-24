@@ -1,0 +1,10 @@
+node_modules
+dist
+coverage
+bun.lock
+*.sql
+**/migrations/meta
+.agents
+.claude
+.env*
+**/drizzle/meta

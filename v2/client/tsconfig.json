@@ -1,0 +1,17 @@
+{
+  "extends": "../tsconfig.base.json",
+  "compilerOptions": {
+    "lib": ["ESNext", "DOM"],
+    "jsx": "react-jsx",
+    "types": ["bun", "react"],
+    "paths": {
+      "@/*": ["./src/*"],
+      "@/components/*": ["./src/app/shared/components/*"],
+      "@/ui/*": ["./src/app/shared/components/ui/*"],
+      "@/lib/*": ["./src/app/shared/utils/*"],
+      "@/utils/*": ["./src/app/shared/utils/*"],
+      "cn": ["./src/app/shared/utils/cn.ts"]
+    }
+  },
+  "exclude": ["dist", "node_modules"]
+}

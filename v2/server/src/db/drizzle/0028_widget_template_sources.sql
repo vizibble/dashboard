@@ -1,0 +1,6 @@
+ALTER TABLE "dashboard_widget_sources" DROP CONSTRAINT "dashboard_widget_sources_one_target_check";--> statement-breakpoint
+ALTER TABLE "dashboard_widget_sources" ADD COLUMN "template_id" text;--> statement-breakpoint
+ALTER TABLE "dashboard_widget_sources" ADD CONSTRAINT "dashboard_widget_sources_template_same_organization_fk" FOREIGN KEY ("organization_id","template_id") REFERENCES "public"."device_templates"("organization_id","id") ON DELETE cascade ON UPDATE no action;--> statement-breakpoint
+CREATE UNIQUE INDEX "dashboard_widget_sources_widget_template_unique" ON "dashboard_widget_sources" USING btree ("widget_id","template_id") WHERE "dashboard_widget_sources"."template_id" is not null;--> statement-breakpoint
+CREATE INDEX "dashboard_widget_sources_template_id_idx" ON "dashboard_widget_sources" USING btree ("template_id");--> statement-breakpoint
+ALTER TABLE "dashboard_widget_sources" ADD CONSTRAINT "dashboard_widget_sources_one_target_check" CHECK (num_nonnulls("dashboard_widget_sources"."device_id", "dashboard_widget_sources"."location_id", "dashboard_widget_sources"."template_id") = 1);

@@ -1,0 +1,66 @@
+name: CI/CD Pipeline
+
+on:
+  push:
+    branches: [main]
+    paths: ["v2/**", ".github/workflows/ci-cd.yml"]
+  pull_request:
+    branches: [main]
+    paths: ["v2/**", ".github/workflows/ci-cd.yml"]
+
+permissions:
+  contents: read
+
+concurrency:
+  group: ${{ github.workflow }}-${{ github.ref }}
+  # Never cancel a deploy halfway through.
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  test-and-lint:
+    name: Lint & Typecheck
+    runs-on: ubuntu-latest
+    defaults:
+      run:
+        working-directory: v2
+
+    steps:
+      - name: Checkout code
+        uses: actions/checkout@v4
+
+      - name: Setup Bun
+        uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.2
+
+      - name: Install root dependencies
+        run: bun install --frozen-lockfile
+
+      - name: Verify Server (Lint, Format & TypeScript)
+        run: bun run --cwd server check
+
+      - name: Verify Client (Lint, Format & TypeScript)
+        run: bun run --cwd client check
+
+  deploy:
+    name: Deploy to Production (Lightsail)
+    runs-on: ubuntu-latest
+    needs: test-and-lint
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
+
+    steps:
+      - name: Deploy via SSH
+        uses: appleboy/ssh-action@v1.2.0
+        with:
+          host: ${{ secrets.LIGHTSAIL_HOST }}
+          username: ubuntu
+          key: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          command_timeout: 30m
+          script: |
+            set -e
+            cd /opt/vizibble
+            git pull --ff-only origin main
+            cd v2/infra
+            sudo docker compose up -d --build --remove-orphans --wait web api worker
+            sudo docker image prune -f
+            sudo docker builder prune -f --max-used-space 2GB

@@ -1,0 +1,652 @@
+@import 'tailwindcss';
+@import 'tw-animate-css';
+@import 'timepicker-ui/main.css';
+
+/* Latin subset only: Bun inlines fonts into the CSS, so loading every subset would add ~400 KB. */
+@font-face {
+  font-family: 'Inter Variable';
+  font-style: normal;
+  font-display: swap;
+  font-weight: 100 900;
+  src: url('@fontsource-variable/inter/files/inter-latin-wght-normal.woff2') format('woff2-variations');
+}
+
+@custom-variant dark (&:is(.dark *));
+
+@theme inline {
+  --font-sans: 'Inter Variable', ui-sans-serif, system-ui, -apple-system, 'Segoe UI', sans-serif;
+  --color-background: var(--background);
+  --color-foreground: var(--foreground);
+  --color-sidebar-ring: var(--sidebar-ring);
+  --color-sidebar-border: var(--sidebar-border);
+  --color-sidebar-accent-foreground: var(--sidebar-accent-foreground);
+  --color-sidebar-accent: var(--sidebar-accent);
+  --color-sidebar-primary-foreground: var(--sidebar-primary-foreground);
+  --color-sidebar-primary: var(--sidebar-primary);
+  --color-sidebar-foreground: var(--sidebar-foreground);
+  --color-sidebar: var(--sidebar);
+  --color-chart-5: var(--chart-5);
+  --color-chart-4: var(--chart-4);
+  --color-chart-3: var(--chart-3);
+  --color-chart-2: var(--chart-2);
+  --color-chart-1: var(--chart-1);
+  --color-ring: var(--ring);
+  --color-input: var(--input);
+  --color-border: var(--border);
+  --color-destructive: var(--destructive);
+  --color-destructive-foreground: var(--destructive-foreground);
+  --color-accent-foreground: var(--accent-foreground);
+  --color-accent: var(--accent);
+  --color-muted-foreground: var(--muted-foreground);
+  --color-muted: var(--muted);
+  --color-secondary-foreground: var(--secondary-foreground);
+  --color-secondary: var(--secondary);
+  --color-primary-foreground: var(--primary-foreground);
+  --color-primary: var(--primary);
+  --color-popover-foreground: var(--popover-foreground);
+  --color-popover: var(--popover);
+  --color-card-foreground: var(--card-foreground);
+  --color-card: var(--card);
+  --color-surface: var(--surface);
+  --color-surface-strong: var(--surface-strong);
+  --color-tint-cyan: var(--tint-cyan);
+  --color-tint-cyan-foreground: var(--tint-cyan-fg);
+  --color-tint-green: var(--tint-green);
+  --color-tint-green-foreground: var(--tint-green-fg);
+  --color-tint-amber: var(--tint-amber);
+  --color-tint-amber-foreground: var(--tint-amber-fg);
+  --color-tint-lilac: var(--tint-lilac);
+  --color-tint-lilac-foreground: var(--tint-lilac-fg);
+  --radius-sm: calc(var(--radius) - 4px);
+  --radius-md: calc(var(--radius) - 2px);
+  --radius-lg: var(--radius);
+  --radius-xl: calc(var(--radius) + 4px);
+}
+
+/*
+ * Vizibble Systems theme
+ * Brand: #3FAFD5
+ * Neutral surfaces with slate text.
+ * Semantic status colours remain independent of the brand.
+ */
+
+:root {
+  --radius: 1rem;
+
+  /* Base surfaces and text */
+  --background: #e6ebee;
+  --foreground: oklch(0.2 0.012 252);
+
+  --card: oklch(1 0 0);
+  --card-foreground: oklch(0.2 0.012 252);
+
+  --popover: oklch(1 0 0);
+  --popover-foreground: oklch(0.2 0.012 252);
+
+  /* Primary brand buttons */
+  --primary: #3fafd5;
+  --primary-foreground: #ffffff;
+
+  /* Secondary */
+  --secondary: #f2f6f8;
+  --secondary-foreground: oklch(0.27 0.012 252);
+
+  /* Muted content */
+  --muted: #f2f6f8;
+  --muted-foreground: oklch(0.46 0.012 252);
+
+  /* Light cyan selection and hover */
+  --accent: #e6f5fa;
+  --accent-foreground: #176580;
+
+  /* Errors and destructive actions */
+  --destructive: oklch(0.55 0.21 25);
+  --destructive-foreground: oklch(0.96 0.004 252);
+
+  /* Borders, inputs and focus */
+  --border: #e1e8ec;
+  --input: #dbe3e8;
+  --ring: #3fafd5;
+
+  /* Charts */
+  --chart-1: oklch(0.55 0.14 190);
+  --chart-2: oklch(0.62 0.14 290);
+  --chart-3: oklch(0.7 0.15 80);
+  --chart-4: oklch(0.62 0.18 35);
+  --chart-5: oklch(0.55 0.13 340);
+
+  /* Frosted surfaces (cards, panels, nav) floating over the tinted page */
+  --surface: rgb(255 255 255 / 0.72);
+  --surface-strong: rgb(255 255 255 / 0.9);
+  --surface-edge: rgb(255 255 255 / 0.85);
+  --surface-shadow:
+    inset 0 1px 0 rgb(255 255 255 / 0.9), 0 1px 2px rgb(15 27 34 / 0.03),
+    0 8px 24px -12px rgb(15 27 34 / 0.12);
+  --app-glow-1: rgb(63 175 213 / 0.16);
+  --app-glow-2: rgb(167 139 250 / 0.12);
+
+  /* Pastel tints for highlight cards and pills */
+  --tint-cyan: #dff2f9;
+  --tint-cyan-fg: #176580;
+  --tint-green: #d9f5d6;
+  --tint-green-fg: #2f6b2a;
+  --tint-amber: #fdf0d5;
+  --tint-amber-fg: #8a5a10;
+  --tint-lilac: #ece6fd;
+  --tint-lilac-fg: #5b3fb0;
+
+  /* Sidebar */
+  --sidebar: #0f1b22;
+  --sidebar-foreground: #8fa3ae;
+  --sidebar-primary: #3fafd5;
+  --sidebar-primary-foreground: #ffffff;
+  --sidebar-accent: #1c2b34;
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: #24343e;
+  --sidebar-ring: #3fafd5;
+
+  /* Healthy */
+  --status-healthy: oklch(0.54 0.16 145);
+  --status-healthy-bg: oklch(0.96 0.05 145);
+  --status-healthy-fg: oklch(0.36 0.13 145);
+
+  /* Warning */
+  --status-warning: oklch(0.72 0.17 75);
+  --status-warning-bg: oklch(0.97 0.06 80);
+  --status-warning-fg: oklch(0.44 0.13 70);
+
+  /* Critical */
+  --status-critical: oklch(0.55 0.21 25);
+  --status-critical-bg: oklch(0.97 0.05 25);
+  --status-critical-fg: oklch(0.38 0.16 25);
+
+  /* Neutral */
+  --status-neutral: oklch(0.54 0.008 252);
+  --status-neutral-bg: oklch(0.96 0.004 252);
+  --status-neutral-fg: oklch(0.32 0.012 252);
+}
+
+.dark {
+  /* Base surfaces and text */
+  --background: oklch(0.14 0.008 252);
+  --foreground: oklch(0.94 0.006 252);
+
+  --card: oklch(0.18 0.01 252);
+  --card-foreground: oklch(0.94 0.006 252);
+
+  --popover: oklch(0.18 0.01 252);
+  --popover-foreground: oklch(0.94 0.006 252);
+
+  /* Primary brand on dark surfaces */
+  --primary: #3fafd5;
+  --primary-foreground: #082f3b;
+
+  /* Secondary */
+  --secondary: oklch(0.24 0.01 252);
+  --secondary-foreground: oklch(0.92 0.006 252);
+
+  /* Muted content */
+  --muted: oklch(0.22 0.01 252);
+  --muted-foreground: oklch(0.66 0.01 252);
+
+  /* Dark cyan selection and hover */
+  --accent: #173744;
+  --accent-foreground: #8adbf2;
+
+  /* Errors and destructive actions */
+  --destructive: oklch(0.65 0.2 25);
+  --destructive-foreground: oklch(0.22 0.01 252);
+
+  /* Borders, inputs and focus */
+  --border: oklch(1 0 0 / 10%);
+  --input: oklch(1 0 0 / 13%);
+  --ring: #3fafd5;
+
+  /* Charts */
+  --chart-1: oklch(0.68 0.14 190);
+  --chart-2: oklch(0.7 0.14 290);
+  --chart-3: oklch(0.76 0.15 80);
+  --chart-4: oklch(0.7 0.18 35);
+  --chart-5: oklch(0.68 0.13 340);
+
+  --surface: oklch(0.2 0.01 252 / 0.72);
+  --surface-strong: oklch(0.22 0.01 252 / 0.92);
+  --surface-edge: oklch(1 0 0 / 0.07);
+  --surface-shadow: 0 1px 2px rgb(0 0 0 / 0.2), 0 8px 24px -12px rgb(0 0 0 / 0.5);
+  --app-glow-1: rgb(63 175 213 / 0.12);
+  --app-glow-2: rgb(167 139 250 / 0.08);
+
+  --tint-cyan: #173744;
+  --tint-cyan-fg: #8adbf2;
+  --tint-green: oklch(0.27 0.05 145);
+  --tint-green-fg: oklch(0.86 0.1 145);
+  --tint-amber: oklch(0.28 0.05 75);
+  --tint-amber-fg: oklch(0.9 0.1 75);
+  --tint-lilac: oklch(0.28 0.06 290);
+  --tint-lilac-fg: oklch(0.86 0.08 290);
+
+  /* Sidebar */
+  --sidebar: oklch(0.11 0.008 252);
+  --sidebar-foreground: oklch(0.92 0.006 252);
+  --sidebar-primary: #3fafd5;
+  --sidebar-primary-foreground: #082f3b;
+  --sidebar-accent: oklch(0.22 0.01 252);
+  --sidebar-accent-foreground: #ffffff;
+  --sidebar-border: oklch(1 0 0 / 10%);
+  --sidebar-ring: #3fafd5;
+
+  /* Healthy */
+  --status-healthy: oklch(0.68 0.15 145);
+  --status-healthy-bg: oklch(0.24 0.06 145);
+  --status-healthy-fg: oklch(0.84 0.1 145);
+
+  /* Warning */
+  --status-warning: oklch(0.78 0.16 75);
+  --status-warning-bg: oklch(0.25 0.06 75);
+  --status-warning-fg: oklch(0.9 0.1 75);
+
+  /* Critical */
+  --status-critical: oklch(0.65 0.2 25);
+  --status-critical-bg: oklch(0.24 0.06 25);
+  --status-critical-fg: oklch(0.88 0.1 25);
+
+  /* Neutral */
+  --status-neutral: oklch(0.6 0.008 252);
+  --status-neutral-bg: oklch(0.22 0.01 252);
+  --status-neutral-fg: oklch(0.82 0.008 252);
+}
+
+/* Clock time picker (timepicker-ui) drawn in the app's own colours, so it follows light and dark. */
+:root {
+  --tp-font-family: var(--font-sans);
+  --tp-bg: var(--popover);
+  --tp-surface: var(--muted);
+  --tp-surface-hover: var(--accent);
+  --tp-surface-container: var(--muted);
+  --tp-input-bg: var(--muted);
+  --tp-hover-bg: var(--accent);
+  --tp-text: var(--popover-foreground);
+  --tp-text-secondary: var(--muted-foreground);
+  --tp-text-type-time: var(--muted-foreground);
+  --tp-text-icon: var(--muted-foreground);
+  --tp-on-surface: var(--popover-foreground);
+  --tp-on-surface-variant: var(--muted-foreground);
+  --tp-primary: var(--primary);
+  --tp-on-primary: var(--primary-foreground);
+  --tp-primary-rgb: 63, 175, 213;
+  --tp-primary-container: var(--accent);
+  --tp-on-primary-container: var(--accent-foreground);
+  --tp-am-pm-active: var(--accent);
+  --tp-am-pm-text-selected: var(--accent-foreground);
+  --tp-am-pm-text-unselected: var(--muted-foreground);
+  --tp-border: var(--border);
+  --tp-outline: var(--ring);
+  --tp-outline-variant: var(--border);
+  --tp-error: var(--destructive);
+  --tp-shadow: var(--shadow-lg);
+  --tp-on-surface-rgb: 30, 35, 45;
+}
+
+.dark {
+  --tp-on-surface-rgb: 235, 238, 243;
+}
+
+/*
+ * Motion language. Mirrored for JS in app/shared/utils/motion.ts — keep the two in sync.
+ * enter: strong ease-out, things arrive quickly and settle (Slow In/Slow Out).
+ * exit: ease-in, leaves faster than it came (Snappy Timing).
+ * move: ease-in-out for elements travelling between two on-screen positions.
+ * spring: responsive, critically damped UI spring bezier curve.
+ */
+@theme {
+  --shadow-xs: 0 1px 2px 0 rgb(15 23 42 / 0.04);
+  --shadow-sm: 0 1px 2px 0 rgb(15 23 42 / 0.04), 0 1px 3px 0 rgb(15 23 42 / 0.05);
+  --shadow-md: 0 2px 4px -1px rgb(15 23 42 / 0.05), 0 6px 12px -2px rgb(15 23 42 / 0.07);
+  --shadow-lg: 0 4px 8px -2px rgb(15 23 42 / 0.06), 0 16px 32px -8px rgb(15 23 42 / 0.12);
+  --ease-enter: cubic-bezier(0.22, 1, 0.36, 1);
+  --ease-exit: cubic-bezier(0.4, 0, 1, 1);
+  --ease-move: cubic-bezier(0.65, 0, 0.35, 1);
+  --ease-spring: cubic-bezier(0.16, 1, 0.3, 1);
+  --ease-out-back: cubic-bezier(0.34, 1.3, 0.64, 1);
+}
+
+:root {
+  /* Bottom tab bar on phones, including the home-indicator inset. Pages and sticky footers clear it. */
+  --mobile-nav-height: calc(4.75rem + env(safe-area-inset-bottom));
+
+  --motion-press: 90ms;
+  --motion-fast: 150ms;
+  --motion-normal: 200ms;
+  --motion-slow: 260ms;
+  --motion-exit: 120ms;
+  /* Spatial distances; zeroed under reduced motion so every animation becomes a plain fade. */
+  --motion-shift: 4px;
+  --motion-rise: 8px;
+  --motion-scale: 0.97;
+  --motion-press-scale: 0.97;
+  --motion-press-scale-subtle: 0.985;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  :root {
+    --motion-shift: 0px;
+    --motion-rise: 0px;
+    --motion-scale: 1;
+    --motion-press-scale: 1;
+    --motion-press-scale-subtle: 1;
+  }
+
+  *,
+  *::before,
+  *::after {
+    animation-duration: 0.01ms !important;
+    animation-iteration-count: 1 !important;
+    transition-duration: 0.01ms !important;
+  }
+}
+
+/* Page backdrop: soft brand and lilac glows, so frosted surfaces have something to blur. */
+@utility bg-app {
+  background-color: var(--background);
+  background-image:
+    radial-gradient(60rem 40rem at 85% -10%, var(--app-glow-1), transparent 60%),
+    radial-gradient(50rem 36rem at -10% 110%, var(--app-glow-2), transparent 60%);
+  background-attachment: fixed;
+}
+
+/*
+ * Card surface: translucent fill over the page glows, a light rim and a soft long shadow. No blur:
+ * over a smooth gradient it looks the same and costs a re-blur per card on every scroll frame.
+ */
+@utility surface {
+  background-color: var(--surface);
+  border: 1px solid var(--surface-edge);
+  border-radius: 1.25rem;
+  box-shadow: var(--surface-shadow);
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--card);
+  }
+}
+
+/* Frosted glass for the few things that float over scrolling content (nav bars). */
+@utility glass {
+  background-color: var(--surface);
+  -webkit-backdrop-filter: blur(16px) saturate(160%);
+  backdrop-filter: blur(16px) saturate(160%);
+
+  @supports not (backdrop-filter: blur(1px)) {
+    background-color: var(--surface-strong);
+  }
+
+  @media (prefers-reduced-transparency: reduce) {
+    background-color: var(--card);
+    -webkit-backdrop-filter: none;
+    backdrop-filter: none;
+  }
+}
+
+/* Interactive surfaces: colour, border, ring, opacity and scale feedback. Never `transition: all`. */
+@utility scrollbar-subtle {
+  scrollbar-width: thin;
+  scrollbar-color: color-mix(in oklab, var(--muted-foreground) 35%, transparent) transparent;
+}
+
+/* Still scrolls (wheel, touch, keyboard); only the bar is hidden. */
+@utility scrollbar-none {
+  scrollbar-width: none;
+
+  &::-webkit-scrollbar {
+    display: none;
+  }
+}
+
+@utility transition-interactive {
+  transition-property:
+    color, background-color, border-color, outline-color, box-shadow, opacity, scale, transform;
+  transition-duration: var(--motion-fast);
+  transition-timing-function: var(--ease-enter);
+}
+
+/* Applied by press-capable controls; snaps down immediately on press, eases back on release. (Principle 1 & 17) */
+@utility press {
+  will-change: scale;
+
+  &:active:not(:disabled, [aria-disabled='true']) {
+    scale: var(--motion-press-scale);
+    transition-duration: var(--motion-press);
+    transition-timing-function: var(--ease-exit);
+  }
+}
+
+/* Subtle press scale for cards, table rows, and larger surfaces to prevent layout distortion. (Principle 1 & 11) */
+@utility press-subtle {
+  will-change: scale;
+
+  &:active:not(:disabled, [aria-disabled='true']) {
+    scale: var(--motion-press-scale-subtle);
+    transition-duration: var(--motion-press);
+    transition-timing-function: var(--ease-exit);
+  }
+}
+
+/* Expanded touch/hit area for small buttons and icons (Fitts's Law & Principle 14: Bigger Hit Areas). */
+@utility tap-target {
+  position: relative;
+
+  &::after {
+    content: '';
+    position: absolute;
+    top: 50%;
+    left: 50%;
+    transform: translate(-50%, -50%);
+    min-width: 44px;
+    min-height: 44px;
+    width: 100%;
+    height: 100%;
+    pointer-events: auto;
+  }
+}
+
+/* Route change: the new page fades in with a short rise. Opacity-only under reduced motion. */
+@keyframes page-in {
+  from {
+    opacity: 0;
+    transform: translateY(var(--motion-rise));
+  }
+}
+
+@utility animate-page-in {
+  animation: page-in var(--motion-slow) var(--ease-enter);
+}
+
+/* Loading placeholders: a soft highlight sweeps across instead of the whole block pulsing. */
+@keyframes shimmer {
+  to {
+    background-position: -200% 0;
+  }
+}
+
+@utility animate-shimmer {
+  background-image: linear-gradient(
+    100deg,
+    transparent 30%,
+    color-mix(in oklab, var(--foreground) 6%, transparent) 50%,
+    transparent 70%
+  );
+  background-size: 200% 100%;
+  animation: shimmer 1.6s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+/* Numbers that change or line up in columns keep a steady width. */
+@utility numeric {
+  font-variant-numeric: tabular-nums;
+}
+
+/* Exaggerated feedback for validation errors and alerts (Principle 10: Exaggerated Feedback). */
+@keyframes error-shake {
+  0%,
+  100% {
+    transform: translateX(0);
+  }
+
+  20%,
+  60% {
+    transform: translateX(-3px);
+  }
+
+  40%,
+  80% {
+    transform: translateX(3px);
+  }
+}
+
+@utility animate-error-shake {
+  animation: error-shake 260ms var(--ease-enter);
+}
+
+/*
+ * CSS fallback for Radix surfaces Motion can't own: Select has no forceMount, and Tooltip
+ * opens on hover often enough that presence bookkeeping isn't worth it. Direction comes from data-side.
+ * Dialogs, dropdowns, toasts and the mobile menu animate with Motion (see utils/motion.ts).
+ */
+@utility motion-popover {
+  --popover-x: 0px;
+  --popover-y: 0px;
+
+  &[data-side='bottom'] {
+    --popover-y: calc(var(--motion-shift) * -1);
+  }
+
+  &[data-side='top'] {
+    --popover-y: var(--motion-shift);
+  }
+
+  &[data-side='left'] {
+    --popover-x: var(--motion-shift);
+  }
+
+  &[data-side='right'] {
+    --popover-x: calc(var(--motion-shift) * -1);
+  }
+
+  animation: popover-in var(--motion-fast) var(--ease-enter);
+
+  &[data-state='closed'] {
+    animation: popover-out var(--motion-exit) var(--ease-exit) forwards;
+  }
+}
+
+/* The liquid surface of a tank-level widget drifting sideways. Off when motion is reduced. */
+@keyframes widget-wave {
+  to {
+    transform: translateX(-50%);
+  }
+}
+
+@utility animate-widget-wave {
+  animation: widget-wave 6s linear infinite;
+
+  @media (prefers-reduced-motion: reduce) {
+    animation: none;
+  }
+}
+
+@keyframes popover-in {
+  from {
+    opacity: 0;
+    transform: translate(var(--popover-x), var(--popover-y)) scale(var(--motion-scale));
+  }
+}
+
+@keyframes popover-out {
+  to {
+    opacity: 0;
+    transform: scale(var(--motion-scale));
+  }
+}
+
+@layer base {
+  * {
+    @apply border-border outline-ring/50;
+  }
+
+  /* Keep centred layouts from shifting sideways when a page gains or loses its scrollbar. */
+  html {
+    scrollbar-gutter: stable;
+  }
+
+  h1,
+  h2,
+  h3 {
+    text-wrap: balance;
+  }
+
+  p {
+    text-wrap: pretty;
+  }
+
+  body {
+    @apply bg-background text-foreground selection:bg-primary selection:text-primary-foreground antialiased;
+    font-feature-settings:
+      'rlig' 1,
+      'calt' 1;
+  }
+}
+
+/* Dashboard grid (react-grid-layout): drop preview in the brand colour, not the library's red. */
+.react-grid-item.react-grid-placeholder {
+  background: var(--primary);
+  opacity: 0.15;
+  border-radius: var(--radius-lg, 0.5rem);
+}
+
+/* Widgets make way for a dragged one with a soft ease-out rather than the library's linear ease. */
+.react-grid-item.cssTransforms {
+  transition-duration: 220ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+.react-grid-item.react-grid-placeholder {
+  transition-duration: 160ms;
+  transition-timing-function: cubic-bezier(0.22, 1, 0.36, 1);
+}
+
+/* The widget being dragged or resized lifts above the others and follows the pointer exactly. */
+.react-grid-item.react-draggable-dragging,
+.react-grid-item.resizing {
+  z-index: 3;
+  will-change: transform;
+}
+
+.react-grid-item.react-draggable-dragging > *,
+.react-grid-item.resizing > * {
+  box-shadow: var(--shadow-lg, 0 10px 24px -8px rgb(0 0 0 / 0.25));
+}
+
+.react-grid-item.react-draggable-dragging > * {
+  cursor: grabbing;
+}
+
+@media (prefers-reduced-motion: reduce) {
+  .react-grid-item,
+  .react-grid-item.cssTransforms,
+  .react-grid-item.react-grid-placeholder {
+    transition: none;
+  }
+}
+
+/*
+ * Foldables spanned across a hinge: keep dialogs inside the first screen instead of
+ * letting the fold cut through them. Ignored where viewport segments aren't supported.
+ */
+@media (horizontal-viewport-segments: 2) {
+  [data-slot='dialog-content'] {
+    left: calc(env(viewport-segment-width 0 0) / 2);
+    max-width: calc(env(viewport-segment-width 0 0) - 2rem);
+  }
+}

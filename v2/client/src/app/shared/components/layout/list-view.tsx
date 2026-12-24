@@ -1,0 +1,80 @@
+import type * as React from 'react';
+
+import { SearchInput } from '@/app/shared/components/forms/search-input';
+import { EmptySearchResult } from '@/app/shared/components/states/empty-state';
+import { Spinner } from '@/app/shared/components/ui/spinner';
+import { cn } from '@/app/shared/utils/cn';
+
+type ListViewProps = {
+  /** Search box in the filter bar. Omit to hide it. */
+  search?: { value: string; onChange: (value: string) => void; placeholder?: string };
+  /** Extra filter controls shown next to search. */
+  filters?: React.ReactNode;
+  /** Shown in the footer, e.g. { shown: 8, total: 20 } → "8 of 20". */
+  count?: { shown: number; total: number };
+  /** Visual indicator that a background refetch is happening without replacing content */
+  isRefetching?: boolean;
+  children: React.ReactNode;
+  className?: string;
+};
+
+/**
+ * List panel: filter bar, rows, and a count footer on one surface.
+ * Put a <ListTable>, a <ListMessage> or any custom rows inside.
+ */
+export function ListView({ search, filters, count, isRefetching, children, className }: ListViewProps) {
+  return (
+    <section className={cn('surface relative overflow-hidden', className)}>
+      {(search || filters || isRefetching) && (
+        <div className="flex flex-wrap items-center justify-between gap-3 p-3 pb-1">
+          <div className="flex flex-wrap items-center gap-2">
+            {search && (
+              <SearchInput
+                size="compact"
+                containerClassName="w-full flex-none sm:w-64"
+                value={search.value}
+                onChange={(event) => search.onChange(event.target.value)}
+                onClear={() => search.onChange('')}
+                placeholder={search.placeholder ?? 'Search…'}
+                aria-label={search.placeholder ?? 'Search'}
+                className="bg-card/80 border-transparent shadow-none"
+              />
+            )}
+            {filters}
+          </div>
+          {isRefetching && (
+            <div className="text-muted-foreground flex items-center gap-1.5 px-2 text-xs">
+              <Spinner className="size-3 animate-spin" />
+              <span>Updating…</span>
+            </div>
+          )}
+        </div>
+      )}
+      {children}
+      {count && count.total > 0 && (
+        <footer className="text-muted-foreground flex items-center justify-between px-5 pt-1 pb-4 text-xs">
+          <span>
+            {count.shown === count.total
+              ? `${count.total} ${count.total === 1 ? 'item' : 'items'}`
+              : `${count.shown} of ${count.total}`}
+          </span>
+          {isRefetching && <span className="text-[11px] opacity-75">Updating</span>}
+        </footer>
+      )}
+    </section>
+  );
+}
+
+/** Centered message inside a list: loading, empty, error or "no match". */
+export function ListMessage({ children, className }: { children: React.ReactNode; className?: string }) {
+  return <div className={cn('flex min-h-60 items-center justify-center p-8', className)}>{children}</div>;
+}
+
+/** Ready-made "no results for search" message. */
+export function ListNoMatch({ query, onClear }: { query: string; onClear: () => void }) {
+  return (
+    <ListMessage>
+      <EmptySearchResult query={query} onClear={onClear} />
+    </ListMessage>
+  );
+}
