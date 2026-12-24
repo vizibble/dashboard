@@ -7,9 +7,13 @@ import { ImageUpload } from '@/app/shared/components/media/image-upload';
 import { Button } from '@/app/shared/components/ui/button';
 import { routes } from '@vizibble/shared/routes';
 
+async function removeProfilePhoto() {
+  await unwrap(authClient.updateUser({ image: null }), "Couldn't remove your profile photo.");
+}
+
 /** Who is signed in, their photo, and signing out. */
 export function ProfileSection() {
-  const { data: session } = authClient.useSession();
+  const { data: session, refetch } = authClient.useSession();
 
   const { signOut, isSigningOut } = useSignOut();
 
@@ -36,12 +40,9 @@ export function ProfileSection() {
           description="JPEG, PNG or WebP"
           imageUrl={session?.user.image ?? null}
           uploadPath={routes.media.avatar}
-          aspect={1}
-          onUploaded={({ url }) =>
-            unwrap(authClient.updateUser({ image: url }), "Couldn't update your profile photo.").then(
-              () => undefined,
-            )
-          }
+          variant="avatar"
+          onUploaded={() => refetch()}
+          onRemove={removeProfilePhoto}
         />
       </FormSection>
     </FormView>

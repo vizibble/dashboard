@@ -1,10 +1,12 @@
 import { ImageIcon, UploadSimpleIcon } from '@phosphor-icons/react';
 import { useEffect, useRef, useState } from 'react';
 
+import { ConfirmDialog } from '@/app/shared/components/feedback/confirm-dialog';
 import { ImageCropDialog } from '@/app/shared/components/media/image-crop-dialog';
 import { Button } from '@/app/shared/components/ui/button';
 import { api } from '@/app/shared/utils/api/api-request';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
+import { cn } from '@/app/shared/utils/cn';
 import type { UploadedImage } from '@vizibble/shared/media';
 import { uploadedImageSchema } from '@vizibble/shared/media';
 
@@ -13,9 +15,10 @@ type ImageUploadProps = {
   description: string;
   imageUrl: string | null;
   uploadPath: string;
-  aspect: number;
+  variant: 'avatar' | 'logo';
   disabled?: boolean;
   onUploaded?: (image: UploadedImage) => Promise<void> | void;
+  onRemove: () => Promise<void>;
 };
 
 const MAX_FILE_SIZE = 8 * 1024 * 1024;
@@ -28,9 +31,10 @@ export function ImageUpload({
   description,
   imageUrl,
   uploadPath,
-  aspect,
+  variant,
   disabled = false,
   onUploaded,
+  onRemove,
 }: ImageUploadProps) {
   const fileInput = useRef<HTMLInputElement>(null);
 
@@ -39,6 +43,28 @@ export function ImageUpload({
   const [error, setError] = useState<string | null>(null);
 
   const [isUploading, setIsUploading] = useState(false);
+
+  const [isDragging, setIsDragging] = useState(false);
+
+  const [confirmingRemove, setConfirmingRemove] = useState(false);
+
+  const [isRemoving, setIsRemoving] = useState(false);
+
+  const shape = variant === 'avatar' ? 'rounded-full' : 'rounded-lg';
+
+  const remove = async () => {
+    setIsRemoving(true);
+    setError(null);
+
+    try {
+      await onRemove();
+    } catch (cause) {
+      setError(getErrorMessage(cause, "Couldn't remove this image. Try again."));
+    } finally {
+      setIsRemoving(false);
+      setConfirmingRemove(false);
+    }
+  };
 
   useEffect(() => {
     if (!source) {
@@ -79,61 +105,100 @@ export function ImageUpload({
 
       await onUploaded?.(uploaded);
       setSource(null);
-
-      return true;
-    } catch (cause) {
-      setError(getErrorMessage(cause, "Couldn't upload this image. Try again."));
-
-      return false;
     } finally {
       setIsUploading(false);
     }
   };
 
+  // The dialogs sit outside the drop area, or a file dropped on them would reach it.
   return (
-    <div className="flex items-center gap-4">
-      {imageUrl ? (
-        <img src={imageUrl} alt="" className="bg-muted size-16 shrink-0 rounded-lg border object-cover" />
-      ) : (
-        <span className="bg-muted text-muted-foreground flex size-16 shrink-0 items-center justify-center rounded-lg border">
-          <ImageIcon aria-hidden="true" className="size-6" />
-        </span>
-      )}
-      <div className="flex min-w-0 flex-col items-start gap-1">
-        <Button
-          type="button"
-          variant="outline"
-          size="sm"
-          disabled={disabled}
-          onClick={() => fileInput.current?.click()}
-        >
-          <UploadSimpleIcon aria-hidden="true" />
-          {imageUrl ? 'Change image' : `Upload ${label.toLowerCase()}`}
-        </Button>
-        <p className="text-muted-foreground text-xs">{description}</p>
-        <input
-          ref={fileInput}
-          type="file"
-          accept={ACCEPTED_TYPES.join(',')}
-          className="sr-only"
-          disabled={disabled}
-          aria-label={`Choose ${label.toLowerCase()}`}
-          onChange={(event) => {
-            selectImage(event.currentTarget.files?.[0]);
-            event.currentTarget.value = '';
-          }}
-        />
+    <>
+      <div
+        className={cn(
+          'flex flex-wrap items-center gap-4 rounded-xl outline-2 outline-offset-4 outline-transparent outline-dashed',
+          isDragging && 'outline-primary',
+        )}
+        onDragOver={(event) => {
+          event.preventDefault();
+          setIsDragging(!disabled);
+        }}
+        onDragLeave={(event) => {
+          if (!event.currentTarget.contains(event.relatedTarget as Node | null)) {
+            setIsDragging(false);
+          }
+        }}
+        onDrop={(event) => {
+          event.preventDefault();
+          setIsDragging(false);
+          if (!disabled) {
+            selectImage(event.dataTransfer.files[0]);
+          }
+        }}
+      >
+        {imageUrl ? (
+          <img
+            src={imageUrl}
+            alt={`Current ${label.toLowerCase()}`}
+            className={cn(
+              'bg-muted size-20 shrink-0 border',
+              shape,
+              variant === 'logo' ? 'object-contain' : 'object-cover',
+            )}
+          />
+        ) : (
+          <span
+            className={cn(
+              'bg-muted text-muted-foreground flex size-20 shrink-0 items-center justify-center border',
+              shape,
+            )}
+          >
+            <ImageIcon aria-hidden="true" className="size-6" />
+          </span>
+        )}
+        <div className="flex min-w-0 flex-col items-start gap-1">
+          <div className="flex flex-wrap gap-2">
+            <Button
+              type="button"
+              variant="outline"
+              size="sm"
+              disabled={disabled}
+              onClick={() => fileInput.current?.click()}
+            >
+              <UploadSimpleIcon aria-hidden="true" />
+              {imageUrl ? 'Change image' : `Upload ${label.toLowerCase()}`}
+            </Button>
+            {imageUrl && !disabled && (
+              <Button type="button" variant="ghost" size="sm" onClick={() => setConfirmingRemove(true)}>
+                Remove
+              </Button>
+            )}
+          </div>
+          <p className="text-muted-foreground text-xs">{description}</p>
+          {error && (
+            <p role="alert" className="text-destructive text-sm">
+              {error}
+            </p>
+          )}
+          <input
+            ref={fileInput}
+            type="file"
+            accept={ACCEPTED_TYPES.join(',')}
+            className="sr-only"
+            tabIndex={-1}
+            disabled={disabled}
+            aria-label={`Choose ${label.toLowerCase()}`}
+            onChange={(event) => {
+              selectImage(event.currentTarget.files?.[0]);
+              event.currentTarget.value = '';
+            }}
+          />
+        </div>
       </div>
-      {error && (
-        <p role="alert" className="text-destructive text-sm">
-          {error}
-        </p>
-      )}
       <ImageCropDialog
         key={source}
         image={source}
         title={`Adjust ${label.toLowerCase()}`}
-        aspect={aspect}
+        variant={variant}
         isUploading={isUploading}
         onOpenChange={(open) => {
           if (!open && !isUploading) {
@@ -142,6 +207,16 @@ export function ImageUpload({
         }}
         onCrop={uploadCrop}
       />
-    </div>
+      <ConfirmDialog
+        open={confirmingRemove}
+        onClose={() => setConfirmingRemove(false)}
+        onConfirm={() => void remove()}
+        title={`Remove ${label.toLowerCase()}?`}
+        description="The image is deleted."
+        confirmLabel="Remove"
+        destructive
+        isPending={isRemoving}
+      />
+    </>
   );
 }

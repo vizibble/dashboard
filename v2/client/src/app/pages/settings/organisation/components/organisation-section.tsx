@@ -1,7 +1,6 @@
-import { useState } from 'react';
-
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { usePermissions } from '@/app/pages/(organisation)/shared/hooks/use-permission';
+import { useLogoMutations } from '@/app/pages/settings/shared/hooks/use-settings-mutations';
 import { useFetchSettings } from '@/app/pages/settings/shared/hooks/use-settings-queries';
 import { FormSection, FormView } from '@/app/shared/components/layout/form-view';
 import { ImageUpload } from '@/app/shared/components/media/image-upload';
@@ -51,8 +50,8 @@ type LogoUploadProps = {
 };
 
 /** The logo is shared by report and alert emails. */
-function LogoUpload({ organisationId, logo: initialLogo, canEdit }: LogoUploadProps) {
-  const [logo, setLogo] = useState(initialLogo);
+function LogoUpload({ organisationId, logo, canEdit }: LogoUploadProps) {
+  const { reload, remove } = useLogoMutations(organisationId);
 
   return (
     <ImageUpload
@@ -62,9 +61,10 @@ function LogoUpload({ organisationId, logo: initialLogo, canEdit }: LogoUploadPr
       }
       imageUrl={logo}
       uploadPath={buildPath(routes.media.organisationLogo, { organisationId })}
-      aspect={1}
+      variant="logo"
       disabled={!canEdit}
-      onUploaded={({ url }) => setLogo(url)}
+      onUploaded={reload}
+      onRemove={remove}
     />
   );
 }

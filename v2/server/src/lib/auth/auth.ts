@@ -16,6 +16,7 @@ import {
   sendResetPasswordEmail,
   sendVerificationEmail,
 } from '@/lib/email/email';
+import { removeUnusedAvatar, removeUnusedLogo } from '@/lib/media/image-cleanup';
 import { updateSettingsQuery } from '@/models/organisation.models';
 import { timezoneSchema } from '@vizibble/shared/organisation';
 import { ac, roles } from '@vizibble/shared/permissions';
@@ -84,6 +85,22 @@ export const auth = betterAuth({
     provider: 'pg',
     schema: databaseSchema,
   }),
+
+  // A replaced or removed profile photo is deleted from storage.
+  databaseHooks: {
+    user: {
+      update: {
+        after: async (user, ctx) => {
+          // The session was read before this update, so it still holds the previous photo.
+          const previous = ctx?.context.session?.user;
+
+          if (previous?.id === user.id && previous.image !== user.image) {
+            await removeUnusedAvatar(previous.image);
+          }
+        },
+      },
+    },
+  },
 
   // Email and password authentication
   emailAndPassword: {
@@ -190,6 +207,9 @@ export const auth = betterAuth({
       cancelPendingInvitationsOnReInvite: true,
       sendInvitationEmail,
       organizationHooks: {
+        afterDeleteOrganization: async ({ organization }) => {
+          await removeUnusedLogo(organization.logo);
+        },
         // Setup sends the creator's timezone in metadata; it becomes the organisation's setting.
         afterCreateOrganization: async ({ organization }) => {
           const timezone = timezoneFromMetadata(organization.metadata);

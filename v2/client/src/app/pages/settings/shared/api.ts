@@ -14,3 +14,7 @@ export function getSettings(organisationId: string, signal?: AbortSignal) {
 export function updateSettings(organisationId: string, values: UpdateOrganisationSettingsInput) {
   return api.patch(buildPath(routes.settings.item, { organisationId }), values, organisationSettingsSchema);
 }
+
+export function removeLogo(organisationId: string) {
+  return api.delete(buildPath(routes.media.organisationLogo, { organisationId }));
+}

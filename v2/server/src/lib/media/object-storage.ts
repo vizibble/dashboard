@@ -6,6 +6,7 @@ import sharp from 'sharp';
 
 import { env } from '@/lib/config/env';
 import { ApiError } from '@/lib/core/http';
+import { logger } from '@/lib/core/logger';
 
 const MAX_IMAGE_PIXELS = 40_000_000;
 
@@ -109,9 +110,12 @@ export async function uploadImage(
     throw new ApiError(400, 'The image could not be decoded.');
   }
 
+  const size = prefix === 'report-images' ? 1600 : 512;
+
   const resized = sharp(buffer, { limitInputPixels: MAX_IMAGE_PIXELS, animated: false })
     .rotate()
-    .resize(1600, 1600, { fit: 'inside', withoutEnlargement: true });
+    // Avatars and logos are shown small; only report images need to be wide.
+    .resize(size, size, { fit: 'inside', withoutEnlargement: true });
 
   let webp: Buffer;
 
@@ -172,4 +176,40 @@ export async function uploadImage(
     url: publicObjectUrl(config.publicUrl, `${key}.webp`),
     emailUrl: publicObjectUrl(config.publicUrl, `${key}.jpg`),
   };
+}
+
+type ImagePrefix = 'avatars' | 'organisation-logos';
+
+/**
+ * Removes both variants of an image we stored under `prefix`. Any other URL (a Google profile photo,
+ * another folder) is ignored. Never throws: a leftover file must not fail the change that replaced it.
+ */
+export async function deleteImage(url: string, prefix: ImagePrefix) {
+  try {
+    const config = env.IMAGE_STORAGE_DRIVER === 'r2' ? storageConfig() : undefined;
+
+    const base = config?.publicUrl ?? `${env.BETTER_AUTH_URL.replace(/\/+$/, '')}/uploads`;
+
+    const folder = `${base}/${prefix}/`;
+
+    const name = url.startsWith(folder) ? url.slice(folder.length) : '';
+
+    const id = /^([0-9a-f-]{36})\.webp$/.exec(name)?.[1];
+
+    if (!id) {
+      return;
+    }
+
+    const keys = [`${prefix}/${id}.webp`, `${prefix}/${id}.jpg`];
+
+    await Promise.all(
+      keys.map((key) =>
+        config
+          ? s3Client(config).send(new DeleteObjectCommand({ Bucket: config.bucket, Key: key }))
+          : unlink(join(LOCAL_IMAGE_STORAGE_DIR, key)),
+      ),
+    );
+  } catch (error) {
+    logger.warn('Could not delete an old image', { url, error });
+  }
 }

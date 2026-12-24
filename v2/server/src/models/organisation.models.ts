@@ -120,14 +120,44 @@ export async function findOrganisationBrandingQuery(organisationId: string) {
   };
 }
 
-export async function updateOrganisationLogoQuery(organisationId: string, logo: string, emailLogo: string) {
-  const [row] = await db
-    .update(organization)
-    .set({ logo, emailLogo })
-    .where(eq(organization.id, organisationId))
-    .returning({ id: organization.id });
+export async function isAvatarInUseQuery(url: string) {
+  const [row] = await db.select({ id: user.id }).from(user).where(eq(user.image, url)).limit(1);
 
-  return row;
+  return Boolean(row);
+}
+
+export async function isLogoInUseQuery(url: string) {
+  const [row] = await db
+    .select({ id: organization.id })
+    .from(organization)
+    .where(eq(organization.logo, url))
+    .limit(1);
+
+  return Boolean(row);
+}
+
+/**
+ * Saves the new logo and returns the one it replaced, or undefined if there is no such organisation.
+ * The row is locked so that two uploads at once each see the other's file and neither is left behind.
+ */
+export async function replaceOrganisationLogoQuery(
+  organisationId: string,
+  logo: string | null,
+  emailLogo: string | null,
+) {
+  return db.transaction(async (tx) => {
+    const [previous] = await tx
+      .select({ logo: organization.logo })
+      .from(organization)
+      .where(eq(organization.id, organisationId))
+      .for('update');
+
+    if (previous) {
+      await tx.update(organization).set({ logo, emailLogo }).where(eq(organization.id, organisationId));
+    }
+
+    return previous;
+  });
 }
 
 export async function findUserEmailQuery(userId: string) {
