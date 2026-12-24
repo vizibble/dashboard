@@ -5,7 +5,7 @@ This guide deploys the **v2 application** to one Ubuntu EC2 server with Docker C
 The commands below assume:
 
 - The GitHub repository is cloned to `/opt/vizibble`.
-- The production branch is `version2`.
+- The production branch is `main`.
 - The app files are under `/opt/vizibble/v2`.
 - The EC2 login user is `ubuntu`.
 
@@ -87,7 +87,7 @@ echo '/swapfile none swap sw 0 0' | sudo tee -a /etc/fstab
 ```bash
 sudo mkdir -p /opt/vizibble
 sudo chown ubuntu:ubuntu /opt/vizibble
-git clone --branch version2 YOUR_REPOSITORY_URL /opt/vizibble
+git clone --branch main YOUR_REPOSITORY_URL /opt/vizibble
 cd /opt/vizibble/v2/infra
 cp .env.example .env
 chmod 600 .env
@@ -188,7 +188,7 @@ The deployment uses Docker Compose directly. Updating containers can briefly int
 
 ```bash
 cd /opt/vizibble
-git pull --ff-only origin version2
+git pull --ff-only origin main
 cd /opt/vizibble/v2/infra
 sudo docker compose up -d --build --remove-orphans
 sudo docker image prune -f
@@ -220,7 +220,7 @@ Run this from `/opt/vizibble/v2/infra`. Protect backup files as sensitive data, 
 
 ## Automatic deployment with GitHub Actions
 
-The [CI/CD workflow](../../.github/workflows/ci-cd.yml) lints and typechecks every push to `version2` that touches `v2/`, then connects to the server over SSH and runs the update from step 6.
+The [CI/CD workflow](../../.github/workflows/ci-cd.yml) lints and typechecks every push to `main` that touches `v2/`, then connects to the server over SSH and runs the update from step 6.
 
 Complete steps 1 to 4 first, then add two repository secrets under **Settings > Secrets and variables > Actions**:
 

@@ -2,10 +2,10 @@ name: CI/CD Pipeline
 
 on:
   push:
-    branches: [version2]
+    branches: [main]
     paths: ["v2/**", ".github/workflows/ci-cd.yml"]
   pull_request:
-    branches: [version2]
+    branches: [main]
     paths: ["v2/**", ".github/workflows/ci-cd.yml"]
 
 permissions:
@@ -46,7 +46,7 @@ jobs:
     name: Deploy to Production (Lightsail)
     runs-on: ubuntu-latest
     needs: test-and-lint
-    if: github.ref == 'refs/heads/version2' && github.event_name != 'pull_request'
+    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
 
     steps:
       - name: Deploy via SSH
@@ -59,7 +59,7 @@ jobs:
           script: |
             set -e
             cd /opt/vizibble
-            git pull --ff-only origin version2
+            git pull --ff-only origin main
             cd v2/infra
             sudo docker compose up -d --build --remove-orphans --wait web api worker
             sudo docker image prune -f
