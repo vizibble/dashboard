@@ -20,7 +20,7 @@ export function OrganisationPicker({ open, onClose }: { open: boolean; onClose: 
               accessibilityRole="button"
               accessibilityState={{ selected: active }}
               className={`min-h-[52px] flex-row items-center gap-3 rounded-2xl px-4 ${
-                active ? 'bg-brand-100 dark:bg-slate-800' : 'bg-mist/60 active:bg-mist dark:bg-slate-950'
+                active ? 'bg-brand-100' : 'bg-mist/60 active:bg-mist'
               }`}
               onPress={() => {
                 selectOrganisation(item.id);
@@ -29,9 +29,7 @@ export function OrganisationPicker({ open, onClose }: { open: boolean; onClose: 
             >
               <Icon color={active ? colors.brandDark : colors.muted} name="building" size={18} />
               <Text
-                className={`flex-1 text-base font-semibold ${
-                  active ? 'text-brand-700 dark:text-brand-200' : 'text-ink dark:text-slate-100'
-                }`}
+                className={`flex-1 text-base font-semibold ${active ? 'text-brand-700' : 'text-ink'}`}
                 numberOfLines={1}
               >
                 {item.name}

@@ -1,14 +1,8 @@
-import { type AlertLimitOperator, describeAlertCondition, deviceStateMetric } from '@vizibble/shared/alerts';
+import type { AlertLimitOperator } from '@vizibble/shared/alerts';
 
-import type { AlertCalculation, AlertFrequency, AlertSummary } from '@/app/pages/alerts/shared/types';
+export { alertCondition } from '@vizibble/shared/alerts';
 
-/** "Average temperature is above 80", from what the alert list knows. */
-export function alertCondition(alert: AlertSummary) {
-  return describeAlertCondition(
-    alert,
-    deviceStateMetric(alert.metric_key) ?? { label: alert.metric_key, unit: null },
-  );
-}
+import type { AlertCalculation, AlertFrequency } from '@/app/pages/alerts/shared/types';
 
 export const FREQUENCY_LABELS: Record<AlertFrequency, string> = {
   instant: 'Instant',

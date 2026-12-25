@@ -1,42 +1,42 @@
 import { useQuery } from '@tanstack/react-query';
 import { useLocalSearchParams } from 'expo-router';
-import { useMemo } from 'react';
-import { RefreshControl, ScrollView, Text, View } from 'react-native';
+import { useMemo, useState } from 'react';
+import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { buildWidgetQuery, type AnalyticsBatchInput, type AnalyticsResult } from '@vizibble/shared/analytics';
 import {
-  buildWidgetQuery,
-  type AnalyticsBatchInput,
-  type AnalyticsResult,
-} from '@vizibble/shared/analytics';
-import type { Widget, WidgetType } from '@vizibble/shared/dashboards';
+  shiftTimeRanges,
+  timeRanges,
+  type TimeRange,
+  type Widget,
+  type WidgetType,
+} from '@vizibble/shared/dashboards';
+import { activeThreshold, formatValue, formatValueParts, TIME_RANGE_LABELS } from '@vizibble/shared/format';
 
 import { Card } from '@/shared/components/ui/card';
-import { Icon } from '@/shared/components/ui/icon';
+import { LineChart } from '@/shared/components/ui/line-chart';
 import { BackButton } from '@/shared/components/ui/screen-header';
 import { EmptyState, LoadingState } from '@/shared/components/ui/state-view';
 import { useOrganisation } from '@/shared/context/organisation-context';
-import { timeAgo, timeRangeLabel } from '@/shared/utils/format';
+import { timeAgo } from '@/shared/utils/format';
 import { colors } from '@/shared/utils/theme';
 import { fetchDashboardAnalytics } from '../shared/api';
 import { useDashboard } from '../shared/hooks/use-dashboard-queries';
 
-/** Widgets that show one value and fit two to a row. */
-const COMPACT_TYPES: ReadonlySet<WidgetType> = new Set([
-  'kpi',
-  'stat',
-  'gauge',
-  'radial',
-  'thermometer',
-  'level',
-  'battery',
-  'linear',
-  'compass',
-  'indicator',
-  'state',
-]);
+/** Ranges the phone only offers when the dashboard was saved with one. */
+const HIDDEN_RANGES: ReadonlySet<TimeRange> = new Set(['custom', ...shiftTimeRanges]);
 
-const CHART_TYPES: ReadonlySet<WidgetType> = new Set(['line', 'area', 'bar']);
+/** Widgets that show one value and fit two to a row. */
+const COMPACT_TYPES: ReadonlySet<WidgetType> = new Set(['kpi', 'gauge', 'state']);
+
+const CHART_TYPES: ReadonlySet<WidgetType> = new Set(['line', 'bar']);
+
+/** Widgets that list one row per item; a single headline number would mislead. */
+const LIST_TYPES: ReadonlySet<WidgetType> = new Set(['donut', 'table']);
+
+/** Widgets the phone can't draw yet. */
+const WEB_ONLY_TYPES: ReadonlySet<WidgetType> = new Set(['status', 'activity', 'oee', 'losses', 'breakdown']);
 
 export function DashboardDetailPage() {
   const { dashboardId } = useLocalSearchParams<{ dashboardId: string }>();
@@ -49,12 +49,16 @@ export function DashboardDetailPage() {
 
   const dashboard = dashboardQuery.data;
 
+  const [pickedRange, setPickedRange] = useState<TimeRange>();
+
+  const timeRange = pickedRange ?? dashboard?.time_range;
+
   const analyticsInput = useMemo<AnalyticsBatchInput | undefined>(() => {
-    if (!dashboard) {
+    if (!dashboard || !timeRange) {
       return undefined;
     }
     const filters = {
-      timeRange: dashboard.time_range,
+      timeRange,
       timeFrom: dashboard.time_from?.toISOString() ?? null,
       timeTo: dashboard.time_to?.toISOString() ?? null,
     };
@@ -74,7 +78,7 @@ export function DashboardDetailPage() {
     );
 
     return queries.length > 0 ? { queries } : undefined;
-  }, [dashboard]);
+  }, [dashboard, timeRange]);
 
   const analyticsQuery = useQuery({
     queryKey: ['dashboard-analytics', organisation?.id, dashboardId, analyticsInput],
@@ -95,7 +99,7 @@ export function DashboardDetailPage() {
 
   return (
     <ScrollView
-      className="flex-1 bg-mist dark:bg-slate-950"
+      className="flex-1 bg-mist"
       contentContainerStyle={{
         paddingHorizontal: 16,
         paddingTop: insets.top + 12,
@@ -113,30 +117,37 @@ export function DashboardDetailPage() {
       <View className="mb-5 gap-4 px-1">
         <BackButton />
         <View className="gap-2">
-          <Text className="text-3xl font-bold tracking-tight text-ink dark:text-slate-100">
-            {dashboard?.name ?? 'Dashboard'}
-          </Text>
+          <Text className="text-3xl font-bold tracking-tight text-ink">{dashboard?.name ?? 'Dashboard'}</Text>
           {dashboard?.description ? (
-            <Text className="text-sm leading-5 text-slate-500 dark:text-slate-400">
-              {dashboard.description}
+            <Text className="text-sm leading-5 text-slate-500">{dashboard.description}</Text>
+          ) : null}
+          {analyticsQuery.dataUpdatedAt ? (
+            <Text className="text-xs text-slate-500">
+              Updated {timeAgo(new Date(analyticsQuery.dataUpdatedAt)).toLowerCase()}
             </Text>
           ) : null}
-          {dashboard ? (
-            <View className="flex-row flex-wrap items-center gap-2">
-              <View className="flex-row items-center gap-1.5 rounded-full bg-white px-3 py-1.5 dark:bg-slate-900">
-                <Icon color={colors.brand} name="clock" size={12} />
-                <Text className="text-xs font-semibold text-slate-700 dark:text-slate-200">
-                  {timeRangeLabel(dashboard.time_range)}
-                </Text>
-              </View>
-              {analyticsQuery.dataUpdatedAt ? (
-                <Text className="text-xs text-slate-400">
-                  Updated {timeAgo(new Date(analyticsQuery.dataUpdatedAt)).toLowerCase()}
-                </Text>
-              ) : null}
-            </View>
-          ) : null}
         </View>
+        {dashboard && timeRange ? (
+          <ScrollView contentContainerClassName="gap-2" horizontal showsHorizontalScrollIndicator={false}>
+            {timeRanges
+              .filter((range) => range === dashboard.time_range || !HIDDEN_RANGES.has(range))
+              .map((range) => (
+                <Pressable
+                  key={range}
+                  accessibilityRole="button"
+                  accessibilityState={{ selected: range === timeRange }}
+                  className={`min-h-[40px] justify-center rounded-full px-4 ${range === timeRange ? 'bg-ink' : 'bg-white'}`}
+                  onPress={() => setPickedRange(range)}
+                >
+                  <Text
+                    className={`text-xs font-semibold ${range === timeRange ? 'text-white' : 'text-slate-700'}`}
+                  >
+                    {TIME_RANGE_LABELS[range]}
+                  </Text>
+                </Pressable>
+              ))}
+          </ScrollView>
+        ) : null}
       </View>
 
       {dashboardQuery.isPending ? (
@@ -177,18 +188,18 @@ function WidgetCard({
 
   const points = (primary?.series[0]?.points ?? []).filter((point) => typeof point.value === 'number');
 
-  const latest = values.find((item) => item.value !== null)?.value ?? points.at(-1)?.value ?? null;
+  const latest =
+    values.find((item) => item.value !== null)?.value ?? primary?.series[0]?.points.at(-1)?.value ?? null;
 
-  const unit = widget.show_unit
-    ? (primary?.metric?.symbol ?? primary?.metric?.unit ?? '')
-    : '';
+  const metric = primary?.metric ?? null;
 
   const compact = COMPACT_TYPES.has(widget.type);
 
-  const threshold =
-    typeof latest === 'number'
-      ? [...widget.thresholds].sort((a, b) => b.value - a.value).find((item) => latest >= item.value)
-      : undefined;
+  const headline = !(LIST_TYPES.has(widget.type) && values.length > 1);
+
+  const { text, unit } = formatValueParts(latest, metric, widget);
+
+  const threshold = typeof latest === 'number' ? activeThreshold(latest, widget.thresholds) : null;
 
   const rangePercent =
     typeof latest === 'number' &&
@@ -203,40 +214,39 @@ function WidgetCard({
 
   return (
     <Card className="min-h-[124px] gap-2 p-4">
-      <Text
-        className="text-sm font-semibold text-slate-500 dark:text-slate-400"
-        numberOfLines={compact ? 2 : 1}
-      >
+      <Text className="text-sm font-semibold text-slate-500" numberOfLines={compact ? 2 : 1}>
         {widget.title}
       </Text>
-      {loading ? (
-        <View className="mt-2 h-9 w-2/3 rounded-xl bg-mist dark:bg-slate-800" />
+      {WEB_ONLY_TYPES.has(widget.type) ? (
+        <Text className="text-sm text-slate-500">Open on the web to view this.</Text>
+      ) : loading ? (
+        <View className="mt-2 h-9 w-2/3 rounded-xl bg-mist" />
       ) : primary?.error ? (
-        <Text className="text-sm text-rose-600 dark:text-rose-400">{primary.error}</Text>
+        <Text className="text-sm text-rose-600">{primary.error}</Text>
       ) : (
         <>
-          <View className="flex-row items-baseline gap-1">
-            <Text
-              accessibilityLiveRegion="polite"
-              className={`font-light text-ink dark:text-slate-100 ${compact ? 'text-3xl' : 'text-4xl'}`}
-              numberOfLines={1}
-              style={
-                threshold ? { color: threshold.color } : widget.color ? { color: widget.color } : undefined
-              }
-            >
-              {formatValue(latest, widget)}
-            </Text>
-            {unit && typeof latest === 'number' ? (
-              <Text className="text-base text-slate-400">{unit}</Text>
-            ) : null}
-          </View>
+          {headline ? (
+            <View className="flex-row items-baseline gap-1">
+              <Text
+                accessibilityLiveRegion="polite"
+                className={`font-light text-ink ${compact ? 'text-3xl' : 'text-4xl'}`}
+                numberOfLines={1}
+                style={
+                  threshold ? { color: threshold.color } : widget.color ? { color: widget.color } : undefined
+                }
+              >
+                {text}
+              </Text>
+              {unit ? <Text className="text-base text-slate-400">{unit}</Text> : null}
+            </View>
+          ) : null}
           {threshold?.label ? (
             <Text className="text-xs font-semibold" style={{ color: threshold.color }}>
               {threshold.label}
             </Text>
           ) : null}
           {rangePercent !== null ? (
-            <View className="mt-1 h-1.5 overflow-hidden rounded-full bg-mist dark:bg-slate-800">
+            <View className="mt-1 h-1.5 overflow-hidden rounded-full bg-mist">
               <View
                 className="h-full rounded-full"
                 style={{
@@ -247,21 +257,21 @@ function WidgetCard({
             </View>
           ) : null}
           {CHART_TYPES.has(widget.type) && points.length > 1 ? (
-            <Sparkline
+            <LineChart
               color={widget.color ?? colors.brand}
-              values={points.map((point) => point.value as number)}
+              format={(value) => formatValue(value, metric, widget)}
+              points={points.map((point) => ({ t: point.t, value: point.value as number }))}
             />
           ) : null}
           {!compact && values.length > 1 ? (
-            <View className="mt-1 gap-1.5 border-t border-line pt-3 dark:border-slate-800">
+            <View className="mt-1 gap-1.5 border-t border-line pt-3">
               {values.slice(0, 5).map((item, index) => (
                 <View key={item.device_id ?? index} className="flex-row justify-between gap-3">
-                  <Text className="flex-1 text-sm text-slate-500 dark:text-slate-400" numberOfLines={1}>
+                  <Text className="flex-1 text-sm text-slate-500" numberOfLines={1}>
                     {item.device_name ?? 'All devices'}
                   </Text>
-                  <Text className="text-sm font-semibold text-ink dark:text-slate-100">
-                    {formatValue(item.value, widget)}
-                    {unit && typeof item.value === 'number' ? ` ${unit}` : ''}
+                  <Text className="text-sm font-semibold text-ink">
+                    {formatValue(item.value, metric, widget)}
                   </Text>
                 </View>
               ))}
@@ -271,43 +281,4 @@ function WidgetCard({
       )}
     </Card>
   );
-}
-
-/** Small bar chart of the most recent points. */
-function Sparkline({ values, color }: { values: number[]; color: string }) {
-  const recent = values.slice(-40);
-
-  const min = Math.min(...recent);
-
-  const span = Math.max(...recent) - min || 1;
-
-  return (
-    <View accessibilityElementsHidden className="mt-2 h-14 flex-row items-end gap-[2px]">
-      {recent.map((value, index) => (
-        <View
-          key={index}
-          className="flex-1 rounded-sm"
-          style={{
-            backgroundColor: color,
-            height: `${12 + ((value - min) / span) * 88}%`,
-            opacity: index === recent.length - 1 ? 1 : 0.35,
-          }}
-        />
-      ))}
-    </View>
-  );
-}
-
-function formatValue(value: number | string | boolean | null | undefined, widget: Widget) {
-  if (value === null || value === undefined) {
-    return '—';
-  }
-  if (typeof value === 'boolean') {
-    return value ? (widget.true_label ?? 'On') : (widget.false_label ?? 'Off');
-  }
-  if (typeof value === 'number') {
-    return value.toLocaleString(undefined, { maximumFractionDigits: widget.decimals ?? 2 });
-  }
-
-  return value;
 }

@@ -86,6 +86,10 @@ export const routes = {
     metrics: '/analytics/:organisationId/metrics',
     devices: '/analytics/:organisationId/devices',
   },
+  /** The signed-in user's phones, for alert notifications. */
+  push: {
+    token: '/push-token',
+  },
   settings: {
     item: '/settings/:organisationId',
   },

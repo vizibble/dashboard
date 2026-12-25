@@ -266,3 +266,11 @@ export function describeAlertCondition(rule: DescribedRule, metric: { label: str
     ? `${subject} changes`
     : `${subject} ${OPERATOR_WORDS[rule.operator]} ${rule.threshold}${unit}`;
 }
+
+/** "Average temperature is above 80", from what an alert list knows. */
+export function alertCondition(alert: DescribedRule & Pick<AlertSummary, 'metric_key'>) {
+  return describeAlertCondition(
+    alert,
+    deviceStateMetric(alert.metric_key) ?? { label: alert.metric_key, unit: null },
+  );
+}

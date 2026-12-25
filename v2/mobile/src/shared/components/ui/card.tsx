@@ -5,5 +5,5 @@ type CardProps = ViewProps & {
 };
 
 export function Card({ className = '', ...props }: CardProps) {
-  return <View className={`rounded-3xl bg-white p-4 dark:bg-slate-900 ${className}`} {...props} />;
+  return <View className={`rounded-2xl bg-white p-4 ${className}`} {...props} />;
 }

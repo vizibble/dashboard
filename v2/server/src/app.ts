@@ -24,6 +24,7 @@ import { listsRouter } from '@/routes/lists.routes';
 import { locationsRouter } from '@/routes/locations.routes';
 import { mediaRouter } from '@/routes/media.routes';
 import { organisationRouter } from '@/routes/organisation.routes';
+import { pushRouter } from '@/routes/push.routes';
 import { reportsRouter } from '@/routes/reports.routes';
 import { telemetryRouter } from '@/routes/telemetry.routes';
 import { templatesRouter } from '@/routes/templates.routes';
@@ -152,6 +153,7 @@ apiV2Router.use(alertsRouter);
 apiV2Router.use(reportsRouter);
 apiV2Router.use(organisationRouter);
 apiV2Router.use(mediaRouter);
+apiV2Router.use(pushRouter);
 apiV2Router.use(telemetryRouter);
 apiV2Router.use(integrationsRouter);
 

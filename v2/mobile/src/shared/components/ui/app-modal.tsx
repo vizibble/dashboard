@@ -37,15 +37,10 @@ export function AppModal({
           onPress={close}
         />
         <Animated.View entering={motion.modalIn} style={{ width: '100%', maxWidth: 420 }}>
-          <View
-            accessibilityViewIsModal
-            className="gap-5 rounded-3xl bg-white p-6 shadow-2xl dark:bg-slate-900"
-          >
+          <View accessibilityViewIsModal className="gap-5 rounded-3xl bg-white p-6 shadow-2xl">
             <View className="gap-2">
-              <Text className="text-lg font-bold text-ink dark:text-slate-100">{title}</Text>
-              {description ? (
-                <Text className="text-sm leading-5 text-slate-600 dark:text-slate-300">{description}</Text>
-              ) : null}
+              <Text className="text-lg font-bold text-ink">{title}</Text>
+              {description ? <Text className="text-sm leading-5 text-slate-600">{description}</Text> : null}
             </View>
             {children}
           </View>

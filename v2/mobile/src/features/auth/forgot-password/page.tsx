@@ -33,7 +33,8 @@ export function ForgotPasswordPage() {
     try {
       const response = await authClient.requestPasswordReset({
         email: result.data,
-        redirectTo: `${process.env.EXPO_PUBLIC_API_URL}/reset-password`,
+        // The reset page lives on the web app.
+        redirectTo: `${process.env.EXPO_PUBLIC_WEB_URL}/reset-password`,
       });
 
       if (response.error) {
@@ -52,13 +53,11 @@ export function ForgotPasswordPage() {
   return (
     <KeyboardAvoidingView
       behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      className="flex-1 justify-center bg-mist px-5 dark:bg-slate-950"
+      className="flex-1 justify-center bg-mist px-5"
     >
-      <View className="w-full max-w-[420px] self-center rounded-3xl bg-white p-6 dark:bg-slate-900">
-        <Text className="text-2xl font-bold text-ink dark:text-slate-100">
-          {sent ? 'Check your email' : 'Reset password'}
-        </Text>
-        <Text className="mb-8 mt-2 text-base text-slate-500 dark:text-slate-400">
+      <View className="w-full max-w-[420px] self-center rounded-3xl bg-white p-6">
+        <Text className="text-2xl font-bold text-ink">{sent ? 'Check your email' : 'Reset password'}</Text>
+        <Text className="mb-8 mt-2 text-base text-slate-500">
           {sent
             ? 'If an account exists for this email, a password reset link is on its way.'
             : 'Enter your account email to receive a secure reset link.'}
@@ -83,7 +82,7 @@ export function ForgotPasswordPage() {
         ) : null}
         <Button
           className="mt-4"
-          label="Back to sign in"
+          label="Back to log in"
           onPress={() => router.replace('/login')}
           variant="secondary"
         />

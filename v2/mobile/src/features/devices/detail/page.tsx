@@ -2,6 +2,9 @@ import { useLocalSearchParams } from 'expo-router';
 import { RefreshControl, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import type { DeviceInput } from '@vizibble/shared/devices';
+import { connectivity, formatValue } from '@vizibble/shared/format';
+
 import { Card } from '@/shared/components/ui/card';
 import { Icon, type IconName } from '@/shared/components/ui/icon';
 import { BackButton } from '@/shared/components/ui/screen-header';
@@ -10,7 +13,7 @@ import { StatusPill } from '@/shared/components/ui/status-pill';
 import { useOrganisation } from '@/shared/context/organisation-context';
 import { timeAgo } from '@/shared/utils/format';
 import { colors } from '@/shared/utils/theme';
-import { connectivity, useDevice, useDeviceStatuses, useLocations } from '../shared/hooks';
+import { useDevice, useDeviceStatuses, useLocations } from '../shared/hooks';
 
 export function DeviceDetailPage() {
   const { deviceId } = useLocalSearchParams<{ deviceId: string }>();
@@ -40,7 +43,7 @@ export function DeviceDetailPage() {
 
   return (
     <ScrollView
-      className="flex-1 bg-mist dark:bg-slate-950"
+      className="flex-1 bg-mist"
       contentContainerStyle={{
         paddingHorizontal: 20,
         paddingTop: insets.top + 12,
@@ -65,34 +68,43 @@ export function DeviceDetailPage() {
       ) : (
         <View className="gap-4">
           <Card className="items-center gap-3 px-5 py-7">
-            <View className="size-16 items-center justify-center rounded-3xl bg-brand-100 dark:bg-slate-800">
+            <View className="size-16 items-center justify-center rounded-3xl bg-brand-100">
               <Icon color={colors.brand} name="devices" size={28} />
             </View>
-            <Text className="text-center text-2xl font-bold tracking-tight text-ink dark:text-slate-100">
-              {device?.name}
-            </Text>
-            <StatusPill label={state.label} tone={state.tone} />
+            <Text className="text-center text-2xl font-bold tracking-tight text-ink">{device?.name}</Text>
+            <View>
+              <StatusPill label={state.label} tone={state.tone} />
+            </View>
+            {status?.last_seen_at ? (
+              <Text className="text-xs text-slate-500">
+                Last seen {timeAgo(status.last_seen_at).toLowerCase()}
+              </Text>
+            ) : null}
           </Card>
 
-          <View className="flex-row gap-3">
-            <Tile
-              icon={status?.status === 'online' ? 'wifi' : 'wifiOff'}
-              label="Connection"
-              value={state.label}
-            />
-            <Tile icon="clock" label="Last seen" value={timeAgo(status?.last_seen_at)} />
-          </View>
+          {device?.inputs.length ? (
+            <Card className="p-1.5">
+              <Text className="px-3.5 pt-3 text-base font-bold text-ink">Latest readings</Text>
+              {device.inputs.map((input) => (
+                <View key={input.name} className="min-h-[54px] flex-row items-center gap-3 px-3.5 py-2">
+                  <View className="flex-1">
+                    <Text className="text-sm font-semibold text-ink" numberOfLines={1}>
+                      {input.name}
+                    </Text>
+                    <Text className={`text-xs ${input.problem ? 'text-rose-700' : 'text-slate-500'}`}>
+                      {input.problem ?? timeAgo(input.at)}
+                    </Text>
+                  </View>
+                  <Text className="text-2xl font-light text-ink">{reading(input)}</Text>
+                </View>
+              ))}
+            </Card>
+          ) : null}
 
           <Card className="p-1.5">
             <DetailRow icon="template" label="Template" value={device?.template_name ?? '—'} />
-            <View className="mx-4 h-px bg-line dark:bg-slate-800" />
+            <View className="mx-4 h-px bg-line" />
             <DetailRow icon="location" label="Location" value={location?.name ?? '—'} />
-            {status?.last_seen_at ? (
-              <>
-                <View className="mx-4 h-px bg-line dark:bg-slate-800" />
-                <DetailRow icon="clock" label="Last reading" value={status.last_seen_at.toLocaleString()} />
-              </>
-            ) : null}
           </Card>
         </View>
       )}
@@ -100,27 +112,24 @@ export function DeviceDetailPage() {
   );
 }
 
-function Tile({ icon, label, value }: { icon: IconName; label: string; value: string }) {
-  return (
-    <Card className="flex-1 gap-2 p-4">
-      <Icon color={colors.brand} name={icon} size={18} />
-      <Text className="text-xs font-semibold text-slate-500 dark:text-slate-400">{label}</Text>
-      <Text className="text-lg font-semibold text-ink dark:text-slate-100" numberOfLines={1}>
-        {value}
-      </Text>
-    </Card>
-  );
+function reading(input: DeviceInput) {
+  const value = input.value_numeric ?? input.value_boolean ?? input.value_text;
+
+  return formatValue(value, null, {
+    decimals: null,
+    show_unit: false,
+    true_label: null,
+    false_label: null,
+    aggregation: null,
+  });
 }
 
 function DetailRow({ icon, label, value }: { icon: IconName; label: string; value: string }) {
   return (
     <View className="min-h-[54px] flex-row items-center gap-3 px-3.5">
       <Icon color={colors.muted} name={icon} size={16} />
-      <Text className="text-sm text-slate-500 dark:text-slate-400">{label}</Text>
-      <Text
-        className="flex-1 text-right text-sm font-semibold text-ink dark:text-slate-100"
-        numberOfLines={1}
-      >
+      <Text className="text-sm text-slate-500">{label}</Text>
+      <Text className="flex-1 text-right text-sm font-semibold text-ink" numberOfLines={1}>
         {value}
       </Text>
     </View>

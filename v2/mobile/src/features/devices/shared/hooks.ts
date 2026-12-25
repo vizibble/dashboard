@@ -14,6 +14,7 @@ export function useDevice(organisationId: string | undefined, deviceId: string |
     queryKey: ['device', organisationId, deviceId],
     queryFn:
       organisationId && deviceId ? ({ signal }) => fetchDevice(organisationId, deviceId, signal) : skipToken,
+    refetchInterval: 60_000,
   });
 }
 
@@ -30,16 +31,4 @@ export function useLocations(organisationId: string | undefined) {
     queryKey: ['locations', organisationId],
     queryFn: organisationId ? ({ signal }) => fetchLocations(organisationId, signal) : skipToken,
   });
-}
-
-/** Status pill tone and label for a device's connectivity. */
-export function connectivity(status: 'online' | 'offline' | 'never' | undefined) {
-  if (status === 'online') {
-    return { tone: 'green', label: 'Online' } as const;
-  }
-  if (status === 'offline') {
-    return { tone: 'red', label: 'Offline' } as const;
-  }
-
-  return { tone: 'gray', label: 'Not seen' } as const;
 }

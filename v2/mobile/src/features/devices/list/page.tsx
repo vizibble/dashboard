@@ -3,6 +3,8 @@ import { useMemo, useState } from 'react';
 import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
+import { connectivity } from '@vizibble/shared/format';
+
 import { Card } from '@/shared/components/ui/card';
 import { Icon } from '@/shared/components/ui/icon';
 import { OrganisationPill, ScreenHeader } from '@/shared/components/ui/screen-header';
@@ -13,7 +15,7 @@ import { StatusPill } from '@/shared/components/ui/status-pill';
 import { useOrganisation } from '@/shared/context/organisation-context';
 import { timeAgo } from '@/shared/utils/format';
 import { colors } from '@/shared/utils/theme';
-import { connectivity, useDevices, useDeviceStatuses } from '../shared/hooks';
+import { useDevices, useDeviceStatuses } from '../shared/hooks';
 
 type Filter = 'all' | 'online' | 'offline';
 
@@ -37,15 +39,14 @@ export function DevicesPage() {
 
   const devices = devicesQuery.data ?? [];
 
-  const isOnline = (id: string) => statuses.get(id)?.status === 'online';
-
-  const onlineCount = devices.filter((device) => isOnline(device.id)).length;
+  const countOf = (status: Exclude<Filter, 'all'>) =>
+    devices.filter((device) => statuses.get(device.id)?.status === status).length;
 
   const term = search.trim().toLowerCase();
 
   const filtered = devices.filter(
     (device) =>
-      (filter === 'all' || (filter === 'online') === isOnline(device.id)) &&
+      (filter === 'all' || statuses.get(device.id)?.status === filter) &&
       (device.name.toLowerCase().includes(term) || device.template_name.toLowerCase().includes(term)),
   );
 
@@ -55,7 +56,7 @@ export function DevicesPage() {
   };
 
   return (
-    <View className="flex-1 bg-mist dark:bg-slate-950">
+    <View className="flex-1 bg-mist">
       <FlatList
         contentContainerStyle={{
           flexGrow: 1,
@@ -86,8 +87,8 @@ export function DevicesPage() {
               onChange={setFilter}
               options={[
                 { value: 'all', label: 'All', count: devices.length },
-                { value: 'online', label: 'Online', count: onlineCount },
-                { value: 'offline', label: 'Offline', count: devices.length - onlineCount },
+                { value: 'online', label: 'Online', count: countOf('online') },
+                { value: 'offline', label: 'Offline', count: countOf('offline') },
               ]}
               value={filter}
             />
@@ -122,14 +123,14 @@ export function DevicesPage() {
               onPress={() => router.push(`/device/${encodeURIComponent(item.id)}` as Href)}
             >
               <Card className="flex-row items-center gap-3.5 p-4">
-                <View className="size-11 items-center justify-center rounded-2xl bg-brand-100 dark:bg-slate-800">
+                <View className="size-11 items-center justify-center rounded-2xl bg-brand-100">
                   <Icon color={colors.brand} name="devices" size={19} />
                 </View>
                 <View className="flex-1 gap-0.5">
-                  <Text className="text-base font-bold text-ink dark:text-slate-100" numberOfLines={1}>
+                  <Text className="text-base font-bold text-ink" numberOfLines={1}>
                     {item.name}
                   </Text>
-                  <Text className="text-sm text-slate-500 dark:text-slate-400" numberOfLines={1}>
+                  <Text className="text-sm text-slate-500" numberOfLines={1}>
                     {item.template_name}
                     {status?.last_seen_at ? ` · ${timeAgo(status.last_seen_at)}` : ''}
                   </Text>

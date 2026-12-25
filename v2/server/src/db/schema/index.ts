@@ -11,6 +11,7 @@ export * from './lists';
 export * from './locations';
 export * from './oauth';
 export * from './organisation';
+export * from './push';
 export * from './reports';
 export * from './sources';
 export * from './telemetry';
@@ -44,6 +45,7 @@ import {
   oauthResource,
 } from './oauth';
 import { invitation, member, organisationShift, organization } from './organisation';
+import { pushToken } from './push';
 import { report, reportRecipient, reportRun, reportWeekday } from './reports';
 import { target } from './sources';
 import { telemetry } from './telemetry';
@@ -55,6 +57,7 @@ export const databaseSchema = {
   alertRuleRecipient,
   alertState,
   alertEvent,
+  pushToken,
   user,
   session,
   account,

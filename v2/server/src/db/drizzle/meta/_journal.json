@@ -631,6 +631,13 @@
       "when": 1798032029881,
       "tag": "0089_device_wording",
       "breakpoints": true
+    },
+    {
+      "idx": 90,
+      "version": "7",
+      "when": 1798156121891,
+      "tag": "0090_equal_ezekiel",
+      "breakpoints": true
     }
   ]
 }

@@ -10,7 +10,7 @@ import { ConfirmDialog } from '@/shared/components/ui/confirm-dialog';
 import { Icon, type IconName } from '@/shared/components/ui/icon';
 import { ScreenHeader } from '@/shared/components/ui/screen-header';
 import { useOrganisation } from '@/shared/context/organisation-context';
-import { useNotificationPermission } from '@/shared/hooks/use-notifications';
+import { removePushToken, useNotificationPermission } from '@/shared/hooks/use-notifications';
 import { useToast } from '@/shared/hooks/use-toast';
 import { clearMobileCache } from '@/shared/lib/offline-cache';
 import { initials } from '@/shared/utils/format';
@@ -36,6 +36,9 @@ export function AccountPage() {
   const signOut = async () => {
     setIsSigningOut(true);
     try {
+      // Best effort: a phone that is offline can still sign out.
+      await removePushToken().catch(() => undefined);
+
       const result = await authClient.signOut();
 
       if (result.error) {
@@ -53,32 +56,22 @@ export function AccountPage() {
     }
   };
 
-  const enableNotifications = async () => {
-    const token = await notifications.request();
-
-    if (token) {
-      toast.success('Notifications on');
-    } else {
-      toast.warning('Notifications are off', 'Turn them on in your phone settings.');
-    }
-  };
-
   return (
     <ScrollView
-      className="flex-1 bg-mist dark:bg-slate-950"
+      className="flex-1 bg-mist"
       contentContainerStyle={{ paddingHorizontal: 20, paddingTop: insets.top + 16, paddingBottom: 28 }}
     >
       <ScreenHeader title="Account" />
 
       <Card className="mb-6 flex-row items-center gap-4 p-5">
-        <View className="size-14 items-center justify-center rounded-full bg-ink dark:bg-brand-500">
+        <View className="size-14 items-center justify-center rounded-full bg-ink">
           <Text className="text-lg font-bold text-white">{initials(session?.user.name)}</Text>
         </View>
         <View className="flex-1 gap-0.5">
-          <Text className="text-lg font-bold text-ink dark:text-slate-100" numberOfLines={1}>
+          <Text className="text-lg font-bold text-ink" numberOfLines={1}>
             {session?.user.name}
           </Text>
-          <Text className="text-sm text-slate-500 dark:text-slate-400" numberOfLines={1}>
+          <Text className="text-sm text-slate-500" numberOfLines={1}>
             {session?.user.email}
           </Text>
         </View>
@@ -97,7 +90,7 @@ export function AccountPage() {
           icon="bellBadge"
           label="Notifications"
           value={notifications.status === 'granted' ? 'On' : 'Off'}
-          onPress={notifications.status === 'granted' ? undefined : () => void enableNotifications()}
+          onPress={notifications.status === 'granted' ? undefined : () => void notifications.enable()}
         />
       </Card>
 
@@ -126,14 +119,14 @@ export function AccountPage() {
 
 function SectionLabel({ children }: { children: ReactNode }) {
   return (
-    <Text className="mb-2 ml-2 text-xs font-semibold uppercase tracking-wider text-slate-500 dark:text-slate-400">
+    <Text className="mb-2 ml-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
       {children}
     </Text>
   );
 }
 
 function Divider() {
-  return <View className="mx-4 h-px bg-line dark:bg-slate-800" />;
+  return <View className="mx-4 h-px bg-line" />;
 }
 
 function Row({
@@ -152,26 +145,22 @@ function Row({
   return (
     <Pressable
       accessibilityRole={onPress ? 'button' : undefined}
-      className="min-h-[54px] flex-row items-center gap-3 rounded-2xl px-3.5 active:bg-mist dark:active:bg-slate-800"
+      className="min-h-[54px] flex-row items-center gap-3 rounded-2xl px-3.5 active:bg-mist"
       disabled={!onPress}
       onPress={onPress}
     >
       <View
         className={`size-9 items-center justify-center rounded-xl ${
-          destructive ? 'bg-rose-50 dark:bg-rose-950' : 'bg-brand-100 dark:bg-slate-800'
+          destructive ? 'bg-rose-50' : 'bg-brand-100'
         }`}
       >
         <Icon color={destructive ? colors.critical : colors.brandDark} name={icon} size={17} />
       </View>
-      <Text
-        className={`flex-1 text-base font-semibold ${
-          destructive ? 'text-rose-600 dark:text-rose-400' : 'text-ink dark:text-slate-100'
-        }`}
-      >
+      <Text className={`flex-1 text-base font-semibold ${destructive ? 'text-rose-600' : 'text-ink'}`}>
         {label}
       </Text>
       {value ? (
-        <Text className="max-w-[45%] text-sm text-slate-500 dark:text-slate-400" numberOfLines={1}>
+        <Text className="max-w-[45%] text-sm text-slate-500" numberOfLines={1}>
           {value}
         </Text>
       ) : null}

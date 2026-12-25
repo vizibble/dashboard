@@ -14,6 +14,7 @@ import type { Calendar } from '@/lib/analytics/time-range';
 import { env } from '@/lib/config/env';
 import { logger } from '@/lib/core/logger';
 import { sendComposedMessage, type AlertJob } from '@/lib/email/email';
+import { sendPush } from '@/lib/push/send-push';
 import {
   applyEvaluationQuery,
   findAlertQuery,
@@ -189,6 +190,11 @@ async function sendNotification(data: Extract<AlertJob, { type: 'alert-notify' }
     attachments: [],
   });
   await markEventsNotifiedQuery(events.map((event) => event.id));
+  await sendPush(rule.organizationId, rule.recipients, {
+    title: first.kind === 'resolved' ? `${rule.name}: back to normal` : rule.name,
+    body: events.map((event) => event.deviceName).join(', '),
+    data: { alertId: rule.id },
+  });
 }
 
 export async function runAlertJob(data: AlertJob) {

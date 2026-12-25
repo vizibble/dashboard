@@ -14,19 +14,17 @@ export function RootErrorBoundary({ error, retry }: RootErrorBoundaryProps) {
   return (
     <View
       accessibilityLiveRegion="assertive"
-      className="flex-1 items-center justify-center bg-slate-50 px-6 dark:bg-slate-950"
+      className="flex-1 items-center justify-center bg-slate-50 px-6"
       style={{ paddingTop: insets.top, paddingBottom: insets.bottom }}
     >
       <View className="w-full max-w-[420px] gap-5" accessibilityRole="summary">
         <View className="gap-2">
-          <Text className="text-2xl font-bold text-slate-900 dark:text-slate-100">
-            Vizibble could not open
-          </Text>
-          <Text className="text-base leading-6 text-slate-600 dark:text-slate-300">
+          <Text className="text-2xl font-bold text-slate-900">Vizibble could not open</Text>
+          <Text className="text-base leading-6 text-slate-600">
             Something unexpected happened. Try reopening this screen.
           </Text>
           {__DEV__ ? (
-            <Text selectable className="text-xs leading-5 text-rose-700 dark:text-rose-400">
+            <Text selectable className="text-xs leading-5 text-rose-700">
               {error.message}
             </Text>
           ) : null}

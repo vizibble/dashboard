@@ -2,25 +2,25 @@ import { Text, View } from 'react-native';
 
 const TONES = {
   gray: {
-    pill: 'bg-slate-100 dark:bg-slate-800',
+    pill: 'bg-slate-100',
     dot: 'bg-slate-400',
-    text: 'text-slate-600 dark:text-slate-300',
+    text: 'text-slate-600',
   },
   green: {
-    pill: 'bg-emerald-50 dark:bg-emerald-950',
+    pill: 'bg-emerald-50',
     dot: 'bg-emerald-500',
-    text: 'text-emerald-700 dark:text-emerald-400',
+    text: 'text-emerald-700',
   },
   orange: {
-    pill: 'bg-amber-50 dark:bg-amber-950',
+    pill: 'bg-amber-50',
     dot: 'bg-amber-500',
-    text: 'text-amber-700 dark:text-amber-400',
+    text: 'text-amber-700',
   },
-  red: { pill: 'bg-rose-50 dark:bg-rose-950', dot: 'bg-rose-500', text: 'text-rose-700 dark:text-rose-400' },
+  red: { pill: 'bg-rose-50', dot: 'bg-rose-500', text: 'text-rose-700' },
   blue: {
-    pill: 'bg-brand-100 dark:bg-slate-800',
+    pill: 'bg-brand-100',
     dot: 'bg-brand-500',
-    text: 'text-brand-700 dark:text-brand-200',
+    text: 'text-brand-700',
   },
 } as const;
 

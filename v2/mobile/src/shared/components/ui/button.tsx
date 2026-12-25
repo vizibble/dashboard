@@ -11,16 +11,16 @@ type ButtonProps = Omit<PressableProps, 'children'> & {
 
 const buttonStyles: Record<ButtonVariant, string> = {
   primary: 'bg-brand-500 active:bg-brand-600',
-  secondary: 'border border-line bg-white active:bg-slate-50 dark:border-slate-700 dark:bg-slate-900',
+  secondary: 'border border-line bg-white active:bg-slate-50',
   destructive: 'bg-rose-600 active:bg-rose-700',
-  ghost: 'bg-transparent active:bg-slate-100 dark:active:bg-slate-800',
+  ghost: 'bg-transparent active:bg-slate-100',
 };
 
 const labelStyles: Record<ButtonVariant, string> = {
-  primary: 'text-white',
-  secondary: 'text-slate-800 dark:text-slate-100',
+  primary: 'text-brand-900',
+  secondary: 'text-slate-800',
   destructive: 'text-white',
-  ghost: 'text-slate-700 dark:text-slate-200',
+  ghost: 'text-slate-700',
 };
 
 export function Button({
@@ -42,7 +42,7 @@ export function Button({
       {...props}
     >
       {loading ? (
-        <ActivityIndicator color={variant === 'secondary' || variant === 'ghost' ? '#334155' : '#ffffff'} />
+        <ActivityIndicator color={variant === 'destructive' ? '#ffffff' : '#334155'} />
       ) : (
         <Text className={`text-base font-semibold ${labelStyles[variant]}`}>{label}</Text>
       )}

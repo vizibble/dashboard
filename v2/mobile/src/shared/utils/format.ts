@@ -22,25 +22,6 @@ export function timeAgo(date: Date | null | undefined) {
   return date.toLocaleDateString();
 }
 
-const TIME_RANGE_LABELS: Record<string, string> = {
-  '1h': 'Last hour',
-  '6h': 'Last 6 hours',
-  '24h': 'Last 24 hours',
-  '7d': 'Last 7 days',
-  '30d': 'Last 30 days',
-  today: 'Today',
-  yesterday: 'Yesterday',
-  this_week: 'This week',
-  this_month: 'This month',
-  current_shift: 'Current shift',
-  previous_shift: 'Previous shift',
-  custom: 'Custom range',
-};
-
-export function timeRangeLabel(range: string) {
-  return TIME_RANGE_LABELS[range] ?? range;
-}
-
 export function initials(name: string | null | undefined) {
   const parts = (name ?? '').trim().split(/\s+/).filter(Boolean);
 

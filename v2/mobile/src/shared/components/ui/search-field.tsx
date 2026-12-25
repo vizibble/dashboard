@@ -11,13 +11,13 @@ type SearchFieldProps = {
 
 export function SearchField({ value, onChangeText, placeholder }: SearchFieldProps) {
   return (
-    <View className="min-h-[50px] flex-row items-center gap-2 rounded-full bg-white px-4 dark:bg-slate-900">
+    <View className="min-h-[50px] flex-row items-center gap-2 rounded-full bg-white px-4">
       <Icon color={colors.placeholder} name="search" size={17} />
       <TextInput
         accessibilityLabel={placeholder}
         autoCapitalize="none"
         autoCorrect={false}
-        className="flex-1 py-3 text-base text-ink dark:text-slate-100"
+        className="flex-1 py-3 text-base text-ink"
         onChangeText={onChangeText}
         placeholder={placeholder}
         placeholderTextColor={colors.placeholder}

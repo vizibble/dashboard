@@ -1,5 +1,5 @@
 import { loginSchema } from '@vizibble/shared/auth';
-import { router, type RelativePathString } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 import logo from '../../../../assets/images/logo.png';
@@ -20,6 +20,18 @@ export function LoginPage() {
 
   const toast = useToast();
 
+  const onGoogle = async () => {
+    try {
+      const result = await authClient.signIn.social({ provider: 'google', callbackURL: '/' });
+
+      if (result.error) {
+        toast.error('Log-in failed', 'Could not log in with Google. Try again.');
+      }
+    } catch {
+      toast.error("Can't reach Vizibble", 'Check your connection and try again.');
+    }
+  };
+
   const onSubmit = async () => {
     setErrorMessage(undefined);
     const input = loginSchema.safeParse({ email, password });
@@ -37,10 +49,10 @@ export function LoginPage() {
       if (result.error) {
         const message =
           result.error.code === 'EMAIL_NOT_VERIFIED'
-            ? 'Verify your email from the link we sent, then sign in again.'
-            : 'Could not sign in. Check your details and try again.';
+            ? 'Verify your email from the link we sent, then log in again.'
+            : 'Could not log in. Check your details and try again.';
 
-        toast.error('Sign-in failed', message);
+        toast.error('Log-in failed', message);
 
         return;
       }
@@ -54,23 +66,25 @@ export function LoginPage() {
   };
 
   return (
-    <KeyboardAvoidingView
-      behavior={Platform.OS === 'ios' ? 'padding' : undefined}
-      className="flex-1 bg-mist dark:bg-slate-950"
-    >
+    <KeyboardAvoidingView behavior={Platform.OS === 'ios' ? 'padding' : undefined} className="flex-1 bg-mist">
       <ScrollView
         contentContainerStyle={{ flexGrow: 1, justifyContent: 'center', padding: 20 }}
         keyboardShouldPersistTaps="handled"
       >
         <View className="w-full max-w-[420px] self-center">
           <View className="mb-8 items-center gap-3">
-            <Image accessibilityIgnoresInvertColors className="size-16 rounded-2xl" source={logo} />
-            <Text className="text-xl font-bold tracking-tight text-ink dark:text-slate-100">Vizibble</Text>
+            <Image
+              accessibilityIgnoresInvertColors
+              className="size-16 rounded-2xl"
+              source={logo}
+              style={{ width: 64, height: 64 }}
+            />
+            <Text className="text-xl font-bold tracking-tight text-ink">Vizibble</Text>
           </View>
-          <View className="gap-5 rounded-3xl bg-white p-6 dark:bg-slate-900">
+          <View className="gap-5 rounded-3xl bg-white p-6">
             <View className="gap-1">
-              <Text className="text-2xl font-bold text-ink dark:text-slate-100">Welcome back</Text>
-              <Text className="text-base text-slate-500 dark:text-slate-400">Sign in to your account</Text>
+              <Text className="text-2xl font-bold text-ink">Welcome back</Text>
+              <Text className="text-base text-slate-500">Log in to your account</Text>
             </View>
             <TextField
               autoCapitalize="none"
@@ -97,17 +111,15 @@ export function LoginPage() {
               value={password}
             />
             {errorMessage && !errorMessage.includes('email') && !errorMessage.includes('Password') ? (
-              <Text
-                accessibilityLiveRegion="polite"
-                className="-mt-2 text-sm text-rose-700 dark:text-rose-400"
-              >
+              <Text accessibilityLiveRegion="polite" className="-mt-2 text-sm text-rose-700">
                 {errorMessage}
               </Text>
             ) : null}
-            <Button label="Sign in" loading={isSubmitting} onPress={() => void onSubmit()} />
+            <Button label="Log in" loading={isSubmitting} onPress={() => void onSubmit()} />
+            <Button label="Continue with Google" onPress={() => void onGoogle()} variant="secondary" />
             <Button
               label="Forgot password?"
-              onPress={() => router.push('/forgot-password' as RelativePathString)}
+              onPress={() => router.push('/forgot-password')}
               variant="ghost"
             />
           </View>

@@ -1,4 +1,5 @@
 import { drizzleAdapter } from '@better-auth/drizzle-adapter';
+import { expo } from '@better-auth/expo';
 import { oauthProvider } from '@better-auth/oauth-provider';
 import { betterAuth } from 'better-auth';
 import { APIError, createAuthMiddleware } from 'better-auth/api';
@@ -174,6 +175,8 @@ export const auth = betterAuth({
   disabledPaths: ['/token'],
 
   plugins: [
+    // Lets the mobile app's requests (no browser Origin header) pass the origin check.
+    expo(),
     // Signing keys and JWKS for OAuth access tokens (verified by Vera).
     jwt({ disableSettingJwtHeader: true }),
     // OAuth 2.1 authorization server for any MCP client (AI assistant) connecting to Vera.

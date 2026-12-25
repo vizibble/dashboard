@@ -1,9 +1,10 @@
 import { useMutation, useQueryClient } from '@tanstack/react-query';
+import { router, type Href } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import type { AlertOperator } from '@vizibble/shared/alerts';
+import { alertCondition } from '@vizibble/shared/alerts';
 
 import { Card } from '@/shared/components/ui/card';
 import { Icon } from '@/shared/components/ui/icon';
@@ -20,14 +21,6 @@ import { setAlertEnabled } from '../shared/api';
 import { useAlerts } from '../shared/hooks';
 
 type Filter = 'all' | 'firing' | 'off';
-
-const OPERATORS: Record<AlertOperator, string> = {
-  above: '>',
-  at_or_above: '≥',
-  below: '<',
-  at_or_below: '≤',
-  changed: 'changes',
-};
 
 export function AlertsPage() {
   const { organisation } = useOrganisation();
@@ -67,18 +60,8 @@ export function AlertsPage() {
     .filter((alert) => (filter === 'firing' ? isFiring(alert) : filter === 'off' ? !alert.enabled : true))
     .sort((a, b) => Number(isFiring(b)) - Number(isFiring(a)) || a.name.localeCompare(b.name));
 
-  const enableNotifications = async () => {
-    const token = await notificationPermission.request();
-
-    if (token) {
-      toast.success('Notifications on');
-    } else {
-      toast.warning('Notifications are off', 'Turn them on in your phone settings.');
-    }
-  };
-
   return (
-    <View className="flex-1 bg-mist dark:bg-slate-950">
+    <View className="flex-1 bg-mist">
       <FlatList
         contentContainerStyle={{
           flexGrow: 1,
@@ -106,9 +89,9 @@ export function AlertsPage() {
               <Pressable
                 accessibilityRole="button"
                 className="active:opacity-90"
-                onPress={() => void enableNotifications()}
+                onPress={() => void notificationPermission.enable()}
               >
-                <View className="flex-row items-center gap-3 rounded-3xl bg-ink p-4 dark:bg-slate-900">
+                <View className="flex-row items-center gap-3 rounded-3xl bg-ink p-4">
                   <View className="size-10 items-center justify-center rounded-2xl bg-white/10">
                     <Icon color={colors.brand} name="bellBadge" size={19} />
                   </View>
@@ -155,21 +138,21 @@ export function AlertsPage() {
           const firing = isFiring(item);
 
           return (
-            <Card className={`gap-3 p-4 ${firing ? 'border border-rose-200 dark:border-rose-900' : ''}`}>
+            <Card className={`gap-3 p-4 ${firing ? 'border border-rose-200' : ''}`}>
               <View className="flex-row items-center gap-3.5">
-                <View
-                  className="size-11 items-center justify-center rounded-2xl bg-amber-50 dark:bg-amber-950"
+                <Pressable
+                  accessibilityHint="Shows history"
+                  accessibilityRole="button"
+                  className="flex-1 gap-0.5 active:opacity-70"
+                  onPress={() => router.push(`/alert/${encodeURIComponent(item.id)}` as Href)}
                 >
-                  <Icon color={colors.warning} name="warning" size={19} />
-                </View>
-                <View className="flex-1 gap-0.5">
-                  <Text className="text-base font-bold text-ink dark:text-slate-100" numberOfLines={1}>
+                  <Text className="text-base font-bold text-ink" numberOfLines={1}>
                     {item.name}
                   </Text>
-                  <Text className="text-sm text-slate-500 dark:text-slate-400" numberOfLines={1}>
-                    {item.metric_key} {OPERATORS[item.operator]} {item.threshold?.toLocaleString()}
+                  <Text className="text-sm text-slate-500" numberOfLines={2}>
+                    {alertCondition(item)}
                   </Text>
-                </View>
+                </Pressable>
                 {item.can_edit ? (
                   <Switch
                     accessibilityLabel={`${item.name} ${item.enabled ? 'on' : 'off'}`}

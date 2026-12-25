@@ -1,16 +1,17 @@
 import '../../global.css';
 
 import { QueryClient, QueryClientProvider } from '@tanstack/react-query';
-import { DarkTheme, DefaultTheme, Stack, ThemeProvider, useRouter, useSegments } from 'expo-router';
+import { DefaultTheme, Stack, ThemeProvider, useRouter, useSegments } from 'expo-router';
 import { StatusBar } from 'expo-status-bar';
 import { useEffect } from 'react';
-import { useColorScheme } from 'react-native';
 import 'react-native-reanimated';
 import { SafeAreaProvider } from 'react-native-safe-area-context';
 
 import { authClient } from '@/features/auth/client';
+import { OfflineBanner } from '@/shared/components/offline-banner';
 import { RootErrorBoundary } from '@/shared/components/root-error-boundary';
 import { OrganisationProvider } from '@/shared/context/organisation-context';
+import { usePushNotifications } from '@/shared/hooks/use-notifications';
 import { ToastProvider } from '@/shared/hooks/use-toast';
 import { colors } from '@/shared/utils/theme';
 
@@ -42,33 +43,39 @@ export default function RootLayout() {
 }
 
 function AuthenticatedLayout() {
-  const { data: session } = authClient.useSession();
+  const { data: session, isPending } = authClient.useSession();
 
   const router = useRouter();
 
   const segments = useSegments();
 
-  const colorScheme = useColorScheme();
+  usePushNotifications(Boolean(session));
 
   useEffect(() => {
-    const isOnLogin = segments[0] === 'login';
+    // Until the saved session is read, redirecting would lose the screen that was asked for.
+    if (isPending) {
+      return;
+    }
+    // The screens a signed-out person can use.
+    const isPublic = segments[0] === 'login' || segments[0] === 'forgot-password';
 
-    if (session && isOnLogin) {
+    if (session && isPublic) {
       router.replace('/(tabs)');
-    } else if (!session && !isOnLogin) {
+    } else if (!session && !isPublic) {
       router.replace('/login');
     }
-  }, [router, segments, session]);
+  }, [isPending, router, segments, session]);
 
   return (
-    <ThemeProvider value={colorScheme === 'dark' ? DarkTheme : DefaultTheme}>
+    <ThemeProvider value={DefaultTheme}>
       <Stack
         screenOptions={{
           headerShown: false,
-          contentStyle: { backgroundColor: colorScheme === 'dark' ? colors.backgroundDark : colors.mist },
+          contentStyle: { backgroundColor: colors.mist },
         }}
       />
-      <StatusBar style="auto" />
+      <OfflineBanner />
+      <StatusBar style="dark" />
     </ThemeProvider>
   );
 }
