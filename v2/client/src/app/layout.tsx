@@ -1,5 +1,5 @@
 import { motion } from 'motion/react';
-import { Suspense } from 'react';
+import { Suspense, useEffect } from 'react';
 import { Outlet, useLocation } from 'react-router-dom';
 
 import { TooltipProvider } from '@/components/ui/tooltip';
@@ -18,6 +18,16 @@ export function Layout() {
 
   // Re-animate per top-level section only, so moving inside a page (e.g. between dashboards) keeps its state.
   const section = useLocation().pathname.split('/')[1];
+
+  useEffect(() => {
+    const name = (section ?? '').replaceAll('-', ' ');
+
+    document.title = name ? `${name.charAt(0).toUpperCase()}${name.slice(1)} · Vizibble` : 'Vizibble';
+
+    return () => {
+      document.title = 'Vizibble';
+    };
+  }, [section]);
 
   return (
     <TooltipProvider>

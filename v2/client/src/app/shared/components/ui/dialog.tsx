@@ -10,6 +10,9 @@ import { transition } from '@/app/shared/utils/motion';
 
 const DialogOpenContext = React.createContext(false);
 
+const fieldValue = (field: HTMLInputElement) =>
+  field.type === 'checkbox' || field.type === 'radio' ? String(field.checked) : field.value;
+
 function Dialog({
   open,
   defaultOpen,
@@ -62,8 +65,18 @@ function DialogContent({
 }) {
   const open = React.useContext(DialogOpenContext);
 
-  // Escape and X ask first once something has been typed. Cancel is a clear choice, so it doesn't.
-  const typed = React.useRef(false);
+  // Escape and X ask first while a field differs from how it was. Cancel is a clear choice, so it doesn't.
+  // Each field's value is noted on focus; typing and then erasing it is not a change.
+  const before = React.useRef(new Map<HTMLInputElement, string | null>());
+
+  const changed = () =>
+    [...before.current].some(([field, value]) => value === null || fieldValue(field) !== value);
+
+  React.useEffect(() => {
+    if (!open) {
+      before.current.clear();
+    }
+  }, [open]);
 
   const [asking, setAsking] = React.useState(false);
 
@@ -79,13 +92,12 @@ function DialogContent({
             asChild
             onInteractOutside={(event) => event.preventDefault()}
             onOpenAutoFocus={(event) => {
-              typed.current = false;
               setAsking(false);
               onOpenAutoFocus?.(event);
             }}
             onEscapeKeyDown={(event) => {
               onEscapeKeyDown?.(event);
-              if (!event.defaultPrevented && typed.current) {
+              if (!event.defaultPrevented && changed()) {
                 event.preventDefault();
                 setAsking((value) => !value);
               }
@@ -96,6 +108,8 @@ function DialogContent({
               className={cn(
                 'bg-background fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-[-50%] gap-4 overflow-y-auto overscroll-contain rounded-2xl border p-6 shadow-xl sm:max-w-lg',
                 className,
+                // The prompt brings its own buttons, so the form's row steps aside.
+                asking && '**:data-[slot=dialog-footer]:hidden',
               )}
               initial={{ opacity: 0, y: 8, scale: 0.96 }}
               animate={{
@@ -110,8 +124,20 @@ function DialogContent({
                 scale: 0.96,
                 transition: transition.exit,
               }}
-              onInput={() => {
-                typed.current = true;
+              onFocus={(event) => {
+                const field = event.target as unknown as HTMLInputElement;
+
+                if (!before.current.has(field)) {
+                  before.current.set(field, fieldValue(field));
+                }
+              }}
+              onInput={(event) => {
+                // A field that was never focused has no known start value, so treat it as changed.
+                const field = event.target as HTMLInputElement;
+
+                if (!before.current.has(field)) {
+                  before.current.set(field, null);
+                }
               }}
             >
               {children}
@@ -134,7 +160,7 @@ function DialogContent({
               {showClose && (
                 <DialogPrimitive.Close
                   onClick={(event) => {
-                    if (typed.current) {
+                    if (changed()) {
                       event.preventDefault();
                       setAsking(true);
                     }
