@@ -35,6 +35,26 @@ const cors: RequestHandler = (req, res, next) => {
   next();
 };
 
+/** Everything a client may ask for. Changing data still needs the person's own choice when connecting. */
+const OFFERED_SCOPES = [REQUIRED_SCOPE, WRITE_SCOPE, 'offline_access'];
+
+/**
+ * Clients ask for exactly the scopes named in the sign-in challenge. The library names only the
+ * required one there, which would hide "View and make changes" from the permission screen.
+ */
+export const offerAllScopes: RequestHandler = (_req, res, next) => {
+  const setHeader = res.setHeader.bind(res);
+
+  res.setHeader = (name, value) =>
+    setHeader(
+      name,
+      name.toLowerCase() === 'www-authenticate' && typeof value === 'string'
+        ? value.replace(`scope="${REQUIRED_SCOPE}"`, `scope="${OFFERED_SCOPES.join(' ')}"`)
+        : value,
+    );
+  next();
+};
+
 /** One stateless handler: a fresh MCP server per request, bound to the authenticated caller. */
 function createHandler(deps: McpDeps) {
   return toNodeHandler(
@@ -58,7 +78,7 @@ export function mcpRouter(deps: McpDeps) {
   const metadata: Record<string, unknown> = {
     resource: mcpUrl,
     authorization_servers: [issuer],
-    scopes_supported: [REQUIRED_SCOPE, WRITE_SCOPE, 'offline_access'],
+    scopes_supported: OFFERED_SCOPES,
     bearer_methods_supported: ['header'],
     resource_name: 'Vizibble',
   };
@@ -95,6 +115,7 @@ export function mcpRouter(deps: McpDeps) {
       res.setHeader('cache-control', 'no-store');
       next();
     },
+    offerAllScopes,
     requireBearerAuth({
       verifier: tokenVerifier,
       requiredScopes: [REQUIRED_SCOPE],
