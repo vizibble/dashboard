@@ -101,6 +101,7 @@ export {
   templateSchema,
   templateSummarySchema,
   updateTemplateSchema,
+  type CreateUnitInput,
   type TemplateParameterRequestInput as TemplateParameterInput,
 } from '@vizibble/shared/templates';
 

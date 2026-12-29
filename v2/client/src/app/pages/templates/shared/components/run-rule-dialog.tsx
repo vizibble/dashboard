@@ -62,6 +62,11 @@ function RunRuleForm({ template, onClose }: { template: Template; onClose: () =>
 
   const [threshold, setThreshold] = useState(String(template.run_threshold ?? 0));
 
+  // What it makes can be counted in anything that adds up: pieces, kg, metres.
+  const outputs = template.parameters.filter((item) => item.adds_up);
+
+  const [output, setOutput] = useState(template.output_metric_key ?? NONE);
+
   const [offAfter, setOffAfter] = useState(String(template.off_after_minutes));
 
   const { openParameters } = useTemplateActions();
@@ -120,6 +125,7 @@ function RunRuleForm({ template, onClose }: { template: Template; onClose: () =>
           run_rule: savedRule,
           run_threshold: savedThreshold,
           off_after_minutes: isOff ? template.off_after_minutes : minutes,
+          output_metric_key: isOff || output === NONE ? null : output,
         },
       });
       toast({ variant: 'success', title: 'Running rule saved' });
@@ -216,6 +222,26 @@ function RunRuleForm({ template, onClose }: { template: Template; onClose: () =>
                 onChange={(event) => setOffAfter(event.target.value)}
               />
               <FieldError>{offAfterError}</FieldError>
+            </Field>
+          )}
+          {!isOff && outputs.length > 0 && (
+            <Field>
+              <FieldLabel htmlFor="run-output">Count what it makes in</FieldLabel>
+              <Select value={output} disabled={isPending} onValueChange={setOutput}>
+                <SelectTrigger id="run-output" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value={NONE}>
+                    {rule === 'changes' && !isSwitch ? 'The reading itself' : "Don't count"}
+                  </SelectItem>
+                  {outputs.map((item) => (
+                    <SelectItem key={item.key} value={item.key}>
+                      {item.label}
+                    </SelectItem>
+                  ))}
+                </SelectContent>
+              </Select>
             </Field>
           )}
           {!isOff && stopFields.fields.length > 0 && (

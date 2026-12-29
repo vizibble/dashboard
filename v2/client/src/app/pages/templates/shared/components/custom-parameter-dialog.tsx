@@ -1,4 +1,6 @@
 import { DetailRulesFields } from '@/app/pages/templates/shared/components/detail-rules-fields';
+import { FormulaField } from '@/app/pages/templates/shared/components/formula-field';
+import { UnitFields } from '@/app/pages/templates/shared/components/unit-fields';
 import { useCustomParameterForm } from '@/app/pages/templates/shared/hooks/use-custom-parameter-form';
 import { DATA_TYPE_LABELS, DATA_TYPES } from '@/app/pages/templates/shared/lib/parameters';
 import type { MetricDataType, TemplateParameterInput } from '@/app/pages/templates/shared/types';
@@ -22,7 +24,9 @@ import {
 } from '@/app/shared/components/ui/select';
 import { isOneOf } from '@/app/shared/utils/is-one-of';
 
-const KINDS = ['reading', 'context', 'calculated'] as const;
+const KINDS = ['reading', 'unit', 'context', 'calculated'] as const;
+
+const MEANINGS = ['measurement', 'amount', 'total'] as const;
 
 /** A formula only yields numbers; the team only fills in text or numbers. */
 function allowsType(kind: (typeof KINDS)[number], type: string) {
@@ -67,8 +71,16 @@ export function CustomParameterDialog({
     setUnit,
     dataType,
     setDataType,
-    isCounter,
-    setCounter,
+    meaning,
+    setMeaning,
+    addsUp,
+    setAddsUp,
+    bases,
+    base,
+    setBaseId,
+    lists,
+    list,
+    setListId,
     rules,
     setRules,
     catalogue,
@@ -125,18 +137,14 @@ export function CustomParameterDialog({
             </Field>
 
             {kind === 'calculated' && (
-              <Field>
-                <FieldLabel htmlFor="custom-parameter-formula" required>
-                  Formula
-                </FieldLabel>
-                <Input
-                  id="custom-parameter-formula"
-                  value={formula}
-                  placeholder="e.g. temperature * 1.8 + 32"
-                  disabled={isPending}
-                  onChange={(event) => setFormula(event.target.value)}
-                />
-              </Field>
+              <FormulaField
+                id="custom-parameter-formula"
+                value={formula}
+                onChange={setFormula}
+                // Only what this template already has can be calculated from.
+                fields={catalogue.filter((field) => takenKeys.has(field.key))}
+                disabled={isPending}
+              />
             )}
 
             <Field>
@@ -153,29 +161,45 @@ export function CustomParameterDialog({
                 </SelectTrigger>
                 <SelectContent>
                   <SelectItem value="reading">Sent by the device</SelectItem>
+                  <SelectItem value="unit">A unit of what it makes, like kg or piece</SelectItem>
                   <SelectItem value="context">Filled in by your team</SelectItem>
                   <SelectItem value="calculated">Calculated from a formula</SelectItem>
                 </SelectContent>
               </Select>
             </Field>
 
-            <Field>
-              <FieldLabel htmlFor="custom-parameter-type" required>
-                Type
-              </FieldLabel>
-              <Select value={dataType} onValueChange={setDataType} disabled={isPending}>
-                <SelectTrigger id="custom-parameter-type" className="w-full">
-                  <SelectValue placeholder="Choose a type" />
-                </SelectTrigger>
-                <SelectContent>
-                  {DATA_TYPES.filter((type) => allowsType(kind, type)).map((type) => (
-                    <SelectItem key={type} value={type}>
-                      {DATA_TYPE_LABELS[type]}
-                    </SelectItem>
-                  ))}
-                </SelectContent>
-              </Select>
-            </Field>
+            {kind === 'unit' && (
+              <UnitFields
+                name={label.trim() || 'unit'}
+                bases={bases}
+                base={base}
+                onBase={setBaseId}
+                lists={lists}
+                list={list}
+                onList={setListId}
+                disabled={isPending}
+              />
+            )}
+
+            {kind !== 'unit' && (
+              <Field>
+                <FieldLabel htmlFor="custom-parameter-type" required>
+                  Type
+                </FieldLabel>
+                <Select value={dataType} onValueChange={setDataType} disabled={isPending}>
+                  <SelectTrigger id="custom-parameter-type" className="w-full">
+                    <SelectValue placeholder="Choose a type" />
+                  </SelectTrigger>
+                  <SelectContent>
+                    {DATA_TYPES.filter((type) => allowsType(kind, type)).map((type) => (
+                      <SelectItem key={type} value={type}>
+                        {DATA_TYPE_LABELS[type]}
+                      </SelectItem>
+                    ))}
+                  </SelectContent>
+                </Select>
+              </Field>
+            )}
           </div>
 
           {kind === 'reading' && (dataType === 'number' || dataType === 'integer') && (
@@ -207,13 +231,33 @@ export function CustomParameterDialog({
           )}
 
           {kind === 'reading' && (dataType === 'number' || dataType === 'integer') && (
+            <Field>
+              <FieldLabel htmlFor="parameter-meaning">What is each value?</FieldLabel>
+              <Select
+                value={meaning}
+                onValueChange={(next) => isOneOf(MEANINGS, next) && setMeaning(next)}
+                disabled={isPending}
+              >
+                <SelectTrigger id="parameter-meaning" className="w-full">
+                  <SelectValue />
+                </SelectTrigger>
+                <SelectContent>
+                  <SelectItem value="measurement">A measurement, like temperature</SelectItem>
+                  <SelectItem value="amount">New since the last report, like pieces made</SelectItem>
+                  <SelectItem value="total">A total that keeps going up, like an energy meter</SelectItem>
+                </SelectContent>
+              </Select>
+            </Field>
+          )}
+
+          {kind === 'calculated' && (
             <CheckboxField
-              id="parameter-counter"
-              checked={isCounter}
-              onCheckedChange={setCounter}
+              id="parameter-adds-up"
+              checked={addsUp}
+              onCheckedChange={setAddsUp}
               disabled={isPending}
             >
-              Keeps adding up, like an energy meter or piece counter
+              An amount to add up, like kg or pieces
             </CheckboxField>
           )}
 

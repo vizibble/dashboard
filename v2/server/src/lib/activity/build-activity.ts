@@ -22,6 +22,8 @@ export type ActivityInput = {
   to: Date;
   /** No data for `offAfterMs` means off; shorter gaps keep the last state (slow reporting). */
   rule: { kind: 'changes' | 'above'; threshold: number | null; offAfterMs: number };
+  /** Made per minute, when the template counts output in its own field; null: the running counter. */
+  output: Map<number, number> | null;
   /** The running-rule reading; may start up to rule.offAfterMs before `from` for context. */
   minutes: MinuteData[];
   /** Rejects from the job cards that ended in the range; null when none gave a value. */
@@ -122,10 +124,12 @@ function classify(input: ActivityInput): Minute[] {
         labels.set(key, value);
       }
     }
+    const counted = data && input.rule.kind === 'changes' ? (counts.get(at) ?? 0) / countsPerUnit : 0;
+
     result.push({
       at,
       state,
-      units: data && input.rule.kind === 'changes' ? (counts.get(at) ?? 0) / countsPerUnit : 0,
+      units: input.output ? (input.output.get(at) ?? 0) : counted,
       ideal: typeof idealRate === 'number' ? idealRate / 60 : null,
       shift: !input.shifts || input.shifts.some((window) => covers(window.from, window.to, at)),
       labels,
@@ -162,7 +166,8 @@ const sum = (minutes: Minute[], pick: (minute: Minute) => number) =>
 export function buildActivity(input: ActivityInput): Omit<Activity, 'has_rule' | 'rejects_by_reason'> {
   const minutes = classify(input);
 
-  const isCounter = input.rule.kind === 'changes';
+  // Nothing at all means it could not be worked out (no item, or no size on it), which is not zero.
+  const hasOutput = input.output ? input.output.size > 0 : input.rule.kind === 'changes';
 
   const seconds = (state: DeviceState) => minutes.filter((minute) => minute.state === state).length * 60;
 
@@ -212,7 +217,7 @@ export function buildActivity(input: ActivityInput): Omit<Activity, 'has_rule' |
 
   const availability = ratio(plannedRunning.length, planned.length);
 
-  const performance = isCounter
+  const performance = hasOutput
     ? ratio(
         sum(rated, (minute) => minute.units),
         sum(rated, (minute) => minute.ideal ?? 0),
@@ -220,7 +225,7 @@ export function buildActivity(input: ActivityInput): Omit<Activity, 'has_rule' |
     : null;
 
   const quality =
-    isCounter && rejected !== null && produced > 0 ? Math.max(0, produced - rejected) / produced : null;
+    hasOutput && rejected !== null && produced > 0 ? Math.max(0, produced - rejected) / produced : null;
 
   // Running time and output per value of each text key seen in the range.
   const labelOf = new Map(input.context.map((change) => [change.key, change.label]));
@@ -252,7 +257,7 @@ export function buildActivity(input: ActivityInput): Omit<Activity, 'has_rule' |
       label: labelOf.get(key) ?? key,
       value,
       running: row.running,
-      produced: isCounter ? round(row.produced) : null,
+      produced: hasOutput ? round(row.produced) : null,
       rejected: 0,
     }));
   });
@@ -271,8 +276,8 @@ export function buildActivity(input: ActivityInput): Omit<Activity, 'has_rule' |
       off: seconds('off'),
       planned: planned.length * 60,
     },
-    produced: isCounter ? round(produced) : null,
-    made: isCounter ? round(sum(minutes, (minute) => minute.units)) : null,
+    produced: hasOutput ? round(produced) : null,
+    made: hasOutput ? round(sum(minutes, (minute) => minute.units)) : null,
     rejected: rejected === null ? null : round(rejected),
     oee: {
       availability,

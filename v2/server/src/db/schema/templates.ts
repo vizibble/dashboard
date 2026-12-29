@@ -28,12 +28,15 @@ export const deviceTemplate = pgTable(
     name: text('name').notNull(),
     description: text('description'),
     deletedAt: timestamp('deleted_at', { withTimezone: true }),
-    // Running rule: a device runs while this reading keeps changing ('changes', a counter) or is above a threshold.
+    // Running rule: a device runs while this reading keeps changing ('changes', a counter)
+    // or is above a threshold.
     runMetricKey: text('run_metric_key'),
     runRule: text('run_rule', { enum: ['changes', 'above'] }),
     runThreshold: doublePrecision('run_threshold'),
     // No reading for this long means the device is off.
     offAfterMinutes: integer('off_after_minutes').default(3).notNull(),
+    /** What the device makes: a parameter that adds up. OEE and output are counted in it. */
+    outputMetricKey: text('output_metric_key'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
@@ -66,13 +69,16 @@ export const parameter = pgTable(
     organizationId: text('organization_id').references(() => organization.id, { onDelete: 'cascade' }),
     key: text('key').notNull(),
     label: text('label').notNull(),
-    // reading: sent by the device as telemetry. counter: a reading that is a running total and only goes up, except
-    // when it resets. context: holds on a device until it changes (operator, target…), set by people or the device.
+    // reading: sent by the device as telemetry. counter: a reading that is a running total and only
+    // goes up, except when it resets. context: holds on a device until it changes (operator,
+    // target…), set by people or the device.
     kind: text('kind', { enum: ['reading', 'counter', 'context', 'calculated'] }).notNull(),
     unit: text('unit'),
     symbol: text('symbol'),
     dataType: text('data_type', { enum: ['number', 'integer', 'string', 'boolean'] }).notNull(),
     formula: text('formula'),
+    /** Each value is an amount since the last one (turns, kg), so a period is their sum. */
+    addsUp: boolean('adds_up').default(false).notNull(),
     /** Held on the device until it changes, or filled in once on each stop or reject entry. */
     recordedOn: text('recorded_on', { enum: recordedOn }).default('device').notNull(),
     /** Picked from the organisation's `parameter_options` instead of typed. */
@@ -93,6 +99,10 @@ export const parameter = pgTable(
     check(
       'parameters_counter_numeric_check',
       sql`${table.kind} <> 'counter' or ${table.dataType} in ('number', 'integer')`,
+    ),
+    check(
+      'parameters_adds_up_check',
+      sql`not ${table.addsUp} or (${table.kind} in ('reading', 'calculated') and ${table.dataType} in ('number', 'integer'))`,
     ),
     check(
       'parameters_context_type_check',

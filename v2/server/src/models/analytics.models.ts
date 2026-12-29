@@ -28,6 +28,7 @@ export type ResolvedMetric = {
   symbol: string | null;
   dataType: string;
   isCounter: boolean;
+  addsUp: boolean;
 };
 
 export type RawValueRow = {
@@ -159,8 +160,9 @@ export async function resolveMetricQuery(deviceIds: string[], metricKey: string)
     symbol: string | null;
     data_type: string;
     is_counter: boolean;
+    adds_up: boolean;
   }>(sql`
-    select d.id as device_id, p.key, p.label, p.unit, p.symbol, p.data_type, p.kind = 'counter' as is_counter
+    select d.id as device_id, p.key, p.label, p.unit, p.symbol, p.data_type, p.kind = 'counter' as is_counter, p.adds_up
     from devices d
     join template_parameters tp on tp.template_id = d.template_id
     join parameters p on p.id = tp.parameter_id and p.key = ${metricKey} and p.kind in ('reading', 'counter', 'calculated')
@@ -174,6 +176,7 @@ export async function resolveMetricQuery(deviceIds: string[], metricKey: string)
     symbol: row.symbol,
     dataType: row.data_type,
     isCounter: row.is_counter,
+    addsUp: row.adds_up,
   }));
 }
 
@@ -190,10 +193,12 @@ export async function discoverMetricsQuery(deviceIds: string[]) {
     symbol: string | null;
     data_type: string;
     is_counter: boolean;
+    adds_up: boolean;
     device_count: number;
   }>(sql`
     select md.key,
       bool_or(md.kind = 'counter') as is_counter,
+      bool_or(md.adds_up) as adds_up,
       mode() within group (order by md.label) as label,
       mode() within group (order by md.unit) as unit,
       mode() within group (order by md.symbol) as symbol,

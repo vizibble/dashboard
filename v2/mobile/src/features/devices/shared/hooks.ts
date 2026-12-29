@@ -103,7 +103,7 @@ export function useReadingTrend(
   metric: DiscoveredMetric,
 ) {
   return useQuery({
-    queryKey: ['reading-trend', organisationId, deviceId, metric.key, metric.is_counter],
+    queryKey: ['reading-trend', organisationId, deviceId, metric.key, metric.is_counter, metric.adds_up],
     queryFn: organisationId
       ? ({ signal }) =>
           fetchReadings(
@@ -113,7 +113,7 @@ export function useReadingTrend(
                 id: metric.key,
                 scope: { device_ids: [deviceId] },
                 metric_key: metric.key,
-                aggregation: metric.is_counter ? 'increase' : 'avg',
+                aggregation: metric.is_counter ? 'increase' : metric.adds_up ? 'sum' : 'avg',
                 time_range: '24h',
               },
             ],

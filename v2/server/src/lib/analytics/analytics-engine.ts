@@ -36,9 +36,9 @@ import {
 } from '@/models/analytics.models';
 
 /**
- * The central telemetry query engine. Every dashboard widget, whatever it draws, goes
- * through `runAnalyticsQuery`: resolve scope → resolve metric → resolve time → aggregate.
- * Missing data stays null; nothing is zero-filled or interpolated.
+ * The telemetry query engine. Every dashboard widget goes through `runAnalyticsQuery`, which
+ * resolves scope, metric and time, then aggregates. Missing data stays null: nothing is
+ * zero-filled or interpolated.
  */
 
 const MAX_SCOPE_DEVICES = 100;
@@ -96,7 +96,8 @@ function numericFamily(dataType: string) {
 }
 
 /**
- * Picks one definition for the metric across devices on different templates. Devices whose parameter has an incompatible type are reported, not mixed in.
+ * Picks one definition for the metric across devices on different templates. Devices whose
+ * parameter has an incompatible type are reported, not mixed in.
  */
 function pickMetric(
   devices: ScopeDevice[],
@@ -167,6 +168,7 @@ function pickMetric(
       symbol: reference.symbol,
       data_type: dataType,
       is_counter: reference.isCounter,
+      adds_up: reference.addsUp,
     },
     deviceIds,
     missing,

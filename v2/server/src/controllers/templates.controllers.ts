@@ -16,15 +16,17 @@ import {
   listTemplatesQuery,
   removeTemplateQuery,
   replaceParametersQuery,
+  saveUnitQuery,
   updateCatalogueEntryQuery,
   updateTemplateQuery,
 } from '@/models/templates.models';
 import { canBeRequired, type RecordedOn } from '@vizibble/shared/context';
-import { validateFormula } from '@vizibble/shared/formula';
+import { formulaInputs, isFormulaKey, riseOf, validateFormula } from '@vizibble/shared/formula';
 import {
   contextRulesProblem,
   createParameterSchema,
   createTemplateSchema,
+  createUnitSchema,
   parameterSchema,
   replaceTemplateParametersSchema,
   templateSchema,
@@ -88,7 +90,68 @@ async function toParameterValues(
     throw new ApiError(400, 'Each parameter key can only be used once.');
   }
 
-  return resolved.map(({ parameterId, required }) => ({ parameterId, required }));
+  return withNeeded(
+    organisationId,
+    resolved.map(({ parameterId, required }) => ({ parameterId, required })),
+  );
+}
+
+/**
+ * Adds what the calculated fields among `values` are worked out from: the fields in their formulas, and
+ * the list that fills those in. Without them a formula would never give a value.
+ */
+async function withNeeded(organisationId: string, values: { parameterId: string; required: boolean }[]) {
+  const catalogue = await listCatalogueQuery(organisationId);
+
+  const byId = new Map(catalogue.map((entry) => [entry.id, entry]));
+
+  const byKey = new Map(catalogue.map((entry) => [entry.key, entry]));
+
+  const all = [...values];
+
+  const add = (entry: { id: string } | undefined) => {
+    if (entry && !all.some((value) => value.parameterId === entry.id)) {
+      all.push({ parameterId: entry.id, required: false });
+    }
+  };
+
+  // `all` grows while it is read, so what was added brings what it needs in turn.
+  for (const { parameterId } of all) {
+    for (const { key } of formulaInputs(byId.get(parameterId)?.formula ?? '')) {
+      const input = byKey.get(key);
+
+      add(input);
+      add(input?.filled_by ? byId.get(input.filled_by) : undefined);
+    }
+  }
+
+  return all;
+}
+
+/** A formula must parse, use fields that exist, and never lead back to its own field. */
+async function checkFormula(organisationId: string, key: string, formula: string | null | undefined) {
+  if (!formula || !validateFormula(formula).valid) {
+    throw new ApiError(400, 'The formula is not valid. Use field keys, numbers, + - * / and brackets.');
+  }
+  const byKey = new Map((await listCatalogueQuery(organisationId)).map((entry) => [entry.key, entry]));
+
+  const used = formulaInputs(formula).map((input) => input.key);
+
+  for (const name of used) {
+    const entry = byKey.get(name);
+
+    if (name === key) {
+      throw new ApiError(400, "A field can't be calculated from itself.");
+    }
+    if (!entry || (entry.data_type !== 'number' && entry.data_type !== 'integer')) {
+      throw new ApiError(400, `The formula uses "${name}", which isn't a number field.`);
+    }
+    for (const { key: inner } of formulaInputs(entry.formula ?? '')) {
+      if (!used.includes(inner) || inner === key) {
+        used.push(inner);
+      }
+    }
+  }
 }
 
 async function templateResponse(templateId: string, organisationId: string) {
@@ -169,6 +232,15 @@ export async function updateTemplateController(req: Request, res: Response) {
     patch.offAfterMinutes = values.off_after_minutes;
   }
 
+  if (values.output_metric_key !== undefined) {
+    const key = values.output_metric_key;
+
+    if (key && !(await listParametersQuery(id)).some((item) => item.key === key && item.adds_up)) {
+      throw new ApiError(400, 'Choose a field of this template that adds up, such as kg or pieces.');
+    }
+    patch.outputMetricKey = key;
+  }
+
   // The running rule is stored as one consistent set: key + rule (+ threshold only for 'above').
   if (patch.runMetricKey !== undefined || patch.runRule !== undefined || patch.runThreshold !== undefined) {
     const current = await findTemplateQuery(id, organisationId);
@@ -232,6 +304,12 @@ export async function replaceTemplateParametersController(req: Request, res: Res
   if (current.run_metric_key && !readings.some((reading) => reading.key === current.run_metric_key)) {
     await updateTemplateQuery(id, organisationId, { runMetricKey: null, runRule: null, runThreshold: null });
   }
+  if (
+    current.output_metric_key &&
+    !(await listParametersQuery(id)).some((item) => item.key === current.output_metric_key)
+  ) {
+    await updateTemplateQuery(id, organisationId, { outputMetricKey: null });
+  }
 
   return sendData(res, await templateResponse(id, organisationId), 200, templateSchema);
 }
@@ -261,7 +339,7 @@ export async function listParametersController(req: Request, res: Response) {
   return sendData(res, await listCatalogueQuery(currentOrganisationId(req)), 200, parameterSchema.array());
 }
 
-/** A key is filled in from a list recorded in the same place, and never, however far the chain goes, from itself. */
+/** A key is filled in from a list recorded in the same place, and never from itself, however long the chain. */
 async function checkSource(
   organisationId: string,
   id: string | null,
@@ -293,6 +371,9 @@ export async function createParameterController(req: Request, res: Response) {
     throw new ApiError(409, `A parameter with key "${values.key}" already exists.`);
   }
   await checkSource(organisationId, null, values);
+  if (values.kind === 'calculated') {
+    await checkFormula(organisationId, values.key, values.formula);
+  }
 
   const created = await insertCatalogueEntryQuery({
     organizationId: organisationId,
@@ -303,6 +384,7 @@ export async function createParameterController(req: Request, res: Response) {
     unit: values.unit ?? null,
     symbol: values.symbol ?? null,
     formula: values.formula ?? null,
+    addsUp: values.adds_up,
     recordedOn: values.recorded_on,
     usesList: values.uses_list,
     startsJob: values.starts_job,
@@ -310,6 +392,83 @@ export async function createParameterController(req: Request, res: Response) {
   });
 
   return sendData(res, created, 201, parameterSchema);
+}
+
+/** Letters and digits of the name; one without Latin letters gets a number, as the key is never shown. */
+function unitKey(label: string) {
+  const key = label
+    .normalize('NFKD')
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, '_')
+    .replace(/^[^a-z]+|_+$/g, '')
+    .slice(0, 80);
+
+  return (
+    key ||
+    `unit_${[...label].reduce((hash, letter) => (hash * 31 + (letter.codePointAt(0) ?? 0)) >>> 0, 7).toString(36)}`
+  );
+}
+
+/** Adds a unit (kg, piece, box): how much of its base goes into one, set per list entry, and the amount. */
+export async function createUnitController(req: Request, res: Response) {
+  const organisationId = currentOrganisationId(req);
+
+  const values = parse(createUnitSchema, body(req));
+
+  const catalogue = await listCatalogueQuery(organisationId);
+
+  const base = catalogue.find((entry) => entry.id === values.base_id);
+
+  const list = catalogue.find((entry) => entry.id === values.filled_by);
+
+  if (!base || !(base.is_counter || base.adds_up) || !isFormulaKey(base.key)) {
+    throw new ApiError(400, 'A unit is counted from a field that adds up, such as a count or another unit.');
+  }
+  if (!list?.uses_list || list.recorded_on !== 'device') {
+    throw new ApiError(400, 'Choose a job list, such as Item, that sets how many go into one.');
+  }
+  const key = unitKey(values.label);
+
+  const sizeKey = `${key}_size`;
+
+  const existing = catalogue.find((entry) => entry.key === key);
+
+  const size = catalogue.find((entry) => entry.key === sizeKey);
+
+  const canReplace = values.replace && existing?.kind === 'calculated' && !existing.is_built_in;
+
+  if (existing && !canReplace) {
+    throw new ApiError(409, `There is already a field called ${existing.label}.`);
+  }
+  if (size && (size.kind !== 'context' || size.data_type !== 'number' || size.is_built_in)) {
+    throw new ApiError(409, `There is already a field called ${size.label}.`);
+  }
+  // Roll from kg while kg comes from roll would never give a value.
+  for (const from = [base.key]; from.length > 0;) {
+    const next = from.pop();
+
+    if (next === key) {
+      throw new ApiError(400, "A unit can't be counted from itself.");
+    }
+    from.push(
+      ...formulaInputs(catalogue.find((entry) => entry.key === next)?.formula ?? '').map(
+        (input) => input.key,
+      ),
+    );
+  }
+
+  const saved = await saveUnitQuery(
+    organisationId,
+    { key: sizeKey, label: `${base.label} in 1 ${values.label}`, filledById: list.id, reuse: Boolean(size) },
+    {
+      id: existing?.id ?? null,
+      key,
+      label: values.label,
+      formula: `${base.is_counter ? riseOf(base.key) : base.key} / ${sizeKey}`,
+    },
+  );
+
+  return sendData(res, saved, 201, parameterSchema);
 }
 
 export async function updateParameterController(req: Request, res: Response) {
@@ -326,8 +485,8 @@ export async function updateParameterController(req: Request, res: Response) {
   }
   const calculated = current.kind === 'calculated';
 
-  if (calculated && !(values.formula && validateFormula(values.formula).valid)) {
-    throw new ApiError(400, 'The formula is not valid. Use field keys, numbers, + - * / and brackets.');
+  if (calculated) {
+    await checkFormula(organisationId, current.key, values.formula);
   }
   const rules = {
     recorded_on: current.recorded_on,
@@ -354,6 +513,7 @@ export async function updateParameterController(req: Request, res: Response) {
     unit: values.unit ?? null,
     symbol: values.symbol ?? null,
     formula: calculated ? values.formula : null,
+    addsUp: values.adds_up ?? current.adds_up,
     usesList: rules.uses_list,
     startsJob: rules.starts_job,
     filledById: rules.filled_by,

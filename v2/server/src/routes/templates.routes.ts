@@ -4,6 +4,7 @@ import { Router } from 'express';
 import {
   createParameterController,
   createTemplateController,
+  createUnitController,
   deleteTemplateController,
   getTemplateController,
   listParametersController,
@@ -36,12 +37,16 @@ templatesRouter
   .all(requireUser, requireOrganisationMember)
   .put(requirePermission({ template: ['update'] }), replaceTemplateParametersController);
 
-// Catalogue of telemetry parameters users pick from when building templates.
 templatesRouter
   .route(routes.parameters.collection)
   .all(requireUser, requireOrganisationMember)
   .get(requirePermission({ template: ['read'] }), listParametersController)
   .post(requirePermission({ template: ['create'] }), createParameterController);
+
+templatesRouter
+  .route(routes.parameters.units)
+  .all(requireUser, requireOrganisationMember)
+  .post(requirePermission({ template: ['create'] }), createUnitController);
 
 templatesRouter
   .route(routes.parameters.item)

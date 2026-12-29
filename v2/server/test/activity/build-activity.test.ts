@@ -34,6 +34,7 @@ describe('buildActivity', () => {
       to: at('10:04'),
       rule: { kind: 'changes', threshold: null, offAfterMs: 180_000 },
       minutes: [minute('10:00', 0, 5), minute('10:01', 5, 9), minute('10:02', 9, 9), minute('10:03', 9, 9)],
+      output: null,
       rejected: null,
       shifts: null,
       context: [],
@@ -54,6 +55,7 @@ describe('buildActivity', () => {
       minute('10:01', 105, 110),
       minute('10:03', 110, 110),
     ],
+    output: null,
     rejected: null,
     shifts: null,
     context: [
@@ -101,7 +103,8 @@ describe('buildActivity', () => {
   });
 
   test('counts per unit, rejects, a stop and shifts', () => {
-    // 12 strokes make 1 piece; it runs 10:00–10:10, then a tea break 10:10–10:20 inside a 10:00–10:30 shift.
+    // 12 strokes make 1 piece; it runs 10:00–10:10, then a tea break 10:10–10:20
+    // inside a 10:00–10:30 shift.
     const shifted = buildActivity({
       from: at('10:00'),
       to: at('10:30'),
@@ -109,6 +112,7 @@ describe('buildActivity', () => {
       minutes: Array.from({ length: 10 }, (_, i) =>
         minute(`10:${String(i).padStart(2, '0')}`, i * 120, (i + 1) * 120),
       ),
+      output: null,
       rejected: 10,
       shifts: [{ from: at('10:00'), to: at('10:30') }],
       context: [change('counts_per_unit', '09:00', 12), change('ideal_rate', '09:00', 60)],
@@ -122,7 +126,8 @@ describe('buildActivity', () => {
     expect(shifted.oee.availability).toBeCloseTo(12 / 30);
     expect(shifted.oee.performance).toBeCloseTo(100 / 12);
     expect(shifted.oee.quality).toBeCloseTo(0.9);
-    // The last state holds for 2 minutes after data ends (slow reporting), so 8 of the 10 break minutes are stopped.
+    // The last state holds for 2 minutes after data ends (slow reporting),
+    // so 8 of the 10 break minutes are stopped.
     expect(shifted.losses.find((loss) => loss.reason === 'Tea break')).toEqual({
       reason: 'Tea break',
       seconds: 480,
@@ -135,6 +140,7 @@ describe('buildActivity', () => {
       to: at('10:02'),
       rule: { kind: 'changes', threshold: null, offAfterMs: 180_000 },
       minutes: [minute('10:00', 0, 1), minute('10:01', 1, 2)],
+      output: null,
       rejected: null,
       shifts: null,
       context: [change('operator', '09:00', 'Ravi'), change('operator', '10:01', null)],

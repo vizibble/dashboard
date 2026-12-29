@@ -1,16 +1,14 @@
 /**
- * Safe arithmetic evaluator for calculated parameters.
+ * Works out calculated parameters, e.g. `temperature * 1.8 + 32`.
+ * Supports + - * /, brackets, numbers and parameter keys. We parse it ourselves because formulas are
+ * typed in by users and must never reach eval().
  *
- * Supports +, -, *, /, parentheses, numbers and parameter keys as variables
- * (e.g. `temperature * 1.8 + 32`). No `eval()` is used anywhere.
+ * `rise(energy)` is how much a running total went up since the last reading.
  *
- * Division by zero and any unreferenced variable both yield `null`; the caller
- * decides how to surface that (typically as "–" in the UI).
+ * Dividing by zero or using a missing value gives null, and the caller decides how to show that.
  */
 
-// ---------------------------------------------------------------------------
 // Tokeniser
-// ---------------------------------------------------------------------------
 
 type TokenKind = 'num' | 'var' | 'op' | 'lparen' | 'rparen' | 'eof';
 
@@ -18,6 +16,9 @@ interface Token {
   kind: TokenKind;
   value: string;
 }
+
+/** The variable name for how much a running total went up since the last reading. */
+export const riseOf = (key: string) => `rise(${key})`;
 
 function tokenise(expr: string): Token[] {
   const tokens: Token[] = [];
@@ -32,7 +33,7 @@ function tokenise(expr: string): Token[] {
       continue;
     }
 
-    // Leading dot is accepted (.5 → 0.5) so users don't have to type the zero.
+    // People type .5 as well as 0.5
     if (/[0-9]/.test(ch) || (ch === '.' && /[0-9]/.test(expr[i + 1] ?? ''))) {
       let num = '';
 
@@ -43,7 +44,16 @@ function tokenise(expr: string): Token[] {
       continue;
     }
 
-    // Variables are parameter keys: letters, digits and underscores, not starting with a digit.
+    // Treat rise(key) as a single variable. The caller passes its value in like any other.
+    const rise = /^rise\s*\(\s*([A-Za-z_][A-Za-z0-9_]*)\s*\)/.exec(expr.slice(i));
+
+    if (rise?.[1]) {
+      tokens.push({ kind: 'var', value: riseOf(rise[1]) });
+      i += rise[0].length;
+      continue;
+    }
+
+    // Keep in step with isFormulaKey
     if (/[A-Za-z_]/.test(ch)) {
       let name = '';
 
@@ -79,15 +89,11 @@ function tokenise(expr: string): Token[] {
   return tokens;
 }
 
-// ---------------------------------------------------------------------------
-// Recursive-descent parser
-//
-// Grammar (standard precedence — lowest to highest):
-//   expr   → term   (('+' | '-') term)*
-//   term   → unary  (('*' | '/') unary)*
-//   unary  → ('-' | '+')? primary
-//   primary → NUM | VAR | '(' expr ')'
-// ---------------------------------------------------------------------------
+// Parser. One method per line below, and the lower ones bind tighter:
+//   expr:    term (('+' | '-') term)*
+//   term:    unary (('*' | '/') unary)*
+//   unary:   ('-' | '+')? primary
+//   primary: NUM | VAR | '(' expr ')'
 
 class Parser {
   private pos = 0;
@@ -130,8 +136,7 @@ class Parser {
 
       const right = this.parseTerm();
 
-      // Propagate null through the whole expression — a missing value poisons
-      // the result rather than silently treating it as zero.
+      // If one value is missing the whole result is, otherwise it would count as 0
       if (left === null || right === null) {
         left = null;
       } else {
@@ -155,8 +160,7 @@ class Parser {
       } else if (op === '*') {
         left = left * right;
       } else {
-        // Division by zero returns null instead of Infinity so widgets show "–"
-        // rather than a meaningless value.
+        // null, because Infinity means nothing on a widget
         left = right === 0 ? null : left / right;
       }
     }
@@ -189,8 +193,7 @@ class Parser {
 
     if (token.kind === 'var') {
       this.consume();
-      // An alias that wasn't supplied by the caller is treated as null so the
-      // entire formula evaluates to null — same as a missing reading.
+      // Not passed in, so treat it like a missing reading
       const val = this.variables[token.value];
 
       return val === undefined ? null : val;
@@ -212,15 +215,21 @@ class Parser {
   }
 }
 
-// ---------------------------------------------------------------------------
 // Public API
-// ---------------------------------------------------------------------------
 
-/**
- * Evaluates a formula string against a map of alias → current value.
- * Returns `null` when any referenced variable is null, the formula is empty,
- * or division by zero is encountered.
- */
+/** The keys a formula uses, and whether it wants the value itself or its rise. */
+export function formulaInputs(expr: string) {
+  return validateFormula(expr).variables.map((name) => {
+    const key = /^rise\((.+)\)$/.exec(name)?.[1];
+
+    return key ? { key, rise: true } : { key: name, rise: false };
+  });
+}
+
+/** Metric keys can have dots and dashes, but in a formula a dash would read as a minus. */
+export const isFormulaKey = (key: string) => /^[A-Za-z_][A-Za-z0-9_]*$/.test(key);
+
+/** Null if the formula is empty or broken, a value is missing, or it divides by zero. */
 export function evaluateFormula(expr: string, variables: Record<string, number | null>): number | null {
   if (!expr.trim()) {
     return null;
@@ -232,11 +241,7 @@ export function evaluateFormula(expr: string, variables: Record<string, number |
   }
 }
 
-/**
- * Checks whether a formula string parses correctly and returns the variable
- * names it references.  Use this in the editor to give inline feedback before
- * the widget is saved.
- */
+/** For checking a formula while someone types it. Also returns the variables it uses. */
 export function validateFormula(expr: string): {
   valid: boolean;
   error?: string;
@@ -257,8 +262,7 @@ export function validateFormula(expr: string): {
       }
     }
 
-    // Parse with every referenced variable set to 1 — we only care about
-    // structural validity, not the actual result.
+    // The parser needs some values to run. 1 will do, we only care if it throws
     const testVars: Record<string, number | null> = {};
 
     for (const v of variables) {
@@ -275,4 +279,40 @@ export function validateFormula(expr: string): {
       variables: [...variables].sort(),
     };
   }
+}
+
+/** Works out every calculated field for one moment. Fields can use each other, a loop gives null. */
+export function evaluateFields(
+  fields: { key: string; formula: string | null }[],
+  known: Map<string, number | null>,
+) {
+  const formulas = new Map(fields.map((field) => [field.key, field.formula ?? '']));
+
+  const values = new Map(known);
+
+  const work = (name: string): number | null => {
+    const value = values.get(name);
+
+    const formula = formulas.get(name);
+
+    if (value !== undefined || formula === undefined) {
+      return value ?? null;
+    }
+    values.set(name, null);
+    const variables = Object.fromEntries(
+      formulaInputs(formula).map(({ key, rise }) => {
+        const variable = rise ? riseOf(key) : key;
+
+        return [variable, work(variable)];
+      }),
+    );
+
+    const result = evaluateFormula(formula, variables);
+
+    values.set(name, result !== null && Number.isFinite(result) ? result : null);
+
+    return values.get(name) ?? null;
+  };
+
+  return fields.map(({ key }) => ({ key, value: work(key) }));
 }

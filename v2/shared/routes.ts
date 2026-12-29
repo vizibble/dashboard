@@ -1,7 +1,6 @@
 /**
- * Single source of truth for API paths (relative to /api/v2).
- * The server registers these patterns; the client builds URLs from them with `buildPath`,
- * so a renamed route fails to compile on both sides instead of 404-ing at runtime.
+ * All the API paths, relative to /api/v2. The server registers these and the client builds its URLs
+ * from them, so renaming a route breaks the build instead of giving a 404 later.
  */
 export const routes = {
   locations: {
@@ -13,31 +12,31 @@ export const routes = {
     item: '/templates/:organisationId/:templateId',
     parameters: '/templates/:organisationId/:templateId/parameters',
   },
-  /** The catalogue templates pick parameters from: built-in ones plus the organisation's own. */
+  /** What templates pick their parameters from: the built-in ones and the organisation's own. */
   parameters: {
     collection: '/parameters/:organisationId',
     item: '/parameters/:organisationId/:parameterId',
+    units: '/parameters/:organisationId/units',
   },
   devices: {
     collection: '/devices/:organisationId',
     item: '/devices/:organisationId/:deviceId',
     rotateKey: '/devices/:organisationId/:deviceId/rotate-key',
   },
-  /** Running / idle / off, stops and OEE of one device. */
+  /** Running, idle and off times, stops and OEE. */
   activity: {
     device: '/devices/:organisationId/:deviceId/activity',
   },
   context: {
     device: '/devices/:organisationId/:deviceId/context',
   },
-  /** A job on a device; its values are the device's context from its start. */
   jobCards: {
     collection: '/job-cards/:organisationId',
     item: '/job-cards/:organisationId/:jobCardId',
     rejects: '/job-cards/:organisationId/:jobCardId/rejects',
     reject: '/job-cards/:organisationId/:jobCardId/rejects/:rejectId',
   },
-  /** Pick lists (operator, item, stop reason…). */
+  /** Operators, items, stop reasons and so on. */
   lists: {
     collection: '/lists/:organisationId',
     item: '/lists/:organisationId/:optionId',
@@ -58,7 +57,7 @@ export const routes = {
     layout: '/dashboards/:organisationId/:dashboardId/layout',
     share: '/dashboards/:organisationId/:dashboardId/share',
   },
-  /** No sign-in: a share link token grants read-only access to one dashboard. */
+  /** No login here. The token in the link gives read-only access to that one dashboard. */
   publicDashboards: {
     item: '/public/dashboards/:token',
     query: '/public/dashboards/:token/query',
@@ -86,7 +85,7 @@ export const routes = {
     metrics: '/analytics/:organisationId/metrics',
     devices: '/analytics/:organisationId/devices',
   },
-  /** The signed-in user's phones, for alert notifications. */
+  /** The user's phones, for alert notifications. */
   push: {
     token: '/push-token',
   },
@@ -98,7 +97,7 @@ export const routes = {
     organisationLogo: '/media/organisations/:organisationId/logo',
     reportImage: '/media/organisations/:organisationId/report-image',
   },
-  /** Signed-in user managing their AI connections (session auth). */
+  /** For users managing their own AI connections, with their normal login. */
   integrations: {
     overview: '/integrations',
     whatsappLinkCodes: '/integrations/whatsapp/link-codes',
@@ -106,8 +105,8 @@ export const routes = {
     aiClient: '/integrations/ai-clients/:clientId',
   },
   /**
-   * Versioned API for Vera, the AI integration service (service credential + user delegation).
-   * Organisation routes reuse the dashboard's controllers and permission checks.
+   * For Vera, our AI service. It logs in as itself and acts for a user. The organisation routes use
+   * the same controllers and permission checks as the dashboard.
    */
   integrationApi: {
     me: '/integrations/v1/me',
@@ -131,6 +130,7 @@ export const routes = {
     template: '/integrations/v1/organisations/:organisationId/templates/:templateId',
     templateParameters: '/integrations/v1/organisations/:organisationId/templates/:templateId/parameters',
     parameters: '/integrations/v1/organisations/:organisationId/parameters',
+    units: '/integrations/v1/organisations/:organisationId/parameters/units',
     dashboardWidgets: '/integrations/v1/organisations/:organisationId/dashboards/:dashboardId/widgets',
     dashboardWidget:
       '/integrations/v1/organisations/:organisationId/dashboards/:dashboardId/widgets/:widgetId',
@@ -166,7 +166,7 @@ export type PathParams<Path extends string> = {
   [K in ParamNames<Path>]: string;
 };
 
-/** buildPath(routes.devices.item, { organisationId, deviceId }) → "/devices/org/dev" (URL-encoded). */
+/** buildPath(routes.devices.item, { organisationId: 'org', deviceId: 'dev' }) gives "/devices/org/dev". */
 export function buildPath<Path extends string>(path: Path, params: PathParams<Path>): string {
   return path.replace(/:([A-Za-z]+)/g, (_, name: string) => {
     const value = (params as Record<string, string>)[name];

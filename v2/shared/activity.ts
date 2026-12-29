@@ -8,7 +8,7 @@ import { timeRanges } from './dashboards';
 
 export const createStopSchema = z
   .object({
-    /** The stop keys of the device's template: its reason, who fixed it… */
+    /** Answers to the template's stop questions: the reason, who fixed it and so on. */
     values: entryValuesSchema,
     starts_at: timestampSchema,
     ends_at: timestampSchema,
@@ -30,7 +30,7 @@ export const stopSchema = z.object({
   note: z.string().nullable(),
 });
 
-// Activity: running / idle / off, output, stops and OEE of one device
+// Activity
 
 export const activityQuerySchema = z.object({
   time_range: z.enum(timeRanges).default('today'),
@@ -47,21 +47,21 @@ const ratio = z.number().nullable();
 export const activitySchema = z.object({
   from: z.coerce.date(),
   to: z.coerce.date(),
-  /** False until the device's template has a running rule. */
+  /** False if nobody has set a running rule on the template yet. */
   has_rule: z.boolean(),
   periods: z.array(z.object({ state: z.enum(deviceStates), from: z.coerce.date(), to: z.coerce.date() })),
-  /** Seconds. `planned` is shift time (all of it without shifts). */
+  /** All in seconds. `planned` is shift time, or the whole range if there are no shifts. */
   totals: z.object({ running: z.number(), idle: z.number(), off: z.number(), planned: z.number() }),
-  /** Units made while running in shift time; null when the rule isn't a counter. */
+  /** Made while running during shifts. Null if we can't work out output. */
   produced: z.number().nullable(),
-  /** Units made in the whole range, shift time or not; progress against a target. */
+  /** Made in the whole range, in or out of shifts. Use this one against a target. */
   made: z.number().nullable(),
-  /** Units rejected in shift time, from the template's reject counter; null without one. */
+  /** Rejected during shifts. Null if the template has no reject counter. */
   rejected: z.number().nullable(),
-  /** Rejects by the reason recorded; "No reason" includes totals sent by the device. */
+  /** "No reason" also covers totals the device sent, since those come without a reason. */
   rejects_by_reason: z.array(z.object({ reason: z.string(), quantity: z.number() })),
   oee: z.object({ availability: ratio, performance: ratio, quality: ratio, oee: ratio }),
-  /** Stops of 5 minutes or more in shift time, with the recorded stop if there is one. */
+  /** Only stops of 5 minutes or more during shifts. `stop` is what someone recorded for it, if anyone did. */
   stops: z.array(
     z.object({
       state: z.enum(['idle', 'off']),
@@ -70,9 +70,9 @@ export const activitySchema = z.object({
       stop: stopSchema.nullable(),
     }),
   ),
-  /** Stopped seconds in shift time per reason ("No reason" when none was recorded). */
+  /** Seconds lost during shifts, by reason. "No reason" if nobody recorded one. */
   losses: z.array(z.object({ reason: z.string(), seconds: z.number() })),
-  /** Running time and output per value of each text context key ("Not set" when empty), overtime included. */
+  /** One row per value of each text key, "Not set" if it was empty. Counts overtime too. */
   by_context: z.array(
     z.object({
       key: z.string(),
@@ -80,7 +80,10 @@ export const activitySchema = z.object({
       value: z.string(),
       running: z.number(),
       produced: z.number().nullable(),
-      /** Rejects of the jobs in the range, by their time inside it; "Shared job" when nobody can be named. */
+      /**
+       * From jobs that overlap the range, split by how long each value was set.
+       * "Shared job" when we can't pin it on one person.
+       */
       rejected: z.number(),
     }),
   ),

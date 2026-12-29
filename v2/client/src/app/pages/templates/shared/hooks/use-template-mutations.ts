@@ -7,6 +7,7 @@ import { listQueries } from '@/app/pages/shifts-and-lists/shared/queries';
 import {
   createParameter,
   createTemplate,
+  createUnit,
   deleteTemplate,
   replaceTemplateParameters,
   updateParameter,
@@ -16,6 +17,7 @@ import { templateQueries } from '@/app/pages/templates/shared/queries';
 import type {
   CreateParameterInput,
   CreateTemplateValues,
+  CreateUnitInput,
   Template,
   TemplateParameterInput,
   UpdateParameterInput,
@@ -125,12 +127,13 @@ export function useUpdateParameter(organisationId: string) {
   });
 }
 
-/** Adds a custom parameter to the organisation's catalogue. */
+/** Adds a field to the organisation's catalogue: a parameter, or a unit of what is made. */
 export function useCreateParameter(organisationId: string) {
   const queryClient = useQueryClient();
 
   return useMutation({
-    mutationFn: (values: CreateParameterInput) => createParameter(organisationId, values),
+    mutationFn: (values: CreateParameterInput | CreateUnitInput) =>
+      'base_id' in values ? createUnit(organisationId, values) : createParameter(organisationId, values),
     onSuccess: async (definition) => {
       // Show the new parameter in the picker right away, then confirm with the server.
       queryClient.setQueryData(templateQueries.catalogue(organisationId).queryKey, (current) =>

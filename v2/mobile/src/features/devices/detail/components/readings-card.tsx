@@ -123,7 +123,7 @@ function Trend({ deviceId, metric }: { deviceId: string; metric: DiscoveredMetri
   return (
     <View className="px-3.5 pb-3">
       <Text className="text-xs font-semibold text-slate-500">
-        {metric.is_counter ? 'Added over the last 24 hours' : 'Last 24 hours'}
+        {metric.is_counter || metric.adds_up ? 'Added over the last 24 hours' : 'Last 24 hours'}
       </Text>
       {trendQuery.isPending ? (
         <View className="mt-2 h-24 rounded-xl bg-mist" />

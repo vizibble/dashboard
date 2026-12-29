@@ -40,6 +40,7 @@ import {
   type CreateOptionInput,
   type CreateRejectInput,
   type CreateStopInput,
+  type CreateUnitInput,
   type SaveOptionInput,
   type SetContextInput,
   type TemplateParameterInput,
@@ -583,6 +584,7 @@ export const vizibble = {
       unit?: string | null;
       symbol?: string | null;
       is_counter?: boolean;
+      adds_up?: boolean;
       uses_list?: boolean;
     },
   ) =>
@@ -593,6 +595,19 @@ export const vizibble = {
         path: buildPath(routes.integrationApi.parameters, {
           organisationId,
         }),
+        delegation: d,
+        body,
+        retry: false,
+      },
+      parameterSchema,
+    ),
+
+  createUnit: (d: Delegation, organisationId: string, body: CreateUnitInput) =>
+    call(
+      {
+        operation: 'create_unit',
+        method: 'POST',
+        path: buildPath(routes.integrationApi.units, { organisationId }),
         delegation: d,
         body,
         retry: false,

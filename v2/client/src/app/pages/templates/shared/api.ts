@@ -4,6 +4,7 @@ import { parameterSchema, templateSchema, templateSummarySchema } from '@vizibbl
 import type {
   CreateParameterInput,
   CreateTemplateValues,
+  CreateUnitInput,
   TemplateParameterInput,
   UpdateParameterInput,
   UpdateTemplateInput,
@@ -69,6 +70,11 @@ export function updateParameter(organisationId: string, parameterId: string, val
     values,
     parameterSchema,
   );
+}
+
+/** Adds a unit of what is made; returns its amount field. */
+export function createUnit(organisationId: string, values: CreateUnitInput) {
+  return api.post(buildPath(routes.parameters.units, { organisationId }), values, parameterSchema);
 }
 
 export function createParameter(organisationId: string, values: CreateParameterInput) {

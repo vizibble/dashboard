@@ -137,7 +137,19 @@ export async function listShiftWindowsQuery(organisationId: string, timezone: st
   );
 }
 
-/** The running rule and reject counter from the device's template. */
+/** How much of a field that adds up was made in each minute with a value, by the minute's start. */
+export async function listOutputMinutesQuery(deviceId: string, metricKey: string, from: Date, to: Date) {
+  const rows = await db.execute<{ minute: string; made: number }>(sql`
+    select extract(epoch from time_bucket('1 minute', timestamp)) * 1000 as minute, sum(value_numeric) as made
+    from telemetry
+    where device_id = ${deviceId} and metric_key = ${metricKey} and value_numeric is not null
+      and timestamp >= ${from.toISOString()} and timestamp < ${to.toISOString()}
+    group by 1`);
+
+  return new Map(rows.map((row) => [Number(row.minute), Number(row.made)]));
+}
+
+/** The running rule and output field from the device's template. */
 export async function findRunRuleQuery(deviceId: string, organisationId: string) {
   const [row] = await db
     .select({
@@ -145,6 +157,7 @@ export async function findRunRuleQuery(deviceId: string, organisationId: string)
       rule: deviceTemplate.runRule,
       threshold: deviceTemplate.runThreshold,
       offAfterMinutes: deviceTemplate.offAfterMinutes,
+      outputKey: deviceTemplate.outputMetricKey,
     })
     .from(device)
     .innerJoin(deviceTemplate, eq(device.templateId, deviceTemplate.id))

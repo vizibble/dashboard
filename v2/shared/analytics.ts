@@ -7,8 +7,8 @@ import { aggregations, bucketSizes, metricDataTypes, timeRanges } from './dashbo
 // Requests
 
 /**
- * Which devices a query reads. Empty lists mean the whole organisation.
- * Devices, locations and templates combine (union); every id is checked against the organisation.
+ * Leave all the lists empty to get the whole organisation. Otherwise a device is included if it
+ * matches any of them. The server checks every id belongs to the organisation.
  */
 export const analyticsScopeSchema = z
   .object({
@@ -21,19 +21,19 @@ export const analyticsScopeSchema = z
 
 export const analyticsQuerySchema = z
   .object({
-    /** Caller's key for matching results to widgets. */
+    /** Set by the caller, so it can match results back to its widgets. */
     id: z.string().min(1).max(100),
     scope: analyticsScopeSchema,
     metric_key: metricKeySchema,
     aggregation: z.enum(aggregations),
-    /** `series` buckets over time; `summary` returns one value per device (or overall). */
+    /** `series` gives values over time, `summary` gives one per device (or one overall). */
     mode: z.enum(['series', 'summary']).default('series'),
     bucket_size: z.enum(bucketSizes).default('auto'),
     split_by_device: z.boolean().default(true),
     time_range: z.enum(timeRanges).default('24h'),
     time_from: timestampSchema.nullable().optional(),
     time_to: timestampSchema.nullable().optional(),
-    /** Summary mode: also compute the preceding period of the same length or calendar unit. */
+    /** Summary only. Also works out the period just before this one. */
     compare_previous: z.boolean().default(false),
   })
   .strict()
@@ -67,11 +67,16 @@ export const metricInfoSchema = z.object({
   unit: z.string().nullable(),
   symbol: z.string().nullable(),
   data_type: z.enum(metricDataTypes),
-  /** A running total (energy meter, stroke counter): use "change over period", not sum or average. */
+  /**
+   * Running total, like an energy meter or stroke counter. Summing or averaging it makes no sense,
+   * use `increase`.
+   */
   is_counter: z.boolean(),
+  /** Each value is what was added since the last one, so you can sum them. */
+  adds_up: z.boolean(),
 });
 
-/** `value: null` is a bucket with no readings. It is never zero-filled. */
+/** A null value means no readings in that bucket. Don't turn it into 0. */
 export const seriesPointSchema = z.object({
   t: z.coerce.date(),
   value: valueSchema,
@@ -88,7 +93,7 @@ export const summaryValueSchema = z.object({
   device_id: z.string().nullable(),
   device_name: z.string().nullable(),
   value: valueSchema,
-  /** Reading time for `latest`; null for aggregates. */
+  /** When the reading was taken. Only set for `latest`. */
   t: z.coerce.date().nullable(),
   count: z.number(),
   previous: valueSchema.optional(),
@@ -156,13 +161,15 @@ export type DiscoveredMetric = z.infer<typeof discoveredMetricSchema>;
 export type DeviceStatus = z.infer<typeof deviceStatusSchema>;
 export type DeviceStatusList = z.infer<typeof deviceStatusListSchema>;
 
-// Widget → query
+// Widgets to queries
+
 /**
- * Turns saved widgets into analytics queries. Shared so the client (live dashboards) and
- * the server (public share links, which never accept client-built queries) build identical ones.
+ * Turns saved widgets into analytics queries. It's in shared because live dashboards build these in
+ * the client, but public share links build them on the server (we don't accept queries from there).
+ * Both have to come out the same.
  */
 
-/** Filters chosen in the dashboard bar. They apply to every widget that doesn't override them. */
+/** What's picked in the dashboard bar. A widget with its own time range ignores it. */
 export type DashboardFilters = {
   timeRange: TimeRange;
   timeFrom: string | null;
@@ -186,7 +193,6 @@ type WidgetConfig = Pick<
 type DashboardOwner = Pick<DashboardDetail, 'device_id' | 'location_id' | 'template_id'>;
 type WidgetSource = NonNullable<WidgetInput['sources']>[number];
 
-/** The dashboard's own scope, narrowed by the location/device filter when one is chosen. */
 export function dashboardScope(dashboard: DashboardOwner) {
   const deviceIds: string[] = [];
 
@@ -207,7 +213,6 @@ export function dashboardScope(dashboard: DashboardOwner) {
   };
 }
 
-/** The devices and locations a widget's own sources select. */
 export function sourcesScope(sources: WidgetSource[]): AnalyticsScope {
   const deviceIds: string[] = [];
 
@@ -235,7 +240,7 @@ export function sourcesScope(sources: WidgetSource[]): AnalyticsScope {
   };
 }
 
-/** A widget with its own sources ignores the dashboard scope. */
+/** If a widget has its own sources, the dashboard's scope doesn't apply. */
 export function widgetScope(sources: WidgetSource[], dashboard: DashboardOwner): AnalyticsScope {
   if (sources.length > 0) {
     return sourcesScope(sources);
@@ -244,7 +249,6 @@ export function widgetScope(sources: WidgetSource[], dashboard: DashboardOwner):
   return dashboardScope(dashboard);
 }
 
-/** A widget's own time range, or the dashboard's when it doesn't set one. */
 function widgetTime(widget: WidgetConfig, filters: DashboardFilters) {
   if (widget.time_range == null) {
     return {
@@ -261,7 +265,7 @@ function widgetTime(widget: WidgetConfig, filters: DashboardFilters) {
   };
 }
 
-/** Widgets that show one value per device (or one in total), not readings over time. */
+/** These show one value per device (or one overall) instead of readings over time. */
 const SUMMARY_TYPES: readonly WidgetConfig['type'][] = [
   'kpi',
   'gauge',
@@ -273,7 +277,7 @@ const SUMMARY_TYPES: readonly WidgetConfig['type'][] = [
   'breakdown',
 ];
 
-/** Widgets that always combine every device into one value or one line. */
+/** These always combine all devices into one value. */
 const SINGLE_VALUE_TYPES: readonly WidgetConfig['type'][] = ['gauge'];
 
 function queryMode(widget: WidgetConfig): AnalyticsQuery['mode'] {
@@ -287,7 +291,6 @@ function queryMode(widget: WidgetConfig): AnalyticsQuery['mode'] {
   return 'series';
 }
 
-/** Builds the analytics query of a widget. */
 export function buildWidgetQuery(
   id: string,
   widget: WidgetConfig,
@@ -305,13 +308,13 @@ export function buildWidgetQuery(
     aggregation,
     mode: queryMode(widget),
     bucket_size: widget.bucket_size ?? 'auto',
-    // Activity widgets need every device, whatever was saved.
+    // These need every device, even if the widget was saved with this off
     split_by_device: ['oee', 'activity', 'breakdown'].includes(widget.type)
       ? true
       : SINGLE_VALUE_TYPES.includes(widget.type)
         ? false
         : (widget.split_by_device ?? true),
-    // Only a headline value with a calculation has a previous period to compare with.
+    // A latest reading has no previous period to compare with
     compare_previous:
       widget.type === 'kpi' &&
       aggregation !== 'latest' &&

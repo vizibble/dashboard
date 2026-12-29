@@ -107,6 +107,10 @@ const fits = (type: WidgetType, metric: MetricInfo, aggregation: Aggregation) =>
   isCompatible(type, metric.data_type, aggregation) && suitsCounter(aggregation, metric.is_counter);
 
 function defaultAggregation(type: WidgetType, metric: MetricInfo): Aggregation {
+  // Amounts since the last report: their sum is what was made.
+  if (metric.adds_up && fits(type, metric, 'sum')) {
+    return 'sum';
+  }
   const order: Aggregation[] = ['line', 'bar'].includes(type)
     ? ['avg', 'increase', 'raw', 'count']
     : ['increase', 'latest', 'raw'];

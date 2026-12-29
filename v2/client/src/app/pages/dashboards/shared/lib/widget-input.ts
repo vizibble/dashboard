@@ -157,7 +157,7 @@ export function withWidgetType(
 
 /**
  * Keeps the calculation when the parameter supports it, otherwise the first one that fits. A
- * running total starts on "change over period", the only sum-like calculation that fits it.
+ * running total starts on "change over period" and amounts on their sum: what was made in the period.
  */
 function aggregationFor(current: WidgetInput, metric: DiscoveredMetric | undefined): Aggregation {
   const allowed = metric ? aggregationOptions(current.type, metric) : [];
@@ -166,6 +166,10 @@ function aggregationFor(current: WidgetInput, metric: DiscoveredMetric | undefin
 
   if (metric?.is_counter && allowed.includes('increase')) {
     return 'increase';
+  }
+  // Amounts since the last report: their sum is what was made.
+  if (metric?.adds_up && allowed.includes('sum')) {
+    return 'sum';
   }
   if (allowed.includes(currentAggregation)) {
     return currentAggregation;

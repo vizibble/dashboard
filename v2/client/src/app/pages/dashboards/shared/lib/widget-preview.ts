@@ -110,6 +110,7 @@ export function previewResult(values: WidgetInput, metric: DiscoveredMetric | un
       symbol: metric?.symbol ?? null,
       data_type: dataType,
       is_counter: metric?.is_counter ?? false,
+      adds_up: metric?.adds_up ?? false,
     },
     range: { from, to, timezone: Intl.DateTimeFormat().resolvedOptions().timeZone, bucket_size: null },
     series: devices.map((device, index) => ({

@@ -1,6 +1,5 @@
 import type { telemetry } from '@/db/schema';
 import { contextValueSchema } from '@vizibble/shared/context';
-import { evaluateFormula } from '@vizibble/shared/formula';
 import type { IngestTelemetryInput } from '@vizibble/shared/telemetry';
 
 type Reading = { key: string; at: Date; value: IngestTelemetryInput[number]['values'][string] };
@@ -105,46 +104,8 @@ export function routeReadings(readings: Reading[], routing: DeviceRouting) {
   return { byDevice, skipped, problems };
 }
 
-/**
- * Adds a row for each calculated parameter at every timestamp where all its inputs were sent.
- * Stored like readings, so dashboards, alerts and reports treat them the same way.
- */
-export function withCalculated(rows: Row[], calculated: { key: string; formula: string | null }[]): Row[] {
-  if (calculated.length === 0) {
-    return rows;
-  }
-  const byTime = new Map<number, Record<string, number | null>>();
-
-  for (const row of rows) {
-    const time = row.timestamp instanceof Date ? row.timestamp.getTime() : 0;
-
-    const values = byTime.get(time) ?? {};
-
-    values[row.metricKey] = row.valueNumeric ?? null;
-    byTime.set(time, values);
-  }
-  const added: Row[] = [];
-
-  for (const [time, values] of byTime) {
-    for (const { key, formula } of calculated) {
-      const value = formula ? evaluateFormula(formula, values) : null;
-
-      if (value !== null && Number.isFinite(value)) {
-        added.push({
-          metricKey: key,
-          timestamp: new Date(time),
-          valueNumeric: value,
-          valueText: null,
-          valueBoolean: null,
-        });
-      }
-    }
-  }
-
-  return [...rows, ...added];
-}
-
-// shortcut: a device can register at most 64 input names, so a broken one can't grow forever; raise if real hardware needs more.
+// Shortcut: a device can register at most 64 input names, so a broken one can't grow forever.
+// Raise it if real hardware needs more.
 const MAX_INPUTS = 64;
 
 export type LatestInput = {

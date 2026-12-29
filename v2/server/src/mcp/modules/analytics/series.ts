@@ -19,7 +19,7 @@ type SeriesRequest = {
  * the server refuses whichever of the two makes no sense for the metric.
  */
 export async function bucketsOf(ctx: ToolContext, organisationId: string, request: SeriesRequest) {
-  const calculations = ['avg', 'increase', 'min', 'max'] as const;
+  const calculations = ['avg', 'sum', 'increase', 'min', 'max'] as const;
 
   const batch = await ctx.api.analytics(
     ctx.delegation,
@@ -45,9 +45,12 @@ export async function bucketsOf(ctx: ToolContext, organisationId: string, reques
 
     const average = of('avg');
 
-    const result = ensureResult(average?.error ? of('increase') : average);
+    const measured = average?.metric?.adds_up ? of('sum') : average;
 
-    const isCounter = result.metric?.is_counter ?? false;
+    const result = ensureResult(average?.error ? of('increase') : measured);
+
+    // Both are measured by how much was added in a bucket.
+    const isCounter = Boolean(result.metric?.is_counter) || Boolean(result.metric?.adds_up);
 
     const numbers = (aggregation: string, deviceId: string | null) =>
       new Map(
@@ -65,7 +68,7 @@ export async function bucketsOf(ctx: ToolContext, organisationId: string, reques
         key: result.metric.key,
         label: result.metric.label,
         unit: unitOf(result.metric),
-        measured: isCounter ? 'rise per bucket (running total)' : 'average per bucket',
+        measured: isCounter ? 'amount added per bucket' : 'average per bucket',
       },
       devices: result.series.map((s) => {
         const low = numbers('min', s.device_id);

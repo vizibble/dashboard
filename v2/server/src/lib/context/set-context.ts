@@ -1,6 +1,7 @@
 import type { ContextChange } from '@vizibble/shared/context';
 
 import { ApiError } from '@/lib/core/http';
+import { recalculateFromJob } from '@/lib/telemetry/recalculate';
 import {
   listDeviceContextKeysQuery,
   setContextQuery,
@@ -190,7 +191,10 @@ export async function enteredChanges(
   return changes;
 }
 
-/** Sets context keys on one device. A person gets all or nothing; a device keeps its good keys, like its readings. */
+/**
+ * Sets context keys on one device. A person gets all or nothing; a device keeps its good keys, like
+ * its readings.
+ */
 export async function setDeviceContext(
   device: { id: string; organizationId: string; templateId: string },
   incoming: Incoming[],
@@ -216,6 +220,13 @@ export async function setDeviceContext(
     { organisationId: device.organizationId, source: by.source, setBy: by.userId },
     changes,
   );
+
+  if (stored > 0) {
+    await recalculateFromJob(
+      device,
+      changes.map((change) => change.at),
+    );
+  }
 
   return { stored, skipped };
 }

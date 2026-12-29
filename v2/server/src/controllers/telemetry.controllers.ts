@@ -6,7 +6,8 @@ import { ApiError, body, parse, sendData } from '@/lib/core/http';
 import { hashKey } from '@/lib/core/keys';
 import { logger } from '@/lib/core/logger';
 import { notifyTelemetry } from '@/lib/dashboards/dashboards-realtime';
-import { latestInputs, routeReadings, splitEntries, withCalculated } from '@/lib/telemetry/route-readings';
+import { calculateNewReadings } from '@/lib/telemetry/recalculate';
+import { latestInputs, routeReadings, splitEntries } from '@/lib/telemetry/route-readings';
 import { currentOrganisationId } from '@/middleware/require-organisation-member';
 import { listDeviceContextKeysQuery } from '@/models/context.models';
 import {
@@ -39,9 +40,8 @@ export async function ingestTelemetryController(req: Request, res: Response) {
   }
 
   // The key belongs to one device, so only that device's template is needed for type checks.
-  const [metrics, calculated, contextKeys] = await Promise.all([
+  const [metrics, contextKeys] = await Promise.all([
     listTemplateParametersOfKindQuery(device.templateId, 'reading'),
-    listTemplateParametersOfKindQuery(device.templateId, 'calculated'),
     listDeviceContextKeysQuery(device.templateId),
   ]);
 
@@ -60,9 +60,10 @@ export async function ingestTelemetryController(req: Request, res: Response) {
   });
 
   // Unusable readings are accepted and dropped: refusing them would block the device's offline backlog.
-  for (const [deviceId, rows] of byDevice) {
-    await insertReadingsQuery(deviceId, withCalculated(rows, calculated));
-    notifyTelemetry(device.organizationId, deviceId);
+  const rows = byDevice.get(device.id) ?? [];
+
+  if (rows.length > 0) {
+    await insertReadingsQuery(device.id, rows);
   }
   const known = (await listDeviceInputsQuery(device.id)).map((input) => input.name);
 
@@ -73,10 +74,6 @@ export async function ingestTelemetryController(req: Request, res: Response) {
       deviceId: device.id,
     })),
   );
-  // Readings are stored either way; an unavailable queue must not fail ingestion.
-  enqueueInstantAlertCheck(device.organizationId).catch((error: unknown) =>
-    logger.error('Could not queue an instant alert check', { error }),
-  );
 
   // Context changes (operator, grade…) sent with the readings.
   if (context.length > 0) {
@@ -84,6 +81,18 @@ export async function ingestTelemetryController(req: Request, res: Response) {
 
     skippedContext.push(...result.skipped);
   }
+  // After the context, which some of them are worked out with.
+  await calculateNewReadings(
+    device,
+    rows.map((row) => new Date(row.timestamp).getTime()),
+  );
+  if (rows.length > 0) {
+    notifyTelemetry(device.organizationId, device.id);
+  }
+  // Readings are stored either way; an unavailable queue must not fail ingestion.
+  enqueueInstantAlertCheck(device.organizationId).catch((error: unknown) =>
+    logger.error('Could not queue an instant alert check', { error }),
+  );
 
   return sendData(
     res,

@@ -57,6 +57,7 @@ type Metric = {
   symbol: string;
   data_type: 'number';
   is_counter: boolean;
+  adds_up: boolean;
   /** The reading at t, or for a counter how much it rose in the quarter hour from t. */
   at: (deviceId: string, t: number) => number | null;
 };
@@ -74,6 +75,7 @@ const metric = (
   symbol,
   data_type: 'number',
   is_counter,
+  adds_up: false,
   at,
 });
 

@@ -84,6 +84,7 @@ import {
 import {
   createParameterController,
   createTemplateController,
+  createUnitController,
   deleteTemplateController,
   getTemplateController,
   listParametersController,
@@ -322,6 +323,13 @@ integrationApi.post(
   ...writer,
   requirePermission({ template: ['create'] }),
   createParameterController,
+);
+
+integrationApi.post(
+  routes.integrationApi.units,
+  ...writer,
+  requirePermission({ template: ['create'] }),
+  createUnitController,
 );
 
 integrationApi.get(

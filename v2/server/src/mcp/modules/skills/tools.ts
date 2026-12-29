@@ -69,6 +69,7 @@ const skills = {
       'find_anything for the location and a template that already fits. Reuse them if they do.',
       'If no template fits: check the catalogue with list_device_metrics (no device_id), create_metric only for what is missing, then create_template.',
       'create_location if needed; devices go only in locations that do not contain others.',
+      'If it makes something counted in units (kg, pieces, rolls, metres): create_unit for each, add them with set_template_parameters, set output_metric_key with update_template, and put the numbers on each item with save_list_entry. They count only while a job with that item runs.',
       'create_device. Its key is shown only on the website: give the link with dashboard_link.',
       'Offer, but do not do unasked: a dashboard with its main readings and an alert on the most important one.',
     ],

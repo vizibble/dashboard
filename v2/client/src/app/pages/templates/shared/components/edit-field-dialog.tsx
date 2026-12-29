@@ -2,6 +2,7 @@ import { useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { DetailRulesFields } from '@/app/pages/templates/shared/components/detail-rules-fields';
+import { FormulaField } from '@/app/pages/templates/shared/components/formula-field';
 import { useUpdateParameter } from '@/app/pages/templates/shared/hooks/use-template-mutations';
 import { useFetchParameters } from '@/app/pages/templates/shared/hooks/use-template-queries';
 import type { DetailRules } from '@/app/pages/templates/shared/lib/parameters';
@@ -49,13 +50,6 @@ export function EditFieldDialog({ field, onClose }: { field: Parameter; onClose:
     { id: 'edit-label', label: 'Name', value: label, set: setLabel, shown: true },
     { id: 'edit-unit', label: 'Unit', value: unit, set: setUnit, shown: numeric },
     { id: 'edit-symbol', label: 'Unit symbol', value: symbol, set: setSymbol, shown: numeric },
-    {
-      id: 'edit-formula',
-      label: 'Formula',
-      value: formula,
-      set: setFormula,
-      shown: field.kind === 'calculated',
-    },
   ].filter((input) => input.shown);
 
   return (
@@ -95,10 +89,7 @@ export function EditFieldDialog({ field, onClose }: { field: Parameter; onClose:
         >
           {inputs.map((input) => (
             <Field key={input.id}>
-              <FieldLabel
-                htmlFor={input.id}
-                required={input.id === 'edit-label' || input.id === 'edit-formula'}
-              >
+              <FieldLabel htmlFor={input.id} required={input.id === 'edit-label'}>
                 {input.label}
               </FieldLabel>
               <Input
@@ -111,6 +102,15 @@ export function EditFieldDialog({ field, onClose }: { field: Parameter; onClose:
               />
             </Field>
           ))}
+          {field.kind === 'calculated' && (
+            <FormulaField
+              id="edit-formula"
+              value={formula}
+              onChange={setFormula}
+              fields={catalogue}
+              disabled={update.isPending}
+            />
+          )}
           {field.kind === 'context' && (
             <DetailRulesFields
               id={field.id}

@@ -11,6 +11,7 @@ import { z } from 'zod';
 
 import { assertRequired, enteredChanges } from '@/lib/context/set-context';
 import { ApiError, body, parse, sendData, uuidParam } from '@/lib/core/http';
+import { recalculateFromJob } from '@/lib/telemetry/recalculate';
 import { currentOrganisationId } from '@/middleware/require-organisation-member';
 import { currentUserId } from '@/middleware/require-user';
 import {
@@ -192,6 +193,7 @@ export async function createJobCardController(req: Request, res: Response) {
     { organisationId, userId: currentUserId(req) },
     values.continues,
   );
+  await recalculateFromJob(found, [startedAt]);
 
   return sendCard(res, id, organisationId, 201);
 }
@@ -284,6 +286,13 @@ export async function updateJobCardController(req: Request, res: Response) {
     },
     { organisationId, userId: currentUserId(req) },
   );
+  await recalculateFromJob({ id: card.device_id, templateId: card.template_id }, [
+    ...changes.map((change) => change.at),
+    startedAt,
+    startedAt && card.started_at,
+    endedAt,
+    endedAt !== undefined && card.ended_at,
+  ]);
 
   return sendCard(res, id, organisationId, 200);
 }
@@ -366,5 +375,6 @@ export async function deleteJobCardController(req: Request, res: Response) {
     throw new ApiError(404, 'Job card not found.');
   }
   await deleteJobCardQuery(card);
+  await recalculateFromJob({ id: card.device_id, templateId: card.template_id }, [card.started_at]);
   res.status(204).end();
 }

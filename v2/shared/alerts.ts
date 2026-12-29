@@ -4,15 +4,15 @@ import { idSchema, metricKeySchema, nameSchema } from './common';
 
 // Vocabulary
 
-/** How often an alert is checked: on every new reading, or once per finished hour, day or week. */
+/** Instant checks every new reading. The rest check once the hour, day or week is over. */
 export const alertFrequencies = ['instant', 'hourly', 'daily', 'weekly'] as const;
 
-/** What is compared with the limit: the newest reading, or a summary of the period. */
+/** What we compare with the limit: the newest reading, or a summary of the period. */
 export const alertCalculations = ['latest', 'avg', 'min', 'max', 'sum'] as const;
 
 export const alertLimitOperators = ['above', 'at_or_above', 'below', 'at_or_below'] as const;
 
-/** `changed` watches a job detail (item, operator…) for a new value; the others compare a reading with a limit. */
+/** `changed` fires when a job detail (item, operator...) gets a new value. The rest need a limit. */
 export const alertOperators = [...alertLimitOperators, 'changed'] as const;
 
 export const alertStatuses = ['ok', 'firing'] as const;
@@ -27,12 +27,12 @@ export type AlertEventKind = (typeof alertEventKinds)[number];
 
 export const MAX_ALERT_RECIPIENTS = 50;
 
-/** The calculation an alert uses when it is not chosen: instant alerts read the newest value. */
+/** Used when nobody picked a calculation. */
 export function defaultCalculation(frequency: AlertFrequency): AlertCalculation {
   return frequency === 'instant' ? 'latest' : 'avg';
 }
 
-/** Whether `value` meets the condition. The single definition used by every check. */
+/** Every alert check goes through here, so they can't disagree about what "above" means. */
 export function meetsCondition(value: number, operator: AlertLimitOperator, threshold: number) {
   switch (operator) {
     case 'above':
@@ -47,8 +47,8 @@ export function meetsCondition(value: number, operator: AlertLimitOperator, thre
 }
 
 /**
- * What the system itself measures about a device, watched like a reading: the minutes since it
- * last sent data, or since it stopped (by its template's running rule). Counted within the shift.
+ * Things we work out ourselves but alert on like any reading: minutes since the device last sent
+ * data, and minutes since it stopped (going by the template's running rule). Only shift time counts.
  */
 export const deviceStateMetrics = [
   { key: 'minutes_without_data', label: 'Minutes without data' },
@@ -59,6 +59,7 @@ export const deviceStateMetrics = [
   symbol: null,
   data_type: 'number' as const,
   is_counter: false,
+  adds_up: false,
 }));
 
 export const deviceStateMetric = (key: string | null) =>
@@ -87,11 +88,11 @@ const recipientsSchema = z
 const ruleFields = {
   name: nameSchema,
   enabled: z.boolean(),
-  /** Empty = every device in the organisation. */
+  /** Empty means every device in the organisation. */
   sources: z.array(sourceSchema).max(50),
   metric_key: metricKeySchema,
   operator: z.enum(alertOperators),
-  /** Null for `changed`, which has no limit. */
+  /** Null for `changed`, there's no limit to compare with. */
   threshold: z.number().finite().nullable(),
   frequency: z.enum(alertFrequencies),
   calculation: z.enum(alertCalculations),
@@ -105,8 +106,8 @@ type RuleShape = {
 };
 
 /**
- * A limit goes with every operator but `changed`, which is always instant. An instant alert reads the
- * newest value; an alert checked per period summarises that period.
+ * `changed` has no limit and is always instant. Instant alerts look at the latest reading,
+ * the others need a summary of their period.
  */
 function refineRule<T extends RuleShape, I>(schema: z.ZodType<T, I>) {
   return schema
@@ -139,15 +140,15 @@ export const alertInputSchema = refineRule(
     .strict(),
 );
 
-/** Saved alerts need someone to tell; a preview doesn't. */
+/** You can preview an alert without recipients, but not save one. */
 export const saveAlertSchema = alertInputSchema.refine((value) => value.recipients.length > 0, {
   message: 'Add at least one recipient',
   path: ['recipients'],
 });
 
 /**
- * A partial edit for callers that must not touch recipients (AI channels). Anything omitted
- * keeps its saved value; the merged result is checked with saveAlertSchema.
+ * For AI channels, which aren't allowed to touch recipients. Anything left out keeps its saved value.
+ * Check the merged result with saveAlertSchema before saving.
  */
 export const alertPatchSchema = z.object(ruleFields).partial().strict();
 
@@ -165,10 +166,10 @@ export const alertEventSchema = z.object({
   device_id: z.string().nullable(),
   device_name: z.string(),
   value: z.number().nullable(),
-  /** The new value of a watched job detail. */
+  /** The new value, when the alert watches a job detail. */
   text: z.string().nullable(),
   threshold: z.number().nullable(),
-  /** The finished hour, day or week a periodic alert judged. */
+  /** The hour, day or week that was checked. Null for instant alerts. */
   period_from: z.coerce.date().nullable(),
   period_to: z.coerce.date().nullable(),
   occurred_at: z.coerce.date(),
@@ -185,7 +186,7 @@ export const alertSummarySchema = z.object({
   frequency: z.enum(alertFrequencies),
   calculation: z.enum(alertCalculations),
   recipient_count: z.number(),
-  /** Devices alerting right now. */
+  /** How many devices are alerting right now. */
   firing_count: z.number(),
   last_triggered_at: z.coerce.date().nullable(),
   can_edit: z.boolean(),
@@ -203,7 +204,7 @@ export const alertDetailSchema = alertSummarySchema.extend({
   recipients: z.array(z.string()),
 });
 
-/** A draft checked against current data, with the email it would send. */
+/** How the draft would do against current data, plus the email it would send. */
 export const alertPreviewSchema = z.object({
   subject: z.string(),
   html: z.string(),
@@ -250,8 +251,8 @@ const FREQUENCY_WORDS: Record<AlertFrequency, string> = {
 type DescribedRule = Pick<AlertSummary, 'operator' | 'threshold' | 'frequency' | 'calculation'>;
 
 /**
- * "Daily average Oven temperature is above 200 °C": the one way a rule is described, in the
- * app, in emails and to AI channels. A change reads "Item changes".
+ * e.g. "Daily average Oven temperature is above 200 °C", or "Item changes".
+ * The app, emails and AI channels all use this so the wording stays the same.
  */
 export function describeAlertCondition(rule: DescribedRule, metric: { label: string; unit: string | null }) {
   const unit = metric.unit ? ` ${metric.unit}` : '';
@@ -267,7 +268,7 @@ export function describeAlertCondition(rule: DescribedRule, metric: { label: str
     : `${subject} ${OPERATOR_WORDS[rule.operator]} ${rule.threshold}${unit}`;
 }
 
-/** "Average temperature is above 80", from what an alert list knows. */
+/** For alert lists, which only have the metric key and not its label or unit. */
 export function alertCondition(alert: DescribedRule & Pick<AlertSummary, 'metric_key'>) {
   return describeAlertCondition(
     alert,

@@ -4,6 +4,8 @@ import { useState } from 'react';
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { PickField } from '@/app/pages/job-cards/components/pick-field';
 import { useListMutations } from '@/app/pages/shifts-and-lists/shared/hooks/use-lists';
+import { unitSizes } from '@/app/pages/shifts-and-lists/shared/lib/unit-sizes';
+import { useFetchParameters } from '@/app/pages/templates/shared/hooks/use-template-queries';
 import { Button } from '@/app/shared/components/ui/button';
 import {
   Dialog,
@@ -41,6 +43,17 @@ export function ListOptionDialog({
   const { save } = useListMutations(organisation.id);
 
   const { isPending, error } = save;
+
+  const { data: catalogue = [] } = useFetchParameters(organisation.id);
+
+  const sizes = unitSizes(
+    catalogue,
+    new Map(
+      list.fills
+        .filter(({ data_type }) => data_type === 'number')
+        .map(({ key }) => [key, values[key]?.trim() ? Number(values[key]) : null]),
+    ),
+  );
 
   return (
     <Dialog open onOpenChange={(open) => !open && !isPending && onClose()}>
@@ -116,6 +129,15 @@ export function ListOptionDialog({
               </Field>
             );
           })}
+          {sizes.length > 0 && (
+            <ul aria-label="Check" className="bg-muted space-y-1 rounded-lg px-4 py-3 text-sm tabular-nums">
+              {sizes.map(({ key, unit, size, base }) => (
+                <li key={key}>
+                  1 {unit} = <b>{size.toLocaleString('en-IN', { maximumFractionDigits: 2 })}</b> {base}
+                </li>
+              ))}
+            </ul>
+          )}
           <FieldError>{error ? getErrorMessage(error) : undefined}</FieldError>
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={isPending} onClick={onClose}>

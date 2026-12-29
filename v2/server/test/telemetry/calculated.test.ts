@@ -1,33 +1,36 @@
 import { describe, expect, test } from 'bun:test';
 
-import { withCalculated } from '@/lib/telemetry/route-readings';
+import { calculate } from '@/lib/telemetry/calculate';
 
-const at = new Date('2026-01-01T00:00:00Z');
+const reading = (key: string, value: number, at = 0) => ({ key, value, at });
 
-const row = (metricKey: string, value: number, timestamp = at) => ({
-  metricKey,
-  timestamp,
-  valueNumeric: String(value),
-  valueText: null,
-  valueBoolean: null,
-});
+const none = new Map<string, number>();
 
-describe('withCalculated', () => {
-  test('adds a value where every input was sent at that time', () => {
-    const rows = withCalculated(
-      [row('temperature', 10)],
-      [{ key: 'fahrenheit', formula: 'temperature * 1.8 + 32' }],
-    );
+describe('calculate', () => {
+  test('works out a value where every input was sent at that time', () => {
+    const fields = [{ key: 'fahrenheit', formula: 'temperature * 1.8 + 32' }];
 
-    expect(rows.find((r) => r.metricKey === 'fahrenheit')?.valueNumeric).toBe(50);
+    expect(calculate(fields, [reading('temperature', 10)], [], none)).toEqual([
+      { key: 'fahrenheit', value: 50, at: 0 },
+    ]);
   });
 
-  test('skips a timestamp missing an input', () => {
-    const rows = withCalculated(
-      [row('a', 1), row('b', 2, new Date('2026-01-01T00:01:00Z'))],
-      [{ key: 'sum', formula: 'a + b' }],
-    );
+  test('skips a moment missing an input', () => {
+    const fields = [{ key: 'sum', formula: 'a + b' }];
 
-    expect(rows.some((r) => r.metricKey === 'sum')).toBe(false);
+    expect(calculate(fields, [reading('a', 1), reading('b', 2, 60_000)], [], none)).toEqual([]);
+  });
+
+  test('uses the job value in force at each reading', () => {
+    const fields = [{ key: 'kg', formula: 'count / kg_size' }];
+
+    const context = [
+      { key: 'kg_size', at: 0, value: 90 },
+      { key: 'kg_size', at: 100, value: 45 },
+    ];
+
+    const rows = calculate(fields, [reading('count', 90, 50), reading('count', 90, 150)], context, none);
+
+    expect(rows.map((row) => row.value)).toEqual([1, 2]);
   });
 });

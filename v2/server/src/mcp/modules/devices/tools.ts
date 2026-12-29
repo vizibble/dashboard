@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { round } from '@/mcp/core/math';
-import { defineTool } from '@/mcp/server/define-tool';
+import { defineTool, ToolError } from '@/mcp/server/define-tool';
 import { boundedList, locationPaths, organisationIdInput, resolveOrganisation } from '@/mcp/server/results';
 
 import { type ToolContext } from '@/mcp/server/define-tool';
@@ -80,7 +80,7 @@ export const listDeviceMetrics = defineTool({
   name: 'list_device_metrics',
   title: 'Device metrics',
   description:
-    "Lists the metrics (parameters) a device records: key, label, unit and data type. Text and on/off metrics can't be averaged; a `running_total` (meter, counter) is measured with 'increase'. Omit `device_id` to list the organisation's whole metric catalogue instead, to check units or reuse an existing metric.",
+    "Lists the metrics (parameters) a device records: key, label, unit and data type. Text and on/off metrics can't be averaged; a `running_total` (meter, counter) is measured with 'increase'; one that `adds_up` (kg, pieces, turns since the last report) with 'sum'. Omit `device_id` to list the organisation's whole metric catalogue instead, to check units or reuse an existing metric.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -117,6 +117,7 @@ export const listDeviceMetrics = defineTool({
         unit: m.symbol ?? m.unit,
         data_type: m.data_type,
         running_total: m.is_counter || undefined,
+        adds_up: m.adds_up || undefined,
       })),
     };
   },
@@ -148,6 +149,12 @@ export const createMetric = defineTool({
         .describe(
           'True for a running total that only goes up, like an energy meter (kWh) or a stroke counter.',
         ),
+      adds_up: z
+        .boolean()
+        .default(false)
+        .describe(
+          'True when each value is an amount since the last report (turns, pieces), so a period is their sum.',
+        ),
       uses_list: z
         .boolean()
         .default(false)
@@ -168,10 +175,55 @@ export const createMetric = defineTool({
       unit: input.unit ?? null,
       symbol: input.symbol ?? null,
       is_counter: input.is_counter,
+      adds_up: input.adds_up,
       uses_list: input.uses_list,
     });
 
     return { created: { key: metric.key, label: metric.label } };
+  },
+});
+
+export const createUnit = defineTool({
+  name: 'create_unit',
+  title: 'Add a unit of what is made',
+  access: 'write',
+  description:
+    "Adds a unit the output is counted in: kg, piece, roll, metre, box. One unit is so many of base_key (a count, or another unit: a roll can be counted in kg), and how many is set on each item with save_list_entry, under the returned size_key. Different items can have different numbers, and one item can have several units. Then add the unit's key to the template with set_template_parameters; what it needs is added with it. Its amounts add up (sum). They need a job with the item running. replace turns an existing calculated field of the same name into the unit, so charts of it keep working.",
+  input: z
+    .object({
+      organisation_id: organisationIdInput,
+      label: nameInput.describe('e.g. Kg, Piece, Roll.'),
+      base_key: metricKeyInput,
+      list_key: metricKeyInput.default('item').describe('The job list whose entries hold the number.'),
+      replace: z.boolean().default(false),
+    })
+    .strict(),
+  describe(input) {
+    return `Add the unit "${input.label}", counted from ${input.base_key}, with its number set on each ${input.list_key}${input.replace ? `. The calculated field "${input.label}" becomes this unit and its old formula goes` : ''}.`;
+  },
+  async run(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
+    const catalogue = await ctx.api.parameters(ctx.delegation, organisationId);
+
+    const idOf = (key: string) => {
+      const found = catalogue.find((entry) => entry.key === key);
+
+      if (!found) {
+        throw new ToolError('invalid_input', `There is no metric or list with key ${key}.`);
+      }
+
+      return found.id;
+    };
+
+    const unit = await ctx.api.createUnit(ctx.delegation, organisationId, {
+      label: input.label,
+      base_id: idOf(input.base_key),
+      filled_by: idOf(input.list_key),
+      replace: input.replace,
+    });
+
+    return { created: { key: unit.key, label: unit.label, size_key: `${unit.key}_size` } };
   },
 });
 
@@ -367,6 +419,7 @@ export const tools = [
   listDevices,
   listDeviceMetrics,
   createMetric,
+  createUnit,
   createDevice,
   updateDevice,
   deleteDevice,

@@ -4,6 +4,7 @@ import { ApiError } from '@/lib/core/http';
 import {
   findRunRuleQuery,
   listDeviceStopsQuery,
+  listOutputMinutesQuery,
   listRunMinutesQuery,
   listShiftWindowsQuery,
 } from '@/models/activity.models';
@@ -39,8 +40,9 @@ export async function deviceActivity(
 
   const offAfterMs = rule.offAfterMinutes * 60_000;
 
-  const [minutes, facts, shifts, inForce, changes, stops] = await Promise.all([
+  const [minutes, output, facts, shifts, inForce, changes, stops] = await Promise.all([
     hasRule && rule.metricKey ? listRunMinutesQuery(deviceId, rule.metricKey, from, to, offAfterMs) : [],
+    rule.outputKey ? listOutputMinutesQuery(deviceId, rule.outputKey, from, to) : null,
     listJobRejectFactsQuery(deviceId, from, to),
     timezone ? listShiftWindowsQuery(organisationId, timezone, from, to) : null,
     listContextAtQuery(deviceId, from),
@@ -84,6 +86,7 @@ export async function deviceActivity(
     to,
     rule: { kind: rule.rule ?? 'changes', threshold: rule.threshold, offAfterMs },
     minutes,
+    output,
     rejected: rejects.total,
     shifts,
     context,

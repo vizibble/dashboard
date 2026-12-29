@@ -13,6 +13,7 @@ const publicTemplateColumns = {
   run_rule: deviceTemplate.runRule,
   run_threshold: deviceTemplate.runThreshold,
   off_after_minutes: deviceTemplate.offAfterMinutes,
+  output_metric_key: deviceTemplate.outputMetricKey,
 };
 
 /** A counter is a reading to everyone outside the database; `is_counter` tells them apart. */
@@ -30,6 +31,7 @@ const parameterColumns = {
   unit: parameter.unit,
   symbol: parameter.symbol,
   formula: parameter.formula,
+  adds_up: parameter.addsUp,
   recorded_on: parameter.recordedOn,
   required: templateParameter.required,
 };
@@ -132,7 +134,13 @@ export async function updateTemplateQuery(
   values: Partial<
     Pick<
       typeof deviceTemplate.$inferInsert,
-      'name' | 'description' | 'runMetricKey' | 'runRule' | 'runThreshold' | 'offAfterMinutes'
+      | 'name'
+      | 'description'
+      | 'runMetricKey'
+      | 'runRule'
+      | 'runThreshold'
+      | 'offAfterMinutes'
+      | 'outputMetricKey'
     >
   >,
 ) {
@@ -200,6 +208,7 @@ const catalogueColumns = {
   symbol: parameter.symbol,
   data_type: parameter.dataType,
   is_counter: sql<boolean>`${parameter.kind} = 'counter'`,
+  adds_up: parameter.addsUp,
   formula: parameter.formula,
   recorded_on: parameter.recordedOn,
   uses_list: parameter.usesList,
@@ -257,11 +266,60 @@ export function updateCatalogueEntryQuery(
   organisationId: string,
   values: Pick<
     typeof parameter.$inferInsert,
-    'label' | 'unit' | 'symbol' | 'formula' | 'usesList' | 'startsJob' | 'filledById'
+    'label' | 'unit' | 'symbol' | 'formula' | 'addsUp' | 'usesList' | 'startsJob' | 'filledById'
   >,
 ) {
   return db
     .update(parameter)
     .set(values)
     .where(and(eq(parameter.id, id), eq(parameter.organizationId, organisationId)));
+}
+
+/** Saves a unit's two fields together: how many go into one, and the amount. */
+export function saveUnitQuery(
+  organisationId: string,
+  size: { key: string; label: string; filledById: string; reuse: boolean },
+  unit: { id: string | null; key: string; label: string; formula: string },
+) {
+  return db.transaction(async (tx) => {
+    if (size.reuse) {
+      await tx
+        .update(parameter)
+        .set({ label: size.label, filledById: size.filledById })
+        .where(and(eq(parameter.key, size.key), eq(parameter.organizationId, organisationId)));
+    } else {
+      await tx.insert(parameter).values({
+        id: crypto.randomUUID(),
+        organizationId: organisationId,
+        key: size.key,
+        label: size.label,
+        kind: 'context',
+        dataType: 'number',
+        filledById: size.filledById,
+      });
+    }
+    const { id, key, label, formula } = unit;
+
+    const saved = { label, formula, addsUp: true };
+
+    const [row] = id
+      ? await tx
+          .update(parameter)
+          .set(saved)
+          .where(and(eq(parameter.id, id), eq(parameter.organizationId, organisationId)))
+          .returning(catalogueColumns)
+      : await tx
+          .insert(parameter)
+          .values({
+            ...saved,
+            id: crypto.randomUUID(),
+            organizationId: organisationId,
+            key,
+            kind: 'calculated',
+            dataType: 'number',
+          })
+          .returning(catalogueColumns);
+
+    return row;
+  });
 }
