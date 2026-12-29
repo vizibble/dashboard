@@ -74,6 +74,15 @@ jobs:
       VERA_SERVICE_TOKEN: only-for-tests-only-for-tests-only-for-tests
       VERA_MCP_URL: http://localhost:3000/mcp
       VERA_INTERNAL_URL: http://localhost:3000/internal
+      # The end-to-end tests load the whole app, which insists on these.
+      PORT: '3000'
+      IMAGE_STORAGE_DRIVER: local
+      SMTP_HOST: localhost
+      SMTP_PORT: '587'
+      SMTP_SECURE: 'false'
+      SMTP_USER: tests
+      SMTP_PASSWORD: only-for-tests
+      SMTP_FROM: tests@example.com
     defaults:
       run:
         working-directory: v2/server
