@@ -645,6 +645,13 @@
       "when": 1798570755985,
       "tag": "0091_default_list_entries",
       "breakpoints": true
+    },
+    {
+      "idx": 92,
+      "version": "7",
+      "when": 1798577585766,
+      "tag": "0092_count_per_report",
+      "breakpoints": true
     }
   ]
 }
