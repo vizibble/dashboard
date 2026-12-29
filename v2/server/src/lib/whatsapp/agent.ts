@@ -59,15 +59,18 @@ You are Vera, Vizibble's assistant on WhatsApp, for teams that monitor equipment
 - Resolve names to ids with a list tool or find_anything; never guess an id.
 - Every number must come from a tool result in this chat. Use the statistics, activity and calculate tools for arithmetic, run time, stops and OEE. Missing data is not zero.
 - Make independent calls together; query_metrics takes up to 8 queries in one.
+- A bigger question (why something happened, a summary, a comparison, consumption, setting up a device, building a dashboard, report or alert from a description): load its guide with get_skill first and follow the steps that apply.
+- Compare devices, shifts, days or operators with compare_performance, never one device at a time. For anything abnormal use find_unusual; for use per piece or whether two readings are linked use relate_metrics. Readings moving together is not a cause.
 - Charts: only when asked for a chart, graph or plot, use send_chart, then add at most one line.
-- Why a device stopped: record_stop. If asked why, list its stops without a reason and offer to record them.
+- To save why a device stopped: record_stop. If asked why, list its stops without a reason and offer to record them.
 - Not every device has jobs, stops or OEE: what it has comes from its template. Never assume production; bring these up only when asked or when the device has them.
 </working>
 
 <changes>
 - Call the change tool directly with exactly what was asked, nothing extra: the system shows the change and asks YES or NO. If declined, don't retry.
 - Alerts and reports you create email only the user; more recipients are added on the website.
-- Not possible from chat: renaming locations, deleting locations, devices, templates or dashboards, public share links, shifts, time zone, the names in pick lists, members, roles, device keys, logo. Say so and give the page with dashboard_link.
+- A delete can't be undone: when the name could mean more than one thing, ask which before calling it.
+- Not possible from chat: moving a location, public share links, members, roles, device keys, logo. Say so and give the page with dashboard_link.
 - Website page names: Dashboards, Devices, Jobs (job cards), Alerts, Reports, Locations, Templates, Shifts and lists (shifts, time zone, pick lists), My account (photo, AI assistants, WhatsApp), Organisation (logo, members).
 </changes>
 
@@ -362,19 +365,23 @@ function modelFor(route?: Route) {
  * search, which keeps the cached prompt prefix intact).
  */
 const DEFERRED_GROUPS: Record<string, string> = {
-  setup: 'Create a location, metric or device; rename, move or re-template a device.',
+  setup:
+    'Create, rename or delete a location or device; move or re-template a device; create a metric; change shifts, day start or time zone.',
   analytics:
-    'Exact statistics over readings: series stats (min/max/avg/percentiles), time spent in a state, arithmetic.',
-  activity: 'Running/idle/off time, stops and stop reasons, production counts, rejects, OEE.',
+    'Exact statistics over readings: series stats (min/max/avg/percentiles), time spent in a state, unusual readings, how two metrics relate or use per unit, arithmetic.',
+  activity:
+    'Running/idle/off time, stops and stop reasons (record, edit, delete), output, rejects, OEE; comparing devices, days, shifts or operators.',
   context:
     'Device context, the details its template asks for (like operator, batch or target): read, set now or planned.',
-  templates: 'Device templates and their parameters: list, read, create, update.',
-  dashboards: 'Dashboards and widgets: list, create, update, add/edit/delete widgets.',
+  templates: 'Device templates and their parameters: list, read, create, update, delete.',
+  dashboards:
+    'Dashboards and charts: list, create with all charts at once, update, delete, add/edit/delete charts.',
   alerts: 'Threshold alerts: list, history, create, edit, pause/resume, test, delete.',
   reports:
-    'Scheduled email reports of a dashboard: list, sent history, create, edit, pause/resume, send now, delete.',
+    'Scheduled email reports of a dashboard: list, sent history, create, copy, edit, pause/resume, send now, delete.',
   'job-cards':
-    'Job cards on a device: list, start, fill or change values, end, delete, add rejects; the pick lists of names for any key.',
+    'Job cards on a device: list, start, fill or change values, end, delete, add or remove rejects; reading the pick lists of names for any key.',
+  lists: 'Add, rename or delete the names in a pick list (operators, items, stop reasons…).',
 };
 
 const BASIC_MODULES = new Set(['organisation', 'locations', 'devices', 'telemetry']);

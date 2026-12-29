@@ -13,7 +13,7 @@ import { Spinner } from '@/app/shared/components/ui/spinner';
 import { cn } from '@/app/shared/utils/cn';
 
 const OPTION_CLASS =
-  'flex w-full cursor-pointer items-center justify-between gap-3 rounded-md px-3 text-left transition-colors focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
+  'flex w-full cursor-pointer items-center justify-between gap-3 px-3 text-left transition-colors focus-visible:outline-none disabled:cursor-not-allowed disabled:opacity-50';
 
 /** Floating listbox under the parameter search input. */
 export function ParameterSearchResults() {
@@ -49,7 +49,7 @@ export function ParameterSearchResults() {
           <span>Searching…</span>
         </div>
       ) : (
-        <div className="divide-border/40 divide-y p-1">
+        <div className="divide-border/40 divide-y">
           {results.map((definition, index) => (
             <DefinitionOption key={definition.id} definition={definition} index={index} />
           ))}

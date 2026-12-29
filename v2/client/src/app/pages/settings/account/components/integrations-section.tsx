@@ -1,6 +1,6 @@
 import { AiClientsCard } from '@/app/pages/settings/account/components/ai-clients-card';
 import { WhatsappCard } from '@/app/pages/settings/account/components/whatsapp-card';
-import { useIntegrationsOverview } from '@/app/pages/settings/account/hooks/use-integrations-overview';
+import { useIntegrations } from '@/app/pages/settings/account/hooks/use-integration-queries';
 import { FormView } from '@/app/shared/components/layout/form-view';
 import { EmptyState } from '@/app/shared/components/states/empty-state';
 import { ErrorPanel } from '@/app/shared/components/states/error-panel';
@@ -8,9 +8,7 @@ import { Skeleton } from '@/app/shared/components/ui/skeleton';
 
 /** The person's own AI assistant and WhatsApp connections. */
 export function IntegrationsSection() {
-  const { query, linkCode, setLinkCode } = useIntegrationsOverview();
-
-  const { data, isPending, isError, refetch } = query;
+  const { data, isPending, isError, refetch } = useIntegrations();
 
   if (isPending) {
     return <Skeleton className="h-96 w-full rounded-[1.25rem]" />;
@@ -38,12 +36,7 @@ export function IntegrationsSection() {
   return (
     <FormView>
       <AiClientsCard mcpUrl={data.mcp_url} clients={data.ai_clients} />
-      <WhatsappCard
-        whatsappNumber={data.whatsapp_number}
-        connections={data.whatsapp}
-        linkCode={linkCode}
-        onLinkCode={setLinkCode}
-      />
+      <WhatsappCard whatsappNumber={data.whatsapp_number} connections={data.whatsapp} />
     </FormView>
   );
 }

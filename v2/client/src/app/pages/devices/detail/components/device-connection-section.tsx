@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { usePermissions } from '@/app/pages/(organisation)/shared/hooks/use-permission';
+import { AddInputButton } from '@/app/pages/devices/detail/components/add-input-button';
 import { DeviceKeyPanel } from '@/app/pages/devices/shared/components/device-key-panel';
 import { useRotateDeviceKey } from '@/app/pages/devices/shared/hooks/use-device-mutations';
 import type { DeviceDetail, DeviceInput } from '@/app/pages/devices/shared/types';
@@ -19,7 +20,7 @@ function inputValue(input: DeviceInput) {
   return String(input.value_numeric ?? input.value_text ?? input.value_boolean ?? '');
 }
 
-const INPUT_COLUMNS: DataTableColumn<DeviceInput>[] = [
+const inputColumns = (templateId: string): DataTableColumn<DeviceInput>[] => [
   {
     id: 'input',
     header: 'Input',
@@ -31,7 +32,10 @@ const INPUT_COLUMNS: DataTableColumn<DeviceInput>[] = [
     header: 'Status',
     cell: (input) =>
       input.problem ? (
-        <span className="text-amber-700 dark:text-amber-400">Ignored: {input.problem}</span>
+        <div className="flex flex-wrap items-center gap-3">
+          <span className="text-amber-700 dark:text-amber-400">Ignored: {input.problem}</span>
+          <AddInputButton input={input} templateId={templateId} />
+        </div>
       ) : (
         <span className="text-muted-foreground">Saved {formatRelative(input.at)}</span>
       ),
@@ -75,7 +79,11 @@ export function DeviceConnectionSection({ device }: { device: DeviceDetail }) {
       >
         {device.inputs.length > 0 && (
           <div className="overflow-hidden">
-            <DataTable columns={INPUT_COLUMNS} rows={device.inputs} getRowId={(input) => input.name} />
+            <DataTable
+              columns={inputColumns(device.template_id)}
+              rows={device.inputs}
+              getRowId={(input) => input.name}
+            />
           </div>
         )}
       </FormSection>

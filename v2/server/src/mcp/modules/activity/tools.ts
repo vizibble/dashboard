@@ -1,7 +1,8 @@
 import { contextValueSchema } from '@vizibble/shared/context';
 import { z } from 'zod';
 
-import { defineTool, type ToolContext } from '@/mcp/server/define-tool';
+import { comparePerformance } from '@/mcp/modules/activity/compare';
+import { defineTool, ToolError, type ToolContext } from '@/mcp/server/define-tool';
 import {
   idInput,
   nameOf,
@@ -35,6 +36,16 @@ async function stopDetails(ctx: ToolContext, organisationId: string, deviceId: s
   }));
 }
 
+const MAX_STOPS = 20;
+
+/** The stops that matter most when there are too many to list, in time order. */
+function longestStops(activity: Activity) {
+  return [...activity.stops]
+    .sort((a, b) => b.to.getTime() - b.from.getTime() - (a.to.getTime() - a.from.getTime()))
+    .slice(0, MAX_STOPS)
+    .sort((a, b) => a.from.getTime() - b.from.getTime());
+}
+
 /** The figures a model needs from an activity, without the minute-level timeline. */
 function summary(activity: Activity) {
   return {
@@ -52,7 +63,10 @@ function summary(activity: Activity) {
       performance: percent(activity.oee.performance),
       quality: percent(activity.oee.quality),
     },
-    stops: activity.stops.slice(-20).map((stop) => ({
+    stops_total: activity.stops.length,
+    stops_not_shown: Math.max(0, activity.stops.length - MAX_STOPS) || undefined,
+    stops: longestStops(activity).map((stop) => ({
+      stop_id: stop.stop?.id,
       state: stop.state,
       from: stop.from.toISOString(),
       to: stop.to.toISOString(),
@@ -78,7 +92,7 @@ export const getActivity = defineTool({
   name: 'get_activity',
   title: 'Running, stops and OEE',
   description:
-    "How a device ran in a period: hours running / idle / off and planned (shift time), output, rejects (from job cards; null when none has a Rejected value) and rejects by reason, OEE with availability, performance and quality (percent), stops of 5+ minutes with their recorded reason, hours lost per stop reason, output per value of each context key (operator, item, grade…; includes overtime, unlike the output total), and what record_stop can fill in (stop_details). Defaults to today. needs_setup means the device's template has no running rule yet.",
+    "How a device ran in a period: hours running / idle / off and planned (shift time), output, rejects (from job cards; null when none has a Rejected value) and rejects by reason, OEE with availability, performance and quality (percent), stops of 5+ minutes (the 20 longest) with their recorded reason and stop_id, hours lost per stop reason, output per value of each context key (operator, item, grade…; includes overtime, unlike the output total), and what record_stop can fill in (stop_details). Defaults to today. needs_setup means the device's template has no running rule yet.",
   input: z
     .object({ organisation_id: organisationIdInput, device_id: idInput('Device'), ...periodInput })
     .strict(),
@@ -112,7 +126,7 @@ export const recordStop = defineTool({
   title: 'Record why it stopped',
   access: 'write',
   description:
-    "Records why a device stopped between two times ('power cut 2 to 3pm on Loom 3'), usually a stop from get_activity. `values` are keys from stop_details in get_activity (stop_reason, and any other the device asks for); fill every required one, and use only the names listed for keys with options. New names are added on the Shifts and lists page (dashboard_link page 'stop_reasons').",
+    "Records why a device stopped between two times ('power cut 2 to 3pm on Loom 3'), usually a stop from get_activity. `values` are keys from stop_details in get_activity (stop_reason, and any other the device asks for); fill every required one, and use only the names listed for keys with options. To add a new name use save_list_entry. To change a recorded stop use update_stop.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -147,4 +161,91 @@ export const recordStop = defineTool({
   },
 });
 
-export const tools = [getActivity, recordStop];
+const stopInput = {
+  organisation_id: organisationIdInput,
+  device_id: idInput('Device'),
+  stop_id: z.uuid().describe('stop_id from get_activity.'),
+};
+
+/** Names a recorded stop by what it says, so nobody approves an id. */
+async function describeStop(ctx: ToolContext, organisationId: string, deviceId: string, stopId: string) {
+  const [device, activity] = await Promise.all([
+    nameOf('device', ctx, organisationId, deviceId),
+    ctx.api.activity(ctx.delegation, organisationId, deviceId, { time_range: '30d' }).catch(() => null),
+  ]);
+
+  const stop = activity?.stops.find((s) => s.stop?.id === stopId)?.stop;
+
+  return stop
+    ? `the stop on "${device}" from ${stop.starts_at.toISOString()} to ${stop.ends_at.toISOString()} (${stop.reason ?? 'no reason'})`
+    : `a recorded stop on "${device}"`;
+}
+
+export const updateStop = defineTool({
+  name: 'update_stop',
+  title: 'Edit a recorded stop',
+  access: 'write',
+  description:
+    'Corrects a recorded stop: its reason or other values, its times or its note. Only what is given changes.',
+  input: z
+    .object({
+      ...stopInput,
+      values: z
+        .array(z.object({ key: z.string().trim().min(1).max(100), value: contextValueSchema }).strict())
+        .max(20)
+        .optional(),
+      starts_at: timeInput.optional(),
+      ends_at: timeInput.optional(),
+      note: z.string().trim().max(500).nullable().optional(),
+    })
+    .strict(),
+  async describe(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
+    const changes = [
+      ...(input.values ?? []).map(({ key, value }) => `${key} → ${value ?? 'empty'}`),
+      input.starts_at && `start → ${input.starts_at}`,
+      input.ends_at && `end → ${input.ends_at}`,
+      input.note !== undefined && `note → ${input.note ?? 'empty'}`,
+    ].filter(Boolean);
+
+    return `Change ${await describeStop(ctx, organisationId, input.device_id, input.stop_id)}: ${changes.join(', ')}.`;
+  },
+  async run(input, ctx) {
+    const { organisation_id: requested, device_id: _device, stop_id: stopId, ...changes } = input;
+
+    if (Object.values(changes).every((value) => value === undefined)) {
+      throw new ToolError('invalid_input', 'Nothing to change.');
+    }
+    const organisationId = await resolveOrganisation(ctx, requested);
+
+    const stop = await ctx.api.updateStop(ctx.delegation, organisationId, stopId, changes);
+
+    return {
+      updated: { id: stop.id, from: stop.starts_at, to: stop.ends_at, values: stop.values, note: stop.note },
+    };
+  },
+});
+
+export const deleteStop = defineTool({
+  name: 'delete_stop',
+  title: 'Delete a recorded stop',
+  access: 'write',
+  description:
+    'Removes what was recorded about a stop. The stopped time itself comes from readings and stays, without a reason.',
+  input: z.object(stopInput).strict(),
+  async describe(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
+    return `Delete ${await describeStop(ctx, organisationId, input.device_id, input.stop_id)}. The stopped time stays, without a reason.`;
+  },
+  async run(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
+    await ctx.api.deleteStop(ctx.delegation, organisationId, input.stop_id);
+
+    return { deleted: input.stop_id };
+  },
+});
+
+export const tools = [getActivity, comparePerformance, recordStop, updateStop, deleteStop];

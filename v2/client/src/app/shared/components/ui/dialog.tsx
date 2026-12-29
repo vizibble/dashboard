@@ -106,7 +106,7 @@ function DialogContent({
           >
             <motion.div
               className={cn(
-                'bg-background fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-[-50%] gap-4 overflow-y-auto overscroll-contain rounded-2xl border p-6 shadow-xl sm:max-w-lg',
+                'bg-background fixed top-[50%] left-[50%] z-50 grid max-h-[calc(100dvh-2rem)] w-full max-w-[calc(100%-2rem)] translate-[-50%] grid-cols-[minmax(0,1fr)] gap-4 overflow-y-auto overscroll-contain rounded-2xl border p-6 shadow-xl sm:max-w-lg',
                 className,
                 // The prompt brings its own buttons, so the form's row steps aside.
                 asking && '**:data-[slot=dialog-footer]:hidden',
@@ -199,7 +199,7 @@ function DialogTitle({ className, ...props }: React.ComponentProps<typeof Dialog
   return (
     <DialogPrimitive.Title
       data-slot="dialog-title"
-      className={cn('text-lg leading-none font-semibold tracking-tight', className)}
+      className={cn('pr-6 text-lg leading-tight font-semibold tracking-tight wrap-break-word', className)}
       {...props}
     />
   );

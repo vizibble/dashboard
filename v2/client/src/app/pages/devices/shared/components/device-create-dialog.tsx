@@ -1,6 +1,6 @@
 import { DeviceFormFields } from '@/app/pages/devices/shared/components/device-form-fields';
 import { DeviceKeyPanel } from '@/app/pages/devices/shared/components/device-key-panel';
-import { useDeviceCreate } from '@/app/pages/devices/shared/hooks/use-device-create';
+import { type DeviceCreateProps, useDeviceCreate } from '@/app/pages/devices/shared/hooks/use-device-create';
 import { Button } from '@/app/shared/components/ui/button';
 import {
   Dialog,
@@ -11,9 +11,9 @@ import {
 } from '@/app/shared/components/ui/dialog';
 import { FieldError } from '@/app/shared/components/ui/field';
 
-export function DeviceCreateDialog() {
-  const { form, isOpen, isCreating, templates, spots, submit, handleClose, closeDialog, createdKey, finish } =
-    useDeviceCreate();
+export function DeviceCreateDialog(props: DeviceCreateProps) {
+  const { form, isOpen, isCreating, templates, spots, submit, handleClose, createdKey, finish } =
+    useDeviceCreate(props);
 
   const {
     handleSubmit,
@@ -43,7 +43,7 @@ export function DeviceCreateDialog() {
               <FieldError>{errors.root?.message}</FieldError>
 
               <DialogFooter>
-                <Button type="button" variant="ghost" disabled={isCreating} onClick={closeDialog}>
+                <Button type="button" variant="ghost" disabled={isCreating} onClick={handleClose}>
                   Cancel
                 </Button>
                 <Button type="submit" loading={isCreating} loadingText="Adding…">

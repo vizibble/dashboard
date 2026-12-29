@@ -7,9 +7,11 @@ import { tools as context } from './context/tools';
 import { tools as dashboards } from './dashboards/tools';
 import { tools as devices } from './devices/tools';
 import { tools as jobCards } from './job-cards/tools';
+import { tools as lists } from './lists/tools';
 import { tools as locations } from './locations/tools';
 import { tools as organisation } from './organisation/tools';
 import { tools as reports } from './reports/tools';
+import { tools as skills } from './skills/tools';
 import { tools as telemetry } from './telemetry/tools';
 import { tools as templates } from './templates/tools';
 
@@ -25,8 +27,10 @@ export const modules: Module[] = [
   { name: 'activity', tools: activity },
   { name: 'context', tools: context },
   { name: 'job-cards', tools: jobCards },
+  { name: 'lists', tools: lists },
   { name: 'templates', tools: templates },
   { name: 'dashboards', tools: dashboards },
   { name: 'alerts', tools: alerts },
   { name: 'reports', tools: reports },
+  { name: 'skills', tools: skills },
 ];

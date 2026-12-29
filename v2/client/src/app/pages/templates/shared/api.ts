@@ -29,9 +29,7 @@ export function createTemplate(organisationId: string, values: CreateTemplateVal
     buildPath(routes.templates.collection, { organisationId }),
     {
       ...templateValues,
-      parameters: parameters.map(({ parameter_id }) => ({
-        parameter_id,
-      })),
+      parameters: parameters.map(({ parameter_id, required }) => ({ parameter_id, required })),
     },
     templateSchema,
   );
@@ -49,9 +47,7 @@ export function replaceTemplateParameters(
   return api.put(
     buildPath(routes.templates.parameters, { organisationId, templateId }),
     {
-      parameters: parameters.map(({ parameter_id }) => ({
-        parameter_id,
-      })),
+      parameters: parameters.map(({ parameter_id, required }) => ({ parameter_id, required })),
     },
     templateSchema,
   );

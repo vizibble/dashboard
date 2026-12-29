@@ -2,7 +2,13 @@ import { describeAlertCondition, deviceStateMetric } from '@vizibble/shared/aler
 import { z } from 'zod';
 
 import { defineTool, type ToolContext } from '@/mcp/server/define-tool';
-import { idInput, metricKeyInput, organisationIdInput, resolveOrganisation } from '@/mcp/server/results';
+import {
+  coverageText,
+  idInput,
+  metricKeyInput,
+  organisationIdInput,
+  resolveOrganisation,
+} from '@/mcp/server/results';
 import {
   alertCalculations,
   alertFrequencies,
@@ -180,11 +186,13 @@ const createAlert = defineTool({
       },
     ),
   async describe(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
     const me = await ctx.api.me(ctx.delegation);
 
     const calculation = input.calculation ?? defaultCalculation(input.frequency);
 
-    return `Create alert "${input.name}": ${conditionText({ ...input, calculation })}, emailed to you (${me.user.email}).`;
+    return `Create alert "${input.name}": ${conditionText({ ...input, calculation })}, watching ${await coverageText(ctx, organisationId, input)}, emailed to you (${me.user.email}).`;
   },
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
@@ -212,6 +220,25 @@ const createAlert = defineTool({
     };
   },
 });
+
+type ConditionInput = Partial<
+  Pick<AlertDetail, 'metric_key' | 'operator' | 'threshold' | 'frequency' | 'calculation'>
+>;
+
+/** The condition fields to send, with those that must follow from another one. */
+function conditionChanges({ metric_key, operator, threshold, frequency, calculation }: ConditionInput) {
+  const given = Object.fromEntries(
+    Object.entries({ metric_key, operator, threshold, frequency, calculation }).filter(
+      ([, value]) => value !== undefined,
+    ),
+  ) as ConditionInput;
+
+  if (operator === 'changed') {
+    return { ...given, threshold: null, frequency: 'instant' as const, calculation: 'latest' as const };
+  }
+
+  return frequency && !calculation ? { ...given, calculation: defaultCalculation(frequency) } : given;
+}
 
 const updateAlert = defineTool({
   name: 'update_alert',
@@ -246,38 +273,31 @@ const updateAlert = defineTool({
   async describe(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
 
-    const name = await alertName(ctx, organisationId, input.alert_id);
+    const alert = await ctx.api.alert(ctx.delegation, organisationId, input.alert_id);
+
+    const changes = conditionChanges(input);
 
     const parts = [
       input.name && `rename to "${input.name}"`,
-      (input.metric_key ||
-        input.operator ||
-        input.threshold !== undefined ||
-        input.frequency ||
-        input.calculation) &&
-        'change the condition',
-      hasWatch(input) && 'change what it watches',
+      Object.keys(changes).length > 0 &&
+        `condition from "${conditionText(alert)}" to "${conditionText({ ...alert, ...changes })}"`,
+      hasWatch(input) && `watch only ${await coverageText(ctx, organisationId, input)}`,
     ].filter(Boolean);
 
-    return `Edit alert "${name}": ${parts.join(', ')}. Its recipients stay the same.`;
+    return `Edit alert "${alert.name}": ${parts.join(', ')}. Its recipients stay the same.`;
   },
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
 
-    const { organisation_id: _org, alert_id, device_ids, location_ids, template_ids, ...rest } = input;
+    const changes: Record<string, unknown> = conditionChanges(input);
 
-    const changes: Record<string, unknown> = { ...rest };
-
-    if (rest.frequency && !rest.calculation) {
-      changes.calculation = defaultCalculation(rest.frequency);
-    }
-    if (rest.operator === 'changed') {
-      Object.assign(changes, { threshold: null, frequency: 'instant', calculation: 'latest' });
+    if (input.name) {
+      changes.name = input.name;
     }
     if (hasWatch(input)) {
-      changes.sources = sourcesOf({ device_ids, location_ids, template_ids });
+      changes.sources = sourcesOf(input);
     }
-    const alert = await ctx.api.updateAlert(ctx.delegation, organisationId, alert_id, changes);
+    const alert = await ctx.api.updateAlert(ctx.delegation, organisationId, input.alert_id, changes);
 
     return {
       updated: {

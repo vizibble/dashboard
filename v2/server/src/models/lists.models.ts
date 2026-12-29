@@ -5,13 +5,16 @@ import {
   alertRule,
   alertState,
   deviceContext,
+  deviceTemplate,
   entryValue,
   jobCard,
   jobReject,
   parameter,
   parameterOption,
   parameterOptionValue,
+  templateParameter,
 } from '@/db/schema';
+import { defaultOptions } from '@/lib/context/default-options';
 import type { Executor } from '@/models/context.models';
 
 const optionColumns = {
@@ -22,6 +25,24 @@ const optionColumns = {
 
 const owned = (id: string, organisationId: string) =>
   and(eq(parameterOption.id, id), eq(parameterOption.organizationId, organisationId));
+
+/** Ids of the list parameters the organisation's templates use. */
+export async function listUsedListIdsQuery(organisationId: string) {
+  const rows = await db
+    .selectDistinct({ id: parameter.id })
+    .from(templateParameter)
+    .innerJoin(deviceTemplate, eq(templateParameter.templateId, deviceTemplate.id))
+    .innerJoin(parameter, eq(templateParameter.parameterId, parameter.id))
+    .where(
+      and(
+        eq(deviceTemplate.organizationId, organisationId),
+        isNull(deviceTemplate.deletedAt),
+        eq(parameter.usesList, true),
+      ),
+    );
+
+  return new Set(rows.map((row) => row.id));
+}
 
 /** Every list entry with what choosing it sets. */
 export async function listOptionsQuery(organisationId: string) {
@@ -51,6 +72,27 @@ export async function listOptionsQuery(organisationId: string) {
     ...option,
     values: (valuesOf.get(option.id) ?? []).map(({ key, value }) => ({ key, value })),
   }));
+}
+
+/** Fills a new organisation's built-in lists with their usual entries. */
+export async function insertDefaultOptionsQuery(organisationId: string) {
+  const lists = await db
+    .select({ id: parameter.id, key: parameter.key })
+    .from(parameter)
+    .where(and(isNull(parameter.organizationId), inArray(parameter.key, Object.keys(defaultOptions))));
+
+  const options = lists.flatMap(({ id, key }) =>
+    (defaultOptions[key] ?? []).map((name) => ({
+      id: crypto.randomUUID(),
+      organizationId: organisationId,
+      parameterId: id,
+      name,
+    })),
+  );
+
+  if (options.length > 0) {
+    await db.insert(parameterOption).values(options).onConflictDoNothing();
+  }
 }
 
 export type OptionValues = Omit<typeof parameterOptionValue.$inferInsert, 'optionId'>[];

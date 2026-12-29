@@ -1,12 +1,14 @@
+import type { CreateDialogProps } from '@/app/pages/(organisation)/shared/types';
 import { DetailsStep } from '@/app/pages/templates/shared/components/template-create-details-step';
 import { ParametersStep } from '@/app/pages/templates/shared/components/template-create-parameters-step';
 import { useTemplateCreate } from '@/app/pages/templates/shared/hooks/use-template-create';
 import { Dialog, DialogContent } from '@/app/shared/components/ui/dialog';
 import { cn } from '@/app/shared/utils/cn';
 
-export function TemplateCreateDialog() {
+export function TemplateCreateDialog(props: CreateDialogProps) {
+  const { open: isOpen, onClose } = props;
+
   const {
-    isOpen,
     isCreating,
     step,
     form,
@@ -16,11 +18,10 @@ export function TemplateCreateDialog() {
     setStep,
     submitDetails,
     createTemplate,
-    closeDialog,
-  } = useTemplateCreate();
+  } = useTemplateCreate(props);
 
   return (
-    <Dialog open={isOpen} onOpenChange={(open) => !open && !isCreating && closeDialog()}>
+    <Dialog open={isOpen} onOpenChange={(open) => !open && !isCreating && onClose()}>
       <DialogContent
         className={cn(
           'flex max-h-[calc(100dvh-2rem)] flex-col',
@@ -28,7 +29,7 @@ export function TemplateCreateDialog() {
         )}
       >
         {step === 'details' ? (
-          <DetailsStep form={form} onSubmit={submitDetails} onCancel={closeDialog} />
+          <DetailsStep form={form} onSubmit={submitDetails} onCancel={onClose} />
         ) : (
           <ParametersStep
             form={form}

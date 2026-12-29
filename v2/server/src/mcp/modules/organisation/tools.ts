@@ -1,8 +1,9 @@
 import { z } from 'zod';
 
 import { urls } from '@/mcp/core/config';
-import { defineTool } from '@/mcp/server/define-tool';
+import { defineTool, ToolError } from '@/mcp/server/define-tool';
 import { boundedList, locationPaths, organisationIdInput, resolveOrganisation } from '@/mcp/server/results';
+import { clockTimeSchema, shiftsSchema, timezoneSchema } from '@/mcp/upstream/schemas';
 
 export const listOrganizations = defineTool({
   name: 'list_organizations',
@@ -30,7 +31,7 @@ export const getSettings = defineTool({
   name: 'get_organisation_settings',
   title: 'Organisation settings',
   description:
-    "Returns the organisation's timezone, production day start and working shifts. These define 'today', 'yesterday', 'this week' and the current/previous shift. Changed on the Shifts and lists page; `can_edit` says whether this user may.",
+    "Returns the organisation's timezone, production day start and working shifts. These define 'today', 'yesterday', 'this week' and the current/previous shift. Change them with update_organisation_settings; `can_edit` says whether this user may.",
   input: z.object({ organisation_id: organisationIdInput }).strict(),
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
@@ -43,6 +44,47 @@ export const getSettings = defineTool({
       shifts: settings.shifts ?? [],
       can_edit: settings.can_edit,
     };
+  },
+});
+
+export const updateSettings = defineTool({
+  name: 'update_organisation_settings',
+  title: 'Change shifts, day start or time zone',
+  access: 'write',
+  description:
+    "Changes the organisation's time zone, the time its day starts, or its working shifts. `shifts` replaces the whole list, so send every shift that should remain (get_organisation_settings has them). Affects every dashboard, report and shift total.",
+  input: z
+    .object({
+      organisation_id: organisationIdInput,
+      timezone: timezoneSchema.optional().describe("e.g. 'Asia/Kolkata'."),
+      day_start: clockTimeSchema.optional().describe('24-hour HH:MM.'),
+      shifts: shiftsSchema
+        .optional()
+        .describe('Start and end are 24-hour HH:MM. An end before the start is the next day.'),
+    })
+    .strict(),
+  describe(input) {
+    const shifts = input.shifts?.map((shift) => `${shift.name} ${shift.start}–${shift.end}`);
+
+    const changes = [
+      input.timezone && `time zone to ${input.timezone}`,
+      input.day_start && `day start to ${input.day_start}`,
+      shifts && (shifts.length > 0 ? `all shifts to: ${shifts.join(', ')}` : 'shifts to none'),
+    ].filter(Boolean);
+
+    return `Change ${changes.join('; ')} for the whole organisation.`;
+  },
+  async run(input, ctx) {
+    const { organisation_id: requested, ...changes } = input;
+
+    if (Object.values(changes).every((value) => value === undefined)) {
+      throw new ToolError('invalid_input', 'Nothing to change.');
+    }
+    const organisationId = await resolveOrganisation(ctx, requested);
+
+    const saved = await ctx.api.updateSettings(ctx.delegation, organisationId, changes);
+
+    return { updated: { timezone: saved.timezone, day_start: saved.day_start, shifts: saved.shifts } };
   },
 });
 
@@ -180,7 +222,7 @@ const dashboardLink = defineTool({
   name: 'dashboard_link',
   title: 'Link to Vizibble',
   description:
-    "Link to a Vizibble website page (`page`) or one item (`kind` + `id`), for anything that can't be done here: members, shifts, time zone and stop reasons (page 'shifts'), logo ('settings'), sharing, recipients.",
+    "Link to a Vizibble website page (`page`) or one item (`kind` + `id`), for anything that can't be done here: members and logo (page 'settings'), device keys, sharing, recipients.",
   input: z
     .object({
       page: z.enum(Object.keys(pages) as [keyof typeof pages, ...(keyof typeof pages)[]]).optional(),
@@ -203,4 +245,4 @@ const dashboardLink = defineTool({
   },
 });
 
-export const tools = [listOrganizations, getSettings, findAnything, dashboardLink];
+export const tools = [listOrganizations, getSettings, updateSettings, findAnything, dashboardLink];

@@ -3,7 +3,53 @@ import { increment, recordDuration } from '@/mcp/core/stats';
 import { ToolError, type Tool, type ToolContext, type ToolResult } from '@/mcp/server/define-tool';
 import { toToolError } from '@/mcp/server/results';
 
-const MAX_RESULT_CHARACTERS = 60_000;
+/** About 8,000 tokens: more than any one answer needs, and every later turn pays for it again. */
+const MAX_RESULT_CHARACTERS = 30_000;
+
+/** Every list inside a result, however deep. */
+function listsIn(value: unknown): unknown[][] {
+  if (!value || typeof value !== 'object') {
+    return [];
+  }
+
+  const inner = Object.values(value).flatMap(listsIn);
+
+  return Array.isArray(value) ? [value as unknown[], ...inner] : inner;
+}
+
+/**
+ * Shortens the heaviest lists until the result fits, and says so, so the model can answer with
+ * what it has or ask for less. Null when there is nothing left to shorten.
+ */
+export function fitResult(result: ToolResult, limit = MAX_RESULT_CHARACTERS): ToolResult | null {
+  let size = JSON.stringify(result).length;
+
+  if (size <= limit) {
+    return result;
+  }
+  // Dates become text here, exactly as they would when sent.
+  const copy = JSON.parse(JSON.stringify(result)) as ToolResult;
+
+  while (size > limit) {
+    const heaviest = listsIn(copy)
+      .filter((list) => list.length > 1)
+      // The list whose own rows add most, not one that only wraps a long list.
+      .map((list) => ({ list, weight: JSON.stringify(list).length * (1 - 1 / list.length) }))
+      .sort((a, b) => b.weight - a.weight)[0]?.list;
+
+    if (!heaviest) {
+      return null;
+    }
+    heaviest.length = Math.floor(heaviest.length / 2);
+    size = JSON.stringify(copy).length;
+  }
+
+  return {
+    ...copy,
+    shortened:
+      'Too long: some lists were cut. Say the answer is partial, or ask for fewer devices, metrics or days.',
+  };
+}
 
 export type ToolOutcome =
   | { ok: true; result: ToolResult }
@@ -37,9 +83,9 @@ export async function executeTool(
     if (!tool) {
       throw new ToolError('invalid_input', `Unknown tool "${name}".`);
     }
-    const result = await withLogContext({ tool: name }, () => tool.execute(rawInput, context));
+    const result = fitResult(await withLogContext({ tool: name }, () => tool.execute(rawInput, context)));
 
-    if (JSON.stringify(result).length > MAX_RESULT_CHARACTERS) {
+    if (!result) {
       increment('tool.result_too_large');
       throw new ToolError(
         'result_too_large',

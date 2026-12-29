@@ -24,6 +24,7 @@ export type DashboardFormValues = z.infer<typeof dashboardFormSchema>;
 export function dashboardFormDefaults(
   existing: DashboardDetail | null,
   isFirst: boolean,
+  initialName = '',
 ): DashboardFormValues {
   if (existing) {
     return {
@@ -34,7 +35,7 @@ export function dashboardFormDefaults(
     };
   }
 
-  return { name: '', description: '', shared: true, isDefault: isFirst };
+  return { name: initialName, description: '', shared: true, isDefault: isFirst };
 }
 
 type DashboardSettingsInput = Pick<

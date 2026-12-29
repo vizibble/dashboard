@@ -40,7 +40,7 @@ function Field({ className, orientation = 'vertical', ...props }: FieldProps) {
       data-slot="field"
       data-orientation={orientation}
       className={cn(
-        'group/field flex',
+        'group/field flex min-w-0',
         orientation === 'horizontal' ? 'flex-row items-center gap-2' : 'flex-col gap-1.5',
         className,
       )}

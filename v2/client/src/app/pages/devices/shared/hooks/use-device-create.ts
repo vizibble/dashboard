@@ -1,10 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
-import { useDeviceActions } from '@/app/pages/devices/shared/hooks/use-device-actions';
+import type { CreateDialogProps } from '@/app/pages/(organisation)/shared/types';
 import { useDeviceFormOptions } from '@/app/pages/devices/shared/hooks/use-device-form-options';
 import { useCreateDevice } from '@/app/pages/devices/shared/hooks/use-device-mutations';
 import {
@@ -14,17 +13,26 @@ import {
 } from '@/app/pages/devices/shared/lib/device-form';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
+export type DeviceCreateProps = CreateDialogProps & {
+  /** The spot it goes into, to start with. */
+  locationId?: string | null;
+  templateId?: string;
+};
+
 /** Add-device dialog form and submission. */
-export function useDeviceCreate() {
-  const navigate = useNavigate();
-
+export function useDeviceCreate({
+  open,
+  initialName = '',
+  locationId,
+  templateId = '',
+  onClose,
+  onCreated,
+}: DeviceCreateProps) {
   const { organisation } = useOrganisationContext();
-
-  const { action, targetId, closeDialog } = useDeviceActions();
 
   const [created, setCreated] = useState<{ id: string; key: string } | null>(null);
 
-  const isOpen = action === 'create' || created !== null;
+  const isOpen = open || created !== null;
 
   const { templates, spots } = useDeviceFormOptions();
 
@@ -32,10 +40,10 @@ export function useDeviceCreate() {
 
   const form = useForm<DeviceFormValues>({
     resolver: zodResolver(deviceFormSchema),
-    defaultValues: emptyDeviceForm,
+    defaultValues: { ...emptyDeviceForm, name: initialName, template_id: templateId },
   });
 
-  const presetLocationId = isOpen ? targetId : null;
+  const presetLocationId = isOpen ? locationId : null;
 
   useEffect(() => {
     if (presetLocationId && spots.some((spot) => spot.id === presetLocationId)) {
@@ -45,16 +53,16 @@ export function useDeviceCreate() {
 
   const handleClose = () => {
     form.reset(emptyDeviceForm);
-    closeDialog();
+    onClose();
   };
 
   const finish = () => {
     const id = created?.id;
 
     setCreated(null);
-    closeDialog();
+    onClose();
     if (id) {
-      void navigate(`/devices/${id}`);
+      onCreated(id);
     }
   };
 
@@ -81,6 +89,5 @@ export function useDeviceCreate() {
     handleClose,
     createdKey: created?.key ?? null,
     finish,
-    closeDialog,
   };
 }

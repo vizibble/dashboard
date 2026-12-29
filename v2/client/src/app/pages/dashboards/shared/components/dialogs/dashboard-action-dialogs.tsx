@@ -21,6 +21,7 @@ type DashboardCreateDialogProps = {
   open: boolean;
   /** No dashboards exist on this page yet. */
   isFirst: boolean;
+  initialName?: string;
   onClose: () => void;
   onCreated: (dashboardId: string) => void;
 };
@@ -29,6 +30,7 @@ export function DashboardCreateDialog({
   target,
   open,
   isFirst,
+  initialName,
   onClose,
   onCreated,
 }: DashboardCreateDialogProps) {
@@ -36,7 +38,13 @@ export function DashboardCreateDialog({
     <Dialog open={open} onOpenChange={(next) => !next && onClose()}>
       <DialogContent>
         {open && (
-          <DashboardCreateForm target={target} isFirst={isFirst} onClose={onClose} onCreated={onCreated} />
+          <DashboardCreateForm
+            target={target}
+            isFirst={isFirst}
+            initialName={initialName}
+            onClose={onClose}
+            onCreated={onCreated}
+          />
         )}
       </DialogContent>
     </Dialog>
@@ -46,6 +54,7 @@ export function DashboardCreateDialog({
 function DashboardCreateForm({
   target,
   isFirst,
+  initialName,
   onClose,
   onCreated,
 }: Omit<DashboardCreateDialogProps, 'open'>) {
@@ -53,6 +62,7 @@ function DashboardCreateForm({
     target,
     existing: null,
     isFirst,
+    initialName,
     onClose,
     onCreated,
   });

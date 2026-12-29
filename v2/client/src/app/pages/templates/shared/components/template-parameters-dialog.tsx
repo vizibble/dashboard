@@ -1,5 +1,4 @@
 import { ParameterPicker } from '@/app/pages/templates/shared/components/parameter-picker';
-import { useTemplateActions } from '@/app/pages/templates/shared/hooks/use-template-actions';
 import { useTemplateParametersEditor } from '@/app/pages/templates/shared/hooks/use-template-parameters-editor';
 import { Button } from '@/app/shared/components/ui/button';
 import {
@@ -13,24 +12,24 @@ import { FieldError } from '@/app/shared/components/ui/field';
 import { Spinner } from '@/app/shared/components/ui/spinner';
 import { pluralise } from '@/app/shared/utils/pluralise';
 
-export function TemplateParametersDialog() {
-  const { action, targetId, closeDialog } = useTemplateActions();
+type TemplateParametersDialogProps = {
+  /** The template to edit; undefined = closed. */
+  templateId: string | undefined;
+  onClose: () => void;
+};
 
-  const isOpen = action === 'parameters' && Boolean(targetId);
-
-  const templateId = isOpen ? (targetId ?? undefined) : undefined;
-
+export function TemplateParametersDialog({ templateId, onClose }: TemplateParametersDialogProps) {
   const { template, parameters, setParameters, error, removedCount, isSaving, save } =
-    useTemplateParametersEditor(templateId, closeDialog);
+    useTemplateParametersEditor(templateId, onClose);
 
   const isLoading = !template;
 
   return (
     <Dialog
-      open={isOpen}
+      open={templateId !== undefined}
       onOpenChange={(open) => {
         if (!open && !isSaving) {
-          closeDialog();
+          onClose();
         }
       }}
     >
@@ -60,7 +59,7 @@ export function TemplateParametersDialog() {
         <FieldError>{error}</FieldError>
 
         <DialogFooter>
-          <Button type="button" variant="ghost" disabled={isSaving} onClick={closeDialog}>
+          <Button type="button" variant="ghost" disabled={isSaving} onClick={onClose}>
             Cancel
           </Button>
 

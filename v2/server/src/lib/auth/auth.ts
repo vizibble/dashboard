@@ -18,7 +18,9 @@ import {
   sendVerificationEmail,
 } from '@/lib/email/email';
 import { removeUnusedAvatar, removeUnusedLogo } from '@/lib/media/image-cleanup';
-import { updateSettingsQuery } from '@/models/organisation.models';
+import { insertDefaultOptionsQuery } from '@/models/lists.models';
+import { isSoleOwnerQuery, updateSettingsQuery } from '@/models/organisation.models';
+import { deleteAccountMessage, SOLE_OWNER } from '@vizibble/shared/auth';
 import { timezoneSchema } from '@vizibble/shared/organisation';
 import { ac, roles } from '@vizibble/shared/permissions';
 
@@ -103,6 +105,19 @@ export const auth = betterAuth({
     },
   },
 
+  // Account deletion. Asks for the password, or a recent sign-in when there is none (Google).
+  user: {
+    deleteUser: {
+      enabled: true,
+      beforeDelete: async ({ id }) => {
+        if (await isSoleOwnerQuery(id)) {
+          throw new APIError('BAD_REQUEST', { code: SOLE_OWNER, message: deleteAccountMessage(SOLE_OWNER) });
+        }
+      },
+      afterDelete: ({ image }) => removeUnusedAvatar(image),
+    },
+  },
+
   // Email and password authentication
   emailAndPassword: {
     enabled: true,
@@ -138,6 +153,7 @@ export const auth = betterAuth({
       '/reset-password': { window: 15 * 60, max: 5 },
       '/send-verification-email': { window: 15 * 60, max: 3 },
       '/verify-email': { window: 60, max: 10 },
+      '/delete-user': { window: 15 * 60, max: 5 },
     },
   },
 
@@ -213,8 +229,14 @@ export const auth = betterAuth({
         afterDeleteOrganization: async ({ organization }) => {
           await removeUnusedLogo(organization.logo);
         },
-        // Setup sends the creator's timezone in metadata; it becomes the organisation's setting.
         afterCreateOrganization: async ({ organization }) => {
+          try {
+            await insertDefaultOptionsQuery(organization.id);
+          } catch (error) {
+            // The organisation exists either way; its lists just start empty.
+            logger.warn('Could not add the default list entries', { error });
+          }
+          // Setup sends the creator's timezone in metadata; it becomes the organisation's setting.
           const timezone = timezoneFromMetadata(organization.metadata);
 
           if (!timezone) {

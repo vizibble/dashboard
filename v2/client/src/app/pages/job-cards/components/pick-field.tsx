@@ -1,20 +1,16 @@
-import { CaretUpDownIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
-import { useListOptions } from '@/app/pages/shifts-and-lists/shared/hooks/use-lists';
-import { Button } from '@/app/shared/components/ui/button';
+import { ListOptionDialog } from '@/app/pages/shifts-and-lists/components/list-option-dialog';
 import {
-  Command,
-  CommandEmpty,
-  CommandInput,
-  CommandItem,
-  CommandList,
-} from '@/app/shared/components/ui/command';
-import { Popover, PopoverContent, PopoverTrigger } from '@/app/shared/components/ui/popover';
+  useAddableList,
+  useListMutations,
+  useListOptions,
+} from '@/app/pages/shifts-and-lists/shared/hooks/use-lists';
+import { SearchSelect } from '@/app/shared/components/forms/search-select';
+import { toastError } from '@/app/shared/hooks/use-toast';
 
-/** Picks a name from the organisation's list for `listKey`. */
+/** Picks a name from the organisation's list for `listKey`, or adds a missing one to it. */
 export function PickField({
   id,
   label,
@@ -32,43 +28,55 @@ export function PickField({
 
   const options = useListOptions(organisation.id, listKey);
 
-  const [open, setOpen] = useState(false);
+  const list = useAddableList(organisation.id, listKey);
 
-  const choose = (next: string) => {
-    onChange(next);
-    setOpen(false);
+  const { save } = useListMutations(organisation.id);
+
+  /** The name being added, while the rest of its entry is filled in. */
+  const [adding, setAdding] = useState<string>();
+
+  const add = (name: string) => {
+    if (!list) {
+      return;
+    }
+    // An item also sets things like its ideal rate, so ask for those too.
+    if (list.fills.length > 0) {
+      setAdding(name);
+
+      return;
+    }
+    save.mutate(
+      { parameterId: list.parameter_id, values: { name } },
+      {
+        onSuccess: () => onChange(name),
+        onError: (cause) => toastError(`Couldn't add ${name}`, cause),
+      },
+    );
   };
 
   return (
-    <Popover open={open} onOpenChange={setOpen} modal>
-      <PopoverTrigger asChild>
-        <Button id={id} type="button" variant="outline" className="w-full justify-between font-normal">
-          <span className={value ? undefined : 'text-muted-foreground'}>
-            {value || `Choose ${label.toLowerCase()}`}
-          </span>
-          <CaretUpDownIcon aria-hidden="true" />
-        </Button>
-      </PopoverTrigger>
-      <PopoverContent align="start" className="w-(--radix-popover-trigger-width) p-0">
-        <Command>
-          <CommandInput placeholder="Search" />
-          <CommandList>
-            <CommandEmpty>
-              Not in the list. Add it in{' '}
-              <Link to="/shifts-and-lists" className="text-primary underline underline-offset-4">
-                Shifts and lists
-              </Link>
-              .
-            </CommandEmpty>
-            {value && <CommandItem onSelect={() => choose('')}>Clear</CommandItem>}
-            {options.map(({ id: optionId, name }) => (
-              <CommandItem key={optionId} value={name} onSelect={() => choose(name)}>
-                {name}
-              </CommandItem>
-            ))}
-          </CommandList>
-        </Command>
-      </PopoverContent>
-    </Popover>
+    <>
+      <SearchSelect
+        id={id}
+        value={value}
+        options={options.map(({ name }) => ({ id: name, label: name }))}
+        onChange={onChange}
+        placeholder={`Choose ${label.toLowerCase()}`}
+        searchPlaceholder={list ? 'Search or add new' : 'Search'}
+        emptyText={list ? 'Type a name to add it.' : 'Not in the list. Ask your manager to add it.'}
+        clearable
+        disabled={save.isPending}
+        addLabel={(typed) => (list && typed ? `Add “${typed}”` : undefined)}
+        onAdd={add}
+      />
+      {list && adding !== undefined && (
+        <ListOptionDialog
+          list={list}
+          initialName={adding}
+          onSaved={onChange}
+          onClose={() => setAdding(undefined)}
+        />
+      )}
+    </>
   );
 }

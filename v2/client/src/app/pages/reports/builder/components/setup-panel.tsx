@@ -1,17 +1,13 @@
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { LinkField } from '@/app/pages/(organisation)/shared/components/create-here';
+import { NEW_DASHBOARD } from '@/app/pages/dashboards/shared/components/new-dashboard';
 import { VariableInput } from '@/app/pages/reports/builder/components/variable-input';
 import type { ReportBuilder } from '@/app/pages/reports/builder/hooks/use-report-builder';
 import { useReportDashboards } from '@/app/pages/reports/shared/hooks/use-report-queries';
 import { Field, FieldError, FieldLabel } from '@/app/shared/components/ui/field';
 import { Input } from '@/app/shared/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/app/shared/components/ui/select';
 import { Textarea } from '@/app/shared/components/ui/textarea';
+import { namedOptions } from '@/app/shared/utils/named-options';
 
 type SetupPanelProps = Pick<ReportBuilder, 'draft' | 'dispatch' | 'errorOf'>;
 
@@ -19,7 +15,7 @@ type SetupPanelProps = Pick<ReportBuilder, 'draft' | 'dispatch' | 'errorOf'>;
 export function SetupPanel({ draft, dispatch, errorOf }: SetupPanelProps) {
   const { organisation } = useOrganisationContext();
 
-  const { data: dashboards = [], isPending } = useReportDashboards(organisation.id);
+  const { data: dashboards = [] } = useReportDashboards(organisation.id);
 
   const patch = (values: Partial<typeof draft>) => dispatch({ type: 'patch', patch: values });
 
@@ -44,22 +40,14 @@ export function SetupPanel({ draft, dispatch, errorOf }: SetupPanelProps) {
         <FieldLabel htmlFor="report-dashboard" required>
           Dashboard
         </FieldLabel>
-        <Select value={draft.dashboard_id} onValueChange={(dashboard_id) => patch({ dashboard_id })}>
-          <SelectTrigger
-            id="report-dashboard"
-            className="w-full"
-            aria-invalid={Boolean(errorOf('dashboard_id')) || undefined}
-          >
-            <SelectValue placeholder={isPending ? 'Loading dashboards' : 'Choose a dashboard'} />
-          </SelectTrigger>
-          <SelectContent>
-            {dashboards.map((dashboard) => (
-              <SelectItem key={dashboard.id} value={dashboard.id}>
-                {dashboard.name}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
+        <LinkField
+          id="report-dashboard"
+          kind={NEW_DASHBOARD}
+          value={draft.dashboard_id}
+          options={namedOptions(dashboards)}
+          onChange={(dashboard_id) => patch({ dashboard_id })}
+          invalid={Boolean(errorOf('dashboard_id'))}
+        />
         <FieldError>{errorOf('dashboard_id')}</FieldError>
       </Field>
 

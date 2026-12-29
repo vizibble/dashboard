@@ -1,7 +1,7 @@
 import { z } from 'zod';
 
 import { defineTool, type ToolContext } from '@/mcp/server/define-tool';
-import { idInput, organisationIdInput, resolveOrganisation } from '@/mcp/server/results';
+import { idInput, nameOf, organisationIdInput, resolveOrganisation } from '@/mcp/server/results';
 import {
   defaultReportPeriod,
   reportFrequencies,
@@ -33,6 +33,8 @@ function scheduleText(report: {
 
   return `monthly on day ${report.day_of_month} at ${report.send_time}`;
 }
+
+const periodText = (period: string) => period.replaceAll('_', ' ');
 
 async function reportName(ctx: ToolContext, organisationId: string, reportId: string) {
   try {
@@ -143,6 +145,8 @@ const createReport = defineTool({
       message: 'A monthly report needs day_of_month.',
     }),
   async describe(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
     const me = await ctx.api.me(ctx.delegation);
 
     return `Create ${scheduleText({
@@ -150,7 +154,7 @@ const createReport = defineTool({
       send_time: input.send_time,
       weekdays: input.weekdays ?? [],
       day_of_month: input.day_of_month ?? null,
-    })} report "${input.name}", emailed to you (${me.user.email}).`;
+    })} report "${input.name}": dashboard "${await nameOf('dashboard', ctx, organisationId, input.dashboard_id)}" for ${periodText(input.period ?? defaultReportPeriod[input.frequency])}, emailed to you (${me.user.email}).`;
   },
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
@@ -227,19 +231,27 @@ const updateReport = defineTool({
   async describe(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
 
-    const name = await reportName(ctx, organisationId, input.report_id);
+    const report = await ctx.api.report(ctx.delegation, organisationId, input.report_id);
+
+    const { frequency, send_time, weekdays, day_of_month } = input;
 
     const parts = [
       input.name && `rename to "${input.name}"`,
-      input.subject && 'change the subject',
-      (input.frequency || input.send_time || input.weekdays || input.day_of_month !== undefined) &&
-        'change the schedule',
-      input.period && `cover ${input.period}`,
-      input.dashboard_id && 'email another dashboard',
+      input.subject && `subject "${input.subject}"`,
+      (frequency || send_time || weekdays || day_of_month !== undefined) &&
+        `send it ${scheduleText({
+          frequency: frequency ?? report.frequency,
+          send_time: send_time ?? report.send_time,
+          weekdays: weekdays ?? report.weekdays,
+          day_of_month: day_of_month ?? report.day_of_month,
+        })} instead of ${scheduleText(report)}`,
+      input.period && `cover ${periodText(input.period)}`,
+      input.dashboard_id &&
+        `show dashboard "${await nameOf('dashboard', ctx, organisationId, input.dashboard_id)}"`,
       input.message !== undefined && 'change the message',
     ].filter(Boolean);
 
-    return `Edit report "${name}": ${parts.join(', ')}. Its recipients stay the same.`;
+    return `Edit report "${report.name}": ${parts.join(', ')}. Its recipients stay the same.`;
   },
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
@@ -358,10 +370,32 @@ const deleteReport = defineTool({
   },
 });
 
+const duplicateReport = defineTool({
+  name: 'duplicate_report',
+  title: 'Copy report',
+  access: 'write',
+  description:
+    'Copies a report with its schedule, dashboard and recipients. The copy is switched off; change it with update_report, then set_report_enabled.',
+  input: z.object({ organisation_id: organisationIdInput, report_id: idInput('Report') }).strict(),
+  async describe(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
+    return `Copy report "${await reportName(ctx, organisationId, input.report_id)}". The copy keeps its recipients and stays off until someone turns it on.`;
+  },
+  async run(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
+    const report = await ctx.api.duplicateReport(ctx.delegation, organisationId, input.report_id);
+
+    return { created: { id: report.id, name: report.name, enabled: report.enabled } };
+  },
+});
+
 export const tools = [
   listReports,
   getReport,
   createReport,
+  duplicateReport,
   updateReport,
   setReportEnabled,
   sendReportNow,

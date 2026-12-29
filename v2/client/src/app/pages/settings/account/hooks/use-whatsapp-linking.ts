@@ -1,5 +1,5 @@
 import type { WhatsappConnection, WhatsappLinkCode } from '@vizibble/shared/integrations';
-import { useEffect, useState } from 'react';
+import { useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import {
@@ -9,29 +9,10 @@ import {
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
-function useSecondsLeft(until: Date | undefined) {
-  const [now, setNow] = useState(() => Date.now());
-
-  useEffect(() => {
-    if (!until) {
-      return;
-    }
-    const timer = setInterval(() => setNow(Date.now()), 1000);
-
-    return () => clearInterval(timer);
-  }, [until]);
-  if (!until) {
-    return 0;
-  }
-
-  return Math.max(0, Math.round((until.getTime() - now) / 1000));
-}
-
 /** Generates a single-use WhatsApp link code and unlinks a number after confirmation. */
-export function useWhatsappLinking(
-  linkCode: WhatsappLinkCode | null,
-  onLinkCode: (code: WhatsappLinkCode | null) => void,
-) {
+export function useWhatsappLinking() {
+  const [linkCode, setLinkCode] = useState<WhatsappLinkCode | null>(null);
+
   const { organisation } = useOrganisationContext();
 
   const createCode = useCreateWhatsappLinkCode();
@@ -40,13 +21,9 @@ export function useWhatsappLinking(
 
   const [pendingUnlink, setPendingUnlink] = useState<WhatsappConnection | null>(null);
 
-  const secondsLeft = useSecondsLeft(linkCode?.expires_at);
-
-  const expired = linkCode !== null && secondsLeft === 0;
-
   const startLinking = () =>
     createCode.mutate(organisation.id, {
-      onSuccess: (code) => onLinkCode(code),
+      onSuccess: (code) => setLinkCode(code),
       onError: (error) =>
         toast({
           title: 'Could not start linking',
@@ -77,12 +54,10 @@ export function useWhatsappLinking(
   };
 
   return {
-    organisation,
-    secondsLeft,
-    expired,
+    linkCode,
     isCreatingCode: createCode.isPending,
     startLinking,
-    cancelLinking: () => onLinkCode(null),
+    stopLinking: () => setLinkCode(null),
     pendingUnlink,
     requestUnlink: setPendingUnlink,
     cancelUnlink: () => setPendingUnlink(null),

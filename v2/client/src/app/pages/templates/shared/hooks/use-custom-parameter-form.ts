@@ -18,26 +18,34 @@ import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 type CustomParameterFormOptions = {
   initialLabel: string;
+  deviceKey?: string;
+  initialType?: MetricDataType;
   takenKeys: Set<string>;
   onCreated: (parameter: TemplateParameterInput) => void;
 };
 
 /** State and save flow for creating a custom catalogue parameter. The key is generated from the name. */
-export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: CustomParameterFormOptions) {
+export function useCustomParameterForm({
+  initialLabel,
+  deviceKey,
+  initialType = 'number',
+  takenKeys,
+  onCreated,
+}: CustomParameterFormOptions) {
   const { organisation } = useOrganisationContext();
 
   const { mutateAsync, isPending } = useCreateParameter(organisation.id);
 
-  const [label, setLabelState] = useState(initialLabel);
+  const [label, setLabel] = useState(initialLabel);
 
-  // The key is derived from the label and never shown to the user.
-  const [key, setKeyState] = useState(toParameterKey(initialLabel));
+  // Never shown to the user.
+  const key = deviceKey ?? toParameterKey(label);
 
   const [symbol, setSymbol] = useState('');
 
   const [unit, setUnit] = useState('');
 
-  const [dataType, setDataTypeState] = useState<MetricDataType>('number');
+  const [dataType, setDataTypeState] = useState<MetricDataType>(initialType);
 
   const [isCounter, setCounter] = useState(false);
 
@@ -50,11 +58,6 @@ export function useCustomParameterForm({ initialLabel, takenKeys, onCreated }: C
   const [formula, setFormula] = useState('');
 
   const [error, setError] = useState<string | null>(null);
-
-  const setLabel = (next: string) => {
-    setLabelState(next);
-    setKeyState(toParameterKey(next));
-  };
 
   /** Context is text or a number, without a unit. */
   const setKind = (next: ParameterKind) => {

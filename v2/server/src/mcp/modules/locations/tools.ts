@@ -3,6 +3,7 @@ import { z } from 'zod';
 import { defineTool } from '@/mcp/server/define-tool';
 import {
   boundedList,
+  idInput,
   listLimitInput,
   locationPaths,
   matches,
@@ -90,4 +91,49 @@ export const createLocation = defineTool({
   },
 });
 
-export const tools = [listLocations, createLocation];
+export const updateLocation = defineTool({
+  name: 'update_location',
+  title: 'Rename location',
+  access: 'write',
+  description: 'Renames a location. It cannot be moved under another one; devices can, with update_device.',
+  input: z
+    .object({ organisation_id: organisationIdInput, location_id: idInput('Location'), name: nameInput })
+    .strict(),
+  async describe(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
+    return `Rename location "${await nameOf('location', ctx, organisationId, input.location_id)}" to "${input.name}".`;
+  },
+  async run(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
+    const location = await ctx.api.updateLocation(ctx.delegation, organisationId, input.location_id, {
+      name: input.name,
+    });
+
+    return { updated: { id: location.id, name: location.name } };
+  },
+});
+
+export const deleteLocation = defineTool({
+  name: 'delete_location',
+  title: 'Delete location',
+  access: 'write',
+  description:
+    'Deletes an empty location. Refused while it holds devices or other locations: move or delete those first.',
+  input: z.object({ organisation_id: organisationIdInput, location_id: idInput('Location') }).strict(),
+  async describe(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
+    return `Delete location "${await nameOf('location', ctx, organisationId, input.location_id)}". This cannot be undone.`;
+  },
+  async run(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
+    await ctx.api.deleteLocation(ctx.delegation, organisationId, input.location_id);
+
+    return { deleted: input.location_id };
+  },
+});
+
+export const tools = [listLocations, createLocation, updateLocation, deleteLocation];

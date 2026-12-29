@@ -31,7 +31,7 @@ export function DeviceKeyPanel({ deviceKey, onDone }: { deviceKey: string; onDon
       <ol className="text-muted-foreground list-decimal space-y-1 pl-5 text-sm">
         <li>Enter this key in the device&apos;s settings and save.</li>
         <li>Each input appears on the device&apos;s page as soon as it sends data.</li>
-        <li>Inputs marked &quot;Ignored&quot; need a reading with the same name in the template.</li>
+        <li>If an input is marked &quot;Ignored&quot;, press Add to template beside it.</li>
       </ol>
       <div className="bg-muted overflow-x-auto rounded-md p-3 font-mono text-sm break-all select-all">
         {deviceKey}

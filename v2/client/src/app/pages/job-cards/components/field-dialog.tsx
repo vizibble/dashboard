@@ -1,10 +1,10 @@
 import type { DeviceContext } from '@vizibble/shared/context';
 import { useState } from 'react';
-import { Link } from 'react-router-dom';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
-import { useListOptions } from '@/app/pages/shifts-and-lists/shared/hooks/use-lists';
+import { ListOptionDialog } from '@/app/pages/shifts-and-lists/components/list-option-dialog';
+import { useAddableList, useListOptions } from '@/app/pages/shifts-and-lists/shared/hooks/use-lists';
 import { Button } from '@/app/shared/components/ui/button';
 import {
   Dialog,
@@ -25,6 +25,10 @@ export function FieldDialog({ jobId, field, onClose }: { jobId: string; field: F
   const { organisation } = useOrganisationContext();
 
   const options = useListOptions(organisation.id, field.key);
+
+  const list = useAddableList(organisation.id, field.key);
+
+  const [adding, setAdding] = useState(false);
 
   const { update } = useJobCardMutations(organisation.id);
 
@@ -73,11 +77,7 @@ export function FieldDialog({ jobId, field, onClose }: { jobId: string; field: F
         >
           {field.uses_list && options.length === 0 && (
             <p className="text-muted-foreground text-sm">
-              Nothing to choose from yet. Add entries in{' '}
-              <Link to="/shifts-and-lists" className="text-primary underline underline-offset-4">
-                Shifts and lists
-              </Link>
-              .
+              Nothing to choose from yet.{!list && ' Ask your manager to add entries.'}
             </p>
           )}
           {field.uses_list ? (
@@ -85,6 +85,7 @@ export function FieldDialog({ jobId, field, onClose }: { jobId: string; field: F
               {options.map(({ id, name }) => (
                 <Button
                   key={id}
+                  type="button"
                   variant={name === field.value ? 'default' : 'outline'}
                   className="border-border h-14 rounded-lg whitespace-normal"
                   disabled={update.isPending}
@@ -108,9 +109,14 @@ export function FieldDialog({ jobId, field, onClose }: { jobId: string; field: F
             />
           )}
           <DialogFooter>
-            <Button variant="ghost" disabled={update.isPending} onClick={onClose}>
+            <Button type="button" variant="ghost" disabled={update.isPending} onClick={onClose}>
               Cancel
             </Button>
+            {field.uses_list && list && (
+              <Button type="button" disabled={update.isPending} onClick={() => setAdding(true)}>
+                Add {field.label.toLowerCase()}
+              </Button>
+            )}
             {!field.uses_list && (
               <Button type="submit" loading={update.isPending}>
                 Change {field.label}
@@ -118,6 +124,7 @@ export function FieldDialog({ jobId, field, onClose }: { jobId: string; field: F
             )}
           </DialogFooter>
         </form>
+        {adding && list && <ListOptionDialog list={list} onSaved={save} onClose={() => setAdding(false)} />}
       </DialogContent>
     </Dialog>
   );

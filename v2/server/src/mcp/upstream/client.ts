@@ -20,6 +20,7 @@ import {
   deviceSchema,
   discoveredMetricSchema,
   jobCardSchema,
+  listOptionSchema,
   locationSchema,
   meSchema,
   organisationAccessSchema,
@@ -34,15 +35,19 @@ import {
   stopSchema,
   templateSchema,
   templateSummarySchema,
-  widgetSchema,
   type AnalyticsQuery,
   type CreateJobCardInput,
+  type CreateOptionInput,
   type CreateRejectInput,
   type CreateStopInput,
+  type SaveOptionInput,
   type SetContextInput,
   type TemplateParameterInput,
   type UpdateJobCardInput,
+  type UpdateOrganisationSettingsInput,
+  type UpdateStopInput,
   type WidgetInput,
+  type WidgetLayoutInput,
 } from '@/mcp/upstream/schemas';
 
 /**
@@ -403,7 +408,7 @@ export const vizibble = {
         delegation: d,
         retry: false,
       },
-      z.object({}),
+      z.null(),
     ),
 
   pickLists: (d: Delegation, organisationId: string) =>
@@ -447,7 +452,7 @@ export const vizibble = {
   metrics: (
     d: Delegation,
     organisationId: string,
-    scope: { device_ids?: string[]; location_ids?: string[] },
+    scope: { device_ids?: string[]; location_ids?: string[]; template_ids?: string[] },
   ) =>
     call(
       {
@@ -794,7 +799,8 @@ export const vizibble = {
         body,
         retry: false,
       },
-      widgetSchema,
+      // The server answers with the whole dashboard.
+      dashboardDetailSchema,
     ),
 
   updateWidget: (
@@ -817,7 +823,26 @@ export const vizibble = {
         body,
         retry: false,
       },
-      widgetSchema,
+      // The server answers with the whole dashboard.
+      dashboardDetailSchema,
+    ),
+
+  updateLayout: (
+    d: Delegation,
+    organisationId: string,
+    dashboardId: string,
+    widgets: WidgetLayoutInput['widgets'],
+  ) =>
+    call(
+      {
+        operation: 'update_layout',
+        method: 'PUT',
+        path: buildPath(routes.integrationApi.dashboardLayout, { organisationId, dashboardId }),
+        delegation: d,
+        body: { widgets },
+        retry: false,
+      },
+      dashboardDetailSchema,
     ),
 
   deleteWidget: (d: Delegation, organisationId: string, dashboardId: string, widgetId: string) =>
@@ -834,6 +859,168 @@ export const vizibble = {
         retry: false,
       },
       z.null(),
+    ),
+
+  updateLocation: (d: Delegation, organisationId: string, locationId: string, body: { name: string }) =>
+    call(
+      {
+        operation: 'update_location',
+        method: 'PATCH',
+        path: buildPath(routes.integrationApi.location, { organisationId, locationId }),
+        delegation: d,
+        body,
+        retry: false,
+      },
+      locationSchema,
+    ),
+
+  deleteLocation: (d: Delegation, organisationId: string, locationId: string) =>
+    call(
+      {
+        operation: 'delete_location',
+        method: 'DELETE',
+        path: buildPath(routes.integrationApi.location, { organisationId, locationId }),
+        delegation: d,
+        retry: false,
+      },
+      z.null(),
+    ),
+
+  deleteDevice: (d: Delegation, organisationId: string, deviceId: string) =>
+    call(
+      {
+        operation: 'delete_device',
+        method: 'DELETE',
+        path: buildPath(routes.integrationApi.device, { organisationId, deviceId }),
+        delegation: d,
+        retry: false,
+      },
+      z.null(),
+    ),
+
+  deleteTemplate: (d: Delegation, organisationId: string, templateId: string) =>
+    call(
+      {
+        operation: 'delete_template',
+        method: 'DELETE',
+        path: buildPath(routes.integrationApi.template, { organisationId, templateId }),
+        delegation: d,
+        retry: false,
+      },
+      z.null(),
+    ),
+
+  deleteDashboard: (d: Delegation, organisationId: string, dashboardId: string) =>
+    call(
+      {
+        operation: 'delete_dashboard',
+        method: 'DELETE',
+        path: buildPath(routes.integrationApi.dashboard, { organisationId, dashboardId }),
+        delegation: d,
+        retry: false,
+      },
+      z.null(),
+    ),
+
+  updateSettings: (d: Delegation, organisationId: string, body: UpdateOrganisationSettingsInput) =>
+    call(
+      {
+        operation: 'update_settings',
+        method: 'PATCH',
+        path: buildPath(routes.integrationApi.settings, { organisationId }),
+        delegation: d,
+        body,
+        retry: false,
+      },
+      settingsSchema,
+    ),
+
+  createListEntry: (d: Delegation, organisationId: string, body: CreateOptionInput) =>
+    call(
+      {
+        operation: 'create_list_entry',
+        method: 'POST',
+        path: buildPath(routes.integrationApi.lists, { organisationId }),
+        delegation: d,
+        body,
+        retry: false,
+      },
+      listOptionSchema,
+    ),
+
+  updateListEntry: (d: Delegation, organisationId: string, optionId: string, body: SaveOptionInput) =>
+    call(
+      {
+        operation: 'update_list_entry',
+        method: 'PATCH',
+        path: buildPath(routes.integrationApi.listEntry, { organisationId, optionId }),
+        delegation: d,
+        body,
+        retry: false,
+      },
+      listOptionSchema,
+    ),
+
+  deleteListEntry: (d: Delegation, organisationId: string, optionId: string) =>
+    call(
+      {
+        operation: 'delete_list_entry',
+        method: 'DELETE',
+        path: buildPath(routes.integrationApi.listEntry, { organisationId, optionId }),
+        delegation: d,
+        retry: false,
+      },
+      z.null(),
+    ),
+
+  updateStop: (d: Delegation, organisationId: string, stopId: string, body: UpdateStopInput) =>
+    call(
+      {
+        operation: 'update_stop',
+        method: 'PATCH',
+        path: buildPath(routes.integrationApi.stop, { organisationId, stopId }),
+        delegation: d,
+        body,
+        retry: false,
+      },
+      stopSchema,
+    ),
+
+  deleteStop: (d: Delegation, organisationId: string, stopId: string) =>
+    call(
+      {
+        operation: 'delete_stop',
+        method: 'DELETE',
+        path: buildPath(routes.integrationApi.stop, { organisationId, stopId }),
+        delegation: d,
+        retry: false,
+      },
+      z.null(),
+    ),
+
+  /** Answers with the job card as it is without the entry. */
+  deleteJobReject: (d: Delegation, organisationId: string, jobCardId: string, rejectId: string) =>
+    call(
+      {
+        operation: 'delete_job_reject',
+        method: 'DELETE',
+        path: buildPath(routes.integrationApi.jobCardReject, { organisationId, jobCardId, rejectId }),
+        delegation: d,
+        retry: false,
+      },
+      jobCardSchema,
+    ),
+
+  duplicateReport: (d: Delegation, organisationId: string, reportId: string) =>
+    call(
+      {
+        operation: 'duplicate_report',
+        method: 'POST',
+        path: buildPath(routes.integrationApi.reportDuplicate, { organisationId, reportId }),
+        delegation: d,
+        retry: false,
+      },
+      reportDetailSchema,
     ),
 
   reports: (d: Delegation, organisationId: string) =>

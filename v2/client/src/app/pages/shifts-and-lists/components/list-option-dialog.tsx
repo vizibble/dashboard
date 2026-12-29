@@ -20,15 +20,19 @@ import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 export function ListOptionDialog({
   list,
   option,
+  initialName = '',
+  onSaved,
   onClose,
 }: {
   list: PickList;
   option?: ListOption;
+  initialName?: string;
+  onSaved?: (name: string) => void;
   onClose: () => void;
 }) {
   const { organisation } = useOrganisationContext();
 
-  const [name, setName] = useState(option?.name ?? '');
+  const [name, setName] = useState(option?.name ?? initialName);
 
   const [values, setValues] = useState<Record<string, string>>(() =>
     Object.fromEntries((option?.values ?? []).map(({ key, value }) => [key, String(value)])),
@@ -50,6 +54,8 @@ export function ListOptionDialog({
           className="space-y-4"
           onSubmit={(event) => {
             event.preventDefault();
+            // It can open from inside another form.
+            event.stopPropagation();
             save.mutate(
               {
                 parameterId: list.parameter_id,
@@ -66,6 +72,7 @@ export function ListOptionDialog({
               {
                 onSuccess: () => {
                   toast({ variant: 'success', title: `${name.trim()} saved` });
+                  onSaved?.(name.trim());
                   onClose();
                 },
               },

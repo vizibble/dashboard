@@ -2,6 +2,7 @@ import type { JobCard } from '@vizibble/shared/job-cards';
 import { useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { MissingFields } from '@/app/pages/job-cards/components/missing-fields';
 import { RejectFields } from '@/app/pages/job-cards/components/reject-fields';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
 import { useFetchDeviceContext } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
@@ -94,6 +95,7 @@ export function EndJobDialog({ card, onClose }: { card: JobCard; onClose: () => 
           onQuantity={setQuantity}
         />
       )}
+      {rejects && context?.reject.length === 0 && <MissingFields deviceId={card.device_id} />}
       <DateTimeField
         id="end-time"
         label="End time, if not now"

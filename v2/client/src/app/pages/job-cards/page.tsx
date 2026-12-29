@@ -10,6 +10,8 @@ import {
   useFetchActivities,
   useFetchActivitiesSince,
 } from '@/app/pages/activity/shared/hooks/use-activity-queries';
+import { DeviceCreateDialog } from '@/app/pages/devices/shared/components/device-create-dialog';
+import { NEW_DEVICE } from '@/app/pages/devices/shared/components/new-device';
 import { useFetchDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
 import { ContinueDialog } from '@/app/pages/job-cards/components/continue-dialog';
 import { DeviceDrawer } from '@/app/pages/job-cards/components/device-drawer';
@@ -80,6 +82,8 @@ export function JobCardsPage() {
 
   // The device shown in the drawer.
   const [selected, setSelected] = useState<string>();
+
+  const [addingDevice, setAddingDevice] = useState(false);
 
   const [stopping, setStopping] = useState<Stopping>();
 
@@ -158,9 +162,9 @@ export function JobCardsPage() {
   const free = devices.filter((device) => !runningOn(device.id));
 
   // A job needs names to pick from; lists for stops and rejects don't count.
-  const needsLists = lists
-    ?.filter((list) => list.recorded_on === 'device')
-    .every(({ options }) => options.length === 0);
+  const jobLists = lists?.filter((list) => list.in_use && list.recorded_on === 'device') ?? [];
+
+  const needsLists = jobLists.length > 0 && jobLists.every(({ options }) => options.length === 0);
 
   const paused = all.filter((card) => card.paused);
 
@@ -207,13 +211,15 @@ export function JobCardsPage() {
         <EmptyState
           title={tiles.length === 0 ? 'No devices yet' : 'No devices with job details'}
           action={
-            <Button asChild>
-              {tiles.length === 0 ? (
-                <Link to="/devices">Add device</Link>
-              ) : (
-                <Link to="/templates">Set up a template</Link>
-              )}
-            </Button>
+            tiles.length === 0
+              ? can(NEW_DEVICE.permission) && (
+                  <Button onClick={() => setAddingDevice(true)}>Add device</Button>
+                )
+              : can({ template: ['update'] }) && (
+                  <Button asChild>
+                    <Link to="/templates">Set up a template</Link>
+                  </Button>
+                )
           }
         />
       ) : (
@@ -392,6 +398,9 @@ export function JobCardsPage() {
           devices={free}
           onClose={() => setContinuing(undefined)}
         />
+      )}
+      {addingDevice && (
+        <DeviceCreateDialog open onClose={() => setAddingDevice(false)} onCreated={() => undefined} />
       )}
       {rejecting && <RejectDialog job={rejecting} onClose={() => setRejecting(undefined)} />}
     </PageContainer>

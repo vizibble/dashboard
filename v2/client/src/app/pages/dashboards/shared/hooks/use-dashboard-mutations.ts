@@ -20,6 +20,7 @@ import type {
   WidgetInput,
   WidgetLayoutInput,
 } from '@/app/pages/dashboards/shared/types';
+import { reportQueries } from '@/app/pages/reports/shared/queries';
 
 /** Every dashboard mutation returns the full dashboard; store it and refresh lists. */
 function useStoreDashboard(organisationId: string) {
@@ -27,9 +28,10 @@ function useStoreDashboard(organisationId: string) {
 
   return async (dashboard: DashboardDetail) => {
     queryClient.setQueryData(dashboardQueries.detail(organisationId, dashboard.id).queryKey, dashboard);
-    await queryClient.invalidateQueries({
-      queryKey: dashboardQueries.lists(organisationId),
-    });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: dashboardQueries.lists(organisationId) }),
+      queryClient.invalidateQueries({ queryKey: reportQueries.dashboards(organisationId).queryKey }),
+    ]);
   };
 }
 

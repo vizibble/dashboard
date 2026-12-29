@@ -1,9 +1,13 @@
 import { useMemo, useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { CreateHere, LinkField } from '@/app/pages/(organisation)/shared/components/create-here';
+import { NEW_DEVICE } from '@/app/pages/devices/shared/components/new-device';
 import { useFetchDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
+import { NEW_LOCATION } from '@/app/pages/locations/shared/components/new-location';
 import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
 import { toLocationOptions } from '@/app/pages/locations/shared/lib/location-options';
+import { NEW_TEMPLATE } from '@/app/pages/templates/shared/components/new-template';
 import { useFetchTemplates } from '@/app/pages/templates/shared/hooks/use-template-queries';
 import { CheckboxField } from '@/app/shared/components/builder/checkbox-field';
 import { Field, FieldLabel } from '@/app/shared/components/ui/field';
@@ -15,6 +19,7 @@ import {
   SelectValue,
 } from '@/app/shared/components/ui/select';
 import { isOneOf } from '@/app/shared/utils/is-one-of';
+import { namedOptions } from '@/app/shared/utils/named-options';
 
 type Source = {
   device_id?: string | null;
@@ -59,7 +64,7 @@ type SourcesFieldProps = {
 export function SourcesField({ id, sources, onChange }: SourcesFieldProps) {
   const { organisation } = useOrganisationContext();
 
-  const { data: devices = [] } = useFetchDevices(organisation.id);
+  const { data: devices = [], isSuccess: devicesLoaded } = useFetchDevices(organisation.id);
 
   const { data: locations = [] } = useFetchLocations(organisation.id);
 
@@ -114,7 +119,7 @@ export function SourcesField({ id, sources, onChange }: SourcesFieldProps) {
         </Select>
       </Field>
 
-      {mode === 'devices' && (
+      {mode === 'devices' && devices.length > 0 && (
         <fieldset className="flex max-h-48 flex-col gap-2 overflow-y-auto rounded-md border p-3">
           <legend className="sr-only">Devices to include</legend>
           {devices.map((device) => (
@@ -130,45 +135,37 @@ export function SourcesField({ id, sources, onChange }: SourcesFieldProps) {
         </fieldset>
       )}
 
+      {mode === 'devices' && devicesLoaded && (
+        <CreateHere
+          kind={NEW_DEVICE}
+          isEmpty={devices.length === 0}
+          onCreated={(deviceId) => toggleDevice(deviceId, true)}
+        />
+      )}
+
       {mode === 'location' && (
         <Field>
           <FieldLabel htmlFor={`${id}-location`}>Location</FieldLabel>
-          <Select
+          <LinkField
+            id={`${id}-location`}
+            kind={NEW_LOCATION}
+            options={locationOptions}
             value={sources[0]?.location_id ?? ''}
-            onValueChange={(value) => onChange([{ location_id: value }])}
-          >
-            <SelectTrigger id={`${id}-location`} className="w-full">
-              <SelectValue placeholder="Choose a location" />
-            </SelectTrigger>
-            <SelectContent>
-              {locationOptions.map((option) => (
-                <SelectItem key={option.id} value={option.id}>
-                  {option.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onChange={(location_id) => onChange([{ location_id }])}
+          />
         </Field>
       )}
 
       {mode === 'template' && (
         <Field>
           <FieldLabel htmlFor={`${id}-template`}>Template</FieldLabel>
-          <Select
+          <LinkField
+            id={`${id}-template`}
+            kind={NEW_TEMPLATE}
+            options={namedOptions(templates)}
             value={sources[0]?.template_id ?? ''}
-            onValueChange={(value) => onChange([{ template_id: value }])}
-          >
-            <SelectTrigger id={`${id}-template`} className="w-full">
-              <SelectValue placeholder="Choose a template" />
-            </SelectTrigger>
-            <SelectContent>
-              {templates.map((template) => (
-                <SelectItem key={template.id} value={template.id}>
-                  {template.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onChange={(template_id) => onChange([{ template_id }])}
+          />
         </Field>
       )}
     </div>

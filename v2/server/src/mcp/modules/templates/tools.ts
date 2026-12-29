@@ -210,4 +210,31 @@ export const setTemplateParameters = defineTool({
   },
 });
 
-export const tools = [listTemplates, getTemplate, createTemplate, updateTemplate, setTemplateParameters];
+export const deleteTemplate = defineTool({
+  name: 'delete_template',
+  title: 'Delete template',
+  access: 'write',
+  description: 'Deletes a template no device uses. Dashboards made for the template go too.',
+  input: z.object({ organisation_id: organisationIdInput, template_id: idInput('Template') }).strict(),
+  async describe(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
+    return `Delete template "${await nameOf('template', ctx, organisationId, input.template_id)}". Dashboards made for it go too, and this cannot be undone.`;
+  },
+  async run(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
+    await ctx.api.deleteTemplate(ctx.delegation, organisationId, input.template_id);
+
+    return { deleted: input.template_id };
+  },
+});
+
+export const tools = [
+  listTemplates,
+  getTemplate,
+  createTemplate,
+  updateTemplate,
+  setTemplateParameters,
+  deleteTemplate,
+];

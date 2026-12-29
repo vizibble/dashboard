@@ -331,3 +331,51 @@ export async function nameOf(
     return `${kind} ${id.slice(0, 8)}`;
   }
 }
+
+/** What a dashboard, chart or alert covers, by name, for an approval sentence. */
+export async function coverageText(
+  ctx: ToolContext,
+  organisationId: string,
+  scope: { device_ids?: string[]; location_ids?: string[]; template_ids?: string[] },
+) {
+  const wanted = [
+    ...(scope.device_ids ?? []).map((id) => ['device', id] as const),
+    ...(scope.location_ids ?? []).map((id) => ['location', id] as const),
+    ...(scope.template_ids ?? []).map((id) => ['template', id] as const),
+  ];
+
+  if (wanted.length === 0) {
+    return 'every device';
+  }
+  const names = await Promise.all(
+    wanted.slice(0, 5).map(async ([kind, id]) => {
+      const name = await nameOf(kind, ctx, organisationId, id);
+
+      return kind === 'device' ? name : `every device ${kind === 'location' ? 'in' : 'of template'} ${name}`;
+    }),
+  );
+
+  const more = wanted.length - names.length;
+
+  return `${names.join(', ')}${more > 0 ? ` and ${more} more` : ''}`;
+}
+
+export const scopeInput = {
+  device_ids: z.array(z.uuid()).max(20).optional().describe('Devices to include (max 20).'),
+  location_id: z.uuid().optional().describe('Include every device in this location and its sub-locations.'),
+};
+
+export function scopeOf(input: { device_ids?: string[]; location_id?: string }) {
+  if (!input.device_ids?.length && !input.location_id) {
+    throw new ToolError(
+      'invalid_input',
+      'Name the devices or the location to read. Use list_devices or list_locations to find ids.',
+    );
+  }
+
+  return {
+    device_ids: input.device_ids ?? [],
+    location_ids: input.location_id ? [input.location_id] : [],
+    include_child_locations: true,
+  };
+}

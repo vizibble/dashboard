@@ -1,4 +1,4 @@
-// The policies live on the website (one copy, on the domain they cover). Open them in a new tab so a half-filled sign-up form is not lost.
+// The policies live on the website (one copy, on the domain they cover).
 const SITE = 'https://vizibble.in';
 
 export const LEGAL_URLS = {
@@ -6,3 +6,5 @@ export const LEGAL_URLS = {
   terms: `${SITE}/terms`,
   cookies: `${SITE}/cookies`,
 } as const;
+
+export const SUPPORT_EMAIL = 'contact@vizibble.in';

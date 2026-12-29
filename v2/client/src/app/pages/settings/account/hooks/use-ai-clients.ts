@@ -5,28 +5,11 @@ import { useDisconnectAiClient } from '@/app/pages/settings/account/hooks/use-in
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
-const COPIED_RESET_MS = 2000;
-
-/** Copies the connector address and disconnects an app after confirmation. */
-export function useAiClients(mcpUrl: string) {
-  const [copied, setCopied] = useState(false);
-
+/** Disconnects an app after confirmation. */
+export function useAiClients() {
   const [pending, setPending] = useState<AiClientConnection | null>(null);
 
   const disconnect = useDisconnectAiClient();
-
-  const copyUrl = async () => {
-    try {
-      await navigator.clipboard.writeText(mcpUrl);
-      setCopied(true);
-      setTimeout(() => setCopied(false), COPIED_RESET_MS);
-    } catch {
-      toast({
-        title: 'Copy failed',
-        description: 'Select the address and copy it manually.',
-      });
-    }
-  };
 
   const confirmDisconnect = () => {
     if (!pending) {
@@ -36,7 +19,7 @@ export function useAiClients(mcpUrl: string) {
       onSuccess: () => {
         toast({
           title: `${pending.name} disconnected`,
-          description: 'It can no longer read your Vizibble data.',
+          description: 'It can no longer use your Vizibble data.',
         });
         setPending(null);
       },
@@ -50,8 +33,6 @@ export function useAiClients(mcpUrl: string) {
   };
 
   return {
-    copied,
-    copyUrl,
     pending,
     requestDisconnect: setPending,
     cancelDisconnect: () => setPending(null),

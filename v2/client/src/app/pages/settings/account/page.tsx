@@ -1,3 +1,4 @@
+import { DeleteAccountSection } from '@/app/pages/settings/account/components/delete-account-section';
 import { IntegrationsSection } from '@/app/pages/settings/account/components/integrations-section';
 import { ProfileSection } from '@/app/pages/settings/account/components/profile-section';
 import { PageHeader } from '@/app/shared/components/layout/page-header';
@@ -9,6 +10,7 @@ export function AccountPage() {
       <PageHeader title="My account" />
       <ProfileSection />
       <IntegrationsSection />
+      <DeleteAccountSection />
     </>
   );
 }

@@ -114,7 +114,7 @@ export function LocationInput({
           id={listId}
           role="listbox"
           aria-label="Location suggestions"
-          className="border-border bg-popover text-popover-foreground absolute inset-x-0 top-full z-50 mt-1 max-h-56 overflow-y-auto overscroll-contain rounded-md border p-1 shadow-md"
+          className="border-border bg-popover text-popover-foreground absolute inset-x-0 top-full z-50 mt-1 max-h-56 overflow-y-auto overscroll-contain rounded-xl border shadow-md"
         >
           {suggestions.map((item, index) => (
             <li key={item.full} role="presentation">
@@ -127,7 +127,7 @@ export function LocationInput({
                 onMouseEnter={() => setActiveIndex(index)}
                 onClick={() => selectLocation(item.full)}
                 className={cn(
-                  'flex w-full cursor-pointer items-start gap-2 rounded-sm px-2.5 py-2 text-left text-sm',
+                  'flex w-full cursor-pointer items-start gap-2 px-3 py-2 text-left text-sm',
                   activeIndex === index ? 'bg-accent text-accent-foreground' : 'hover:bg-accent/50',
                 )}
               >

@@ -1,9 +1,10 @@
 import { PlusIcon } from '@phosphor-icons/react';
-import { entryKeys } from '@vizibble/shared/context';
 import type { ListOption, PickList } from '@vizibble/shared/lists';
 import { useState } from 'react';
+import { Link } from 'react-router-dom';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { SetUpFirst } from '@/app/pages/(organisation)/shared/components/set-up-first';
 import { usePermissions } from '@/app/pages/(organisation)/shared/hooks/use-permission';
 import { ListOptionDialog } from '@/app/pages/shifts-and-lists/components/list-option-dialog';
 import { SetupRow } from '@/app/pages/shifts-and-lists/components/setup-row';
@@ -15,18 +16,6 @@ import { Button } from '@/app/shared/components/ui/button';
 import { Skeleton } from '@/app/shared/components/ui/skeleton';
 import { toastError } from '@/app/shared/hooks/use-toast';
 
-/** The usual reasons on Indian shop floors. */
-const COMMON_STOP_REASONS = [
-  'Power cut',
-  'Breakdown',
-  'No material',
-  'No operator',
-  'Setup / changeover',
-  'Quality issue',
-  'Planned maintenance',
-  'Other',
-];
-
 /** "Ideal units per hour 120, Die D-204": what choosing the entry sets. */
 const filledText = ({ fills }: PickList, { values }: ListOption) =>
   fills
@@ -37,15 +26,17 @@ const filledText = ({ fills }: PickList, { values }: ListOption) =>
     })
     .join(', ');
 
-/** Every list people pick from: operators, items, stop reasons and the organisation's own. */
+/** The lists the organisation's templates ask for: operators, items, stop reasons and its own. */
 export function PickListsSection() {
   const { organisation } = useOrganisationContext();
 
   const { can } = usePermissions();
 
-  const { data: lists = [], isPending, isError, refetch } = useFetchPickLists(organisation.id);
+  const { data: all = [], isPending, isError, refetch } = useFetchPickLists(organisation.id);
 
-  const { remove, addMany } = useListMutations(organisation.id);
+  const lists = all.filter((entry) => entry.in_use);
+
+  const { remove } = useListMutations(organisation.id);
 
   const [selected, setSelected] = useState<string>();
 
@@ -69,7 +60,14 @@ export function PickListsSection() {
       />
     );
   } else if (!isPending && !list) {
-    content = <p className="text-muted-foreground text-sm">No lists yet.</p>;
+    content = (
+      <SetUpFirst
+        missing="No lists yet. They appear when a template asks for something like an operator or item."
+        permission={{ template: ['update'] }}
+      >
+        <Link to="/templates">Open templates</Link>
+      </SetUpFirst>
+    );
   } else if (list) {
     content = (
       <>
@@ -115,26 +113,9 @@ export function PickListsSection() {
           actions={
             canEdit &&
             list && (
-              <>
-                {list.key === entryKeys.stopReason && list.options.length === 0 && (
-                  <Button
-                    size="sm"
-                    variant="outline"
-                    loading={addMany.isPending}
-                    onClick={() =>
-                      addMany.mutate(
-                        { parameterId: list.parameter_id, names: COMMON_STOP_REASONS },
-                        { onError: (cause) => toastError("Couldn't add all reasons", cause) },
-                      )
-                    }
-                  >
-                    Add common reasons
-                  </Button>
-                )}
-                <Button size="sm" onClick={() => setEditing({ list })}>
-                  <PlusIcon aria-hidden="true" /> Add {list.label.toLowerCase()}
-                </Button>
-              </>
+              <Button size="sm" onClick={() => setEditing({ list })}>
+                <PlusIcon aria-hidden="true" /> Add {list.label.toLowerCase()}
+              </Button>
             )
           }
         >

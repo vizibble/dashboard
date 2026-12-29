@@ -98,7 +98,7 @@ export function TimezonePicker({
       </PopoverTrigger>
 
       <PopoverContent align="start" className="w-(--radix-popover-trigger-width) min-w-0 p-0 sm:min-w-80">
-        <Command shouldFilter={false}>
+        <Command shouldFilter={false} defaultValue={selected?.value}>
           <CommandInput
             placeholder="Search city, country or time zone..."
             value={search}

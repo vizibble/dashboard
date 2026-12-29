@@ -39,7 +39,8 @@ export function ParameterPicker({ value, onChange, disabled = false }: Parameter
 
           {isOpen && <ParameterSearchResults />}
 
-          <CustomParameterDialog {...dialogProps} />
+          {/* Mounted per use, so it starts with what was searched for. */}
+          {dialogProps.open && <CustomParameterDialog {...dialogProps} />}
         </div>
 
         {/* Dimmed while searching so the results popover reads as the focus. */}

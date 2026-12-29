@@ -1,5 +1,5 @@
 import { BrandLogo } from '@/app/shared/components/layout/brand-logo';
-import { LEGAL_URLS } from '@/app/shared/utils/legal-links';
+import { LEGAL_URLS } from '@vizibble/shared/legal';
 import { cn } from 'cn';
 import { Outlet } from 'react-router-dom';
 import authLayoutImage from '../../../assets/images/auth-layout.webp';

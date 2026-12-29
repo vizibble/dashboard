@@ -1,10 +1,15 @@
 import { useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { useStopFields } from '@/app/pages/templates/shared/hooks/use-stop-fields';
 import { useTemplateActions } from '@/app/pages/templates/shared/hooks/use-template-actions';
-import { useUpdateTemplate } from '@/app/pages/templates/shared/hooks/use-template-mutations';
+import {
+  useReplaceTemplateParameters,
+  useUpdateTemplate,
+} from '@/app/pages/templates/shared/hooks/use-template-mutations';
 import { useFetchTemplate } from '@/app/pages/templates/shared/hooks/use-template-queries';
 import type { Template } from '@/app/pages/templates/shared/types';
+import { CheckboxField } from '@/app/shared/components/builder/checkbox-field';
 import { Button } from '@/app/shared/components/ui/button';
 import {
   Dialog,
@@ -59,7 +64,17 @@ function RunRuleForm({ template, onClose }: { template: Template; onClose: () =>
 
   const [offAfter, setOffAfter] = useState(String(template.off_after_minutes));
 
-  const { mutate, isPending, error } = useUpdateTemplate(organisation.id);
+  const { openParameters } = useTemplateActions();
+
+  const stopFields = useStopFields(template);
+
+  const updateTemplate = useUpdateTemplate(organisation.id);
+
+  const replaceParameters = useReplaceTemplateParameters(organisation.id);
+
+  const isPending = updateTemplate.isPending || replaceParameters.isPending;
+
+  const error = replaceParameters.error ?? updateTemplate.error;
 
   const isOff = metricKey === NONE;
 
@@ -91,6 +106,29 @@ function RunRuleForm({ template, onClose }: { template: Template; onClose: () =>
       ? 'Enter minutes from 1 to 1440.'
       : null;
 
+  const save = async () => {
+    try {
+      const parameters = isOff ? null : stopFields.changedParameters();
+
+      if (parameters) {
+        await replaceParameters.mutateAsync({ templateId: template.id, parameters });
+      }
+      await updateTemplate.mutateAsync({
+        templateId: template.id,
+        values: {
+          run_metric_key: isOff ? null : metricKey,
+          run_rule: savedRule,
+          run_threshold: savedThreshold,
+          off_after_minutes: isOff ? template.off_after_minutes : minutes,
+        },
+      });
+      toast({ variant: 'success', title: 'Running rule saved' });
+      onClose();
+    } catch {
+      // Shown in the form.
+    }
+  };
+
   return (
     <Dialog open onOpenChange={(open) => !open && !isPending && onClose()}>
       <DialogContent>
@@ -106,23 +144,7 @@ function RunRuleForm({ template, onClose }: { template: Template; onClose: () =>
             if (thresholdError || offAfterError) {
               return;
             }
-            mutate(
-              {
-                templateId: template.id,
-                values: {
-                  run_metric_key: isOff ? null : metricKey,
-                  run_rule: savedRule,
-                  run_threshold: savedThreshold,
-                  off_after_minutes: isOff ? template.off_after_minutes : minutes,
-                },
-              },
-              {
-                onSuccess: () => {
-                  toast({ variant: 'success', title: 'Running rule saved' });
-                  onClose();
-                },
-              },
-            );
+            void save();
           }}
         >
           <Field>
@@ -140,6 +162,16 @@ function RunRuleForm({ template, onClose }: { template: Template; onClose: () =>
                 ))}
               </SelectContent>
             </Select>
+            {readings.length === 0 && (
+              <Button
+                type="button"
+                variant="link"
+                className="justify-self-start px-0"
+                onClick={() => openParameters(template.id)}
+              >
+                Add what the device sends first
+              </Button>
+            )}
           </Field>
           {!isOff && !isSwitch && (
             <Field>
@@ -186,12 +218,33 @@ function RunRuleForm({ template, onClose }: { template: Template; onClose: () =>
               <FieldError>{offAfterError}</FieldError>
             </Field>
           )}
+          {!isOff && stopFields.fields.length > 0 && (
+            <fieldset className="grid gap-2">
+              <legend className="mb-2 text-sm font-medium">When it stops, ask for</legend>
+              {stopFields.fields.map(({ definition, ticked }) => (
+                <CheckboxField
+                  key={definition.id}
+                  id={`run-stop-${definition.key}`}
+                  checked={ticked}
+                  onCheckedChange={(checked) => stopFields.setTicked(definition.id, checked)}
+                  disabled={isPending}
+                >
+                  {definition.label}
+                </CheckboxField>
+              ))}
+            </fieldset>
+          )}
           <FieldError>{error ? getErrorMessage(error) : undefined}</FieldError>
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={isPending} onClick={onClose}>
               Cancel
             </Button>
-            <Button type="submit" loading={isPending} loadingText="Saving…">
+            <Button
+              type="submit"
+              loading={isPending}
+              loadingText="Saving…"
+              disabled={!isOff && stopFields.isPending}
+            >
               Save running rule
             </Button>
           </DialogFooter>

@@ -3,6 +3,7 @@ import { useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { KeyFields } from '@/app/pages/job-cards/components/key-fields';
+import { MissingFields } from '@/app/pages/job-cards/components/missing-fields';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
 import { useFetchDeviceContext } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
 import { isEntered, isFilled, keyErrors } from '@/app/pages/job-cards/shared/lib/job-fields';
@@ -220,6 +221,7 @@ export function JobDialog({
               errors={attempted ? errors : {}}
             />
           )}
+          {deviceContext && templateKeys.length === 0 && <MissingFields deviceId={deviceId} />}
           {!otherTime && (
             <Button
               type="button"

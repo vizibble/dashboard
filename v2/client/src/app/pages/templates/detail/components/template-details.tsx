@@ -1,8 +1,11 @@
 import { PencilSimpleIcon, SlidersHorizontalIcon, TrashIcon } from '@phosphor-icons/react';
-import { useCallback } from 'react';
+import { useCallback, useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { usePermission } from '@/app/pages/(organisation)/shared/hooks/use-permission';
+import { DeviceCreateDialog } from '@/app/pages/devices/shared/components/device-create-dialog';
 import { DeviceListSection } from '@/app/pages/devices/shared/components/device-list-section';
+import { NEW_DEVICE } from '@/app/pages/devices/shared/components/new-device';
 import { useFetchFilteredDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
 import type { Device } from '@/app/pages/devices/shared/types';
 import { useLocationLookup } from '@/app/pages/locations/shared/hooks/use-location-queries';
@@ -211,20 +214,35 @@ function TemplateDevicesSection({ templateId }: { templateId: string }) {
 
   const { getPathLabel } = useLocationLookup();
 
+  const canAdd = usePermission(NEW_DEVICE.permission);
+
+  const [adding, setAdding] = useState(false);
+
   const getSpotPath = useCallback((device: Device) => getPathLabel(device.location_id), [getPathLabel]);
 
   return (
-    <DeviceListSection
-      devices={devices}
-      isPending={isPending}
-      isError={isError}
-      isFetching={isFetching}
-      onRetry={() => void refetch()}
-      getSubtitle={getSpotPath}
-      empty={{
-        title: 'No devices use this template',
-        description: 'Pick this template when you add a device.',
-      }}
-    />
+    <>
+      <DeviceListSection
+        devices={devices}
+        isPending={isPending}
+        isError={isError}
+        isFetching={isFetching}
+        onRetry={() => void refetch()}
+        getSubtitle={getSpotPath}
+        empty={{
+          title: 'No devices use this template',
+          description: 'Pick this template when you add a device.',
+        }}
+        onCreate={canAdd ? () => setAdding(true) : undefined}
+      />
+      {adding && (
+        <DeviceCreateDialog
+          open
+          templateId={templateId}
+          onClose={() => setAdding(false)}
+          onCreated={() => undefined}
+        />
+      )}
+    </>
   );
 }

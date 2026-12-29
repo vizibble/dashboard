@@ -22,13 +22,17 @@ import type {
   UpdateTemplateInput,
 } from '@/app/pages/templates/shared/types';
 
-/** Caches the returned template and refreshes the list. */
+/** Caches the returned template and refreshes what depends on it. */
 function useStoreTemplate(organisationId: string) {
   const queryClient = useQueryClient();
 
   return async (template: Template) => {
     queryClient.setQueryData(templateQueries.detail(organisationId, template.id).queryKey, template);
-    await queryClient.invalidateQueries({ queryKey: templateQueries.list(organisationId).queryKey });
+    await Promise.all([
+      queryClient.invalidateQueries({ queryKey: templateQueries.list(organisationId).queryKey }),
+      // Pick lists show once a template uses them.
+      queryClient.invalidateQueries({ queryKey: listQueries.all(organisationId) }),
+    ]);
   };
 }
 
@@ -73,6 +77,8 @@ export function useReplaceTemplateParameters(organisationId: string) {
     onSuccess: async (template) => {
       await Promise.all([
         storeTemplate(template),
+        // They are also what job, stop and reject forms ask for.
+        queryClient.invalidateQueries({ queryKey: contextQueries.all(organisationId) }),
         // Parameters define which metrics dashboards can chart.
         queryClient.invalidateQueries({ queryKey: analyticsQueries.all(organisationId) }),
       ]);
@@ -93,6 +99,7 @@ export function useDeleteTemplate(organisationId: string) {
       });
       await Promise.all([
         queryClient.invalidateQueries({ queryKey: templateQueries.list(organisationId).queryKey }),
+        queryClient.invalidateQueries({ queryKey: listQueries.all(organisationId) }),
         // Template-scoped dashboards and analytics go with the template.
         queryClient.invalidateQueries({ queryKey: dashboardQueries.lists(organisationId) }),
         queryClient.invalidateQueries({ queryKey: analyticsQueries.all(organisationId) }),

@@ -3,7 +3,7 @@ import { z } from 'zod';
 
 import { resetStats, statsSnapshot } from '@/mcp/core/stats';
 import { defineTool } from '@/mcp/server/define-tool';
-import { executeTool } from '@/mcp/server/execute';
+import { executeTool, fitResult } from '@/mcp/server/execute';
 
 const context = {
   channel: 'mcp' as const,
@@ -11,6 +11,21 @@ const context = {
   delegation: { kind: 'mcp' as const, userId: 'user-1', clientId: 'client-1' },
   api: {} as never,
 };
+
+describe('fitResult', () => {
+  test('leaves small results alone', () => {
+    const result = { rows: [1, 2, 3] };
+    expect(fitResult(result, 100)).toBe(result);
+  });
+
+  test('cuts the heaviest list, keeps the rest and says so', () => {
+    const rows = Array.from({ length: 500 }, (_, i) => ({ i, text: 'reading' }));
+    const fitted = fitResult({ range: 'today', small: [1, 2], wrap: [{ rows }] }, 3000);
+    expect(fitted).toMatchObject({ range: 'today', small: [1, 2], shortened: expect.any(String) });
+    expect(rows.length).toBe(500);
+    expect(JSON.stringify(fitted).length).toBeLessThan(3300);
+  });
+});
 
 describe('executeTool', () => {
   test('returns structured success', async () => {

@@ -238,7 +238,7 @@ function SettingsMenu({ theme, onToggleTheme, can }: NavigationProps) {
   const ThemeIcon = theme === 'dark' ? SunIcon : MoonIcon;
 
   const rowClass =
-    'transition-interactive flex h-11 w-full items-center gap-3 rounded-xl px-3 text-sm focus-visible:ring-ring focus-visible:ring-2 focus-visible:outline-none';
+    'transition-interactive flex h-11 w-full items-center gap-3 px-4 text-sm focus-visible:ring-ring focus-visible:ring-2 focus-visible:ring-inset focus-visible:outline-none';
 
   return (
     <Popover open={open} onOpenChange={setOpen}>
@@ -258,9 +258,9 @@ function SettingsMenu({ theme, onToggleTheme, can }: NavigationProps) {
           <span className="max-lg:hidden">Settings</span>
         </button>
       </PopoverTrigger>
-      <PopoverContent align="end" sideOffset={8} className="w-64 rounded-2xl p-1.5">
+      <PopoverContent align="end" sideOffset={8} className="w-64 p-0">
         {setupItems.length > 0 && (
-          <nav aria-label="Setup" className="mb-1.5 border-b pb-1.5 md:hidden">
+          <nav aria-label="Setup" className="border-b md:hidden">
             {setupItems.map((item) => (
               <NavLink
                 key={item.id}
@@ -275,7 +275,7 @@ function SettingsMenu({ theme, onToggleTheme, can }: NavigationProps) {
           </nav>
         )}
         <nav aria-label="Settings">
-          <ul className="space-y-0.5">
+          <ul>
             {settingsItems.map((item) => (
               <li key={item.id}>
                 <NavLink
@@ -297,7 +297,7 @@ function SettingsMenu({ theme, onToggleTheme, can }: NavigationProps) {
             ))}
           </ul>
         </nav>
-        <div className="bg-border m-1.5 h-px md:hidden" />
+        <div className="bg-border h-px md:hidden" />
         <button
           type="button"
           onClick={onToggleTheme}

@@ -22,12 +22,20 @@ type UseDashboardFormOptions = {
   existing: DashboardDetail | null;
   /** No dashboards exist on this page yet. */
   isFirst: boolean;
+  initialName?: string;
   onClose: () => void;
   onCreated: (dashboardId: string) => void;
 };
 
 /** Create/settings form for a dashboard. */
-export function useDashboardForm({ target, existing, isFirst, onClose, onCreated }: UseDashboardFormOptions) {
+export function useDashboardForm({
+  target,
+  existing,
+  isFirst,
+  initialName,
+  onClose,
+  onCreated,
+}: UseDashboardFormOptions) {
   const { organisation } = useOrganisationContext();
 
   const { mutateAsync: create, isPending: isCreating } = useCreateDashboard(organisation.id);
@@ -36,7 +44,7 @@ export function useDashboardForm({ target, existing, isFirst, onClose, onCreated
 
   const form = useForm<DashboardFormValues>({
     resolver: zodResolver(dashboardFormSchema),
-    defaultValues: dashboardFormDefaults(existing, isFirst),
+    defaultValues: dashboardFormDefaults(existing, isFirst, initialName),
   });
 
   const { setError } = form;

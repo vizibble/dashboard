@@ -10,10 +10,10 @@ import { useSignup } from '@/app/pages/(auth)/signup/hooks/use-signup';
 import { signupSchema, type SignupInput } from '@/app/pages/(auth)/signup/schemas/signup-schema';
 import { StatusBanner } from '@/app/shared/components/feedback/status-banner';
 import { Spinner } from '@/app/shared/components/ui/spinner';
-import { LEGAL_URLS } from '@/app/shared/utils/legal-links';
 import { Button } from '@/components/ui/button';
 import { Field, FieldDescription, FieldGroup, FieldLabel } from '@/components/ui/field';
 import { Input } from '@/components/ui/input';
+import { LEGAL_URLS } from '@vizibble/shared/legal';
 
 export function SignupForm({ className, ...props }: React.ComponentProps<'form'>) {
   const {

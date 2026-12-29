@@ -1,6 +1,7 @@
 import { useMutation, useQuery, useQueryClient } from '@tanstack/react-query';
 import type { SaveOptionInput } from '@vizibble/shared/lists';
 
+import { usePermissions } from '@/app/pages/(organisation)/shared/hooks/use-permission';
 import { activityQueries } from '@/app/pages/activity/shared/queries';
 import { contextQueries, jobCardQueries } from '@/app/pages/job-cards/shared/queries';
 import { createOption, deleteOption, updateOption } from '@/app/pages/shifts-and-lists/shared/api';
@@ -13,6 +14,15 @@ export function useFetchPickLists(organisationId: string) {
 /** The entries of one list, by the key they are picked for. */
 export function useListOptions(organisationId: string, key: string) {
   return useFetchPickLists(organisationId).data?.find((list) => list.key === key)?.options ?? [];
+}
+
+/** The list picked from for a key, when this person may add entries to it. */
+export function useAddableList(organisationId: string, key: string) {
+  const { can } = usePermissions();
+
+  const list = useFetchPickLists(organisationId).data?.find((entry) => entry.key === key);
+
+  return can({ list: ['update'] }) ? list : undefined;
 }
 
 export function useListMutations(organisationId: string) {
@@ -41,12 +51,6 @@ export function useListMutations(organisationId: string) {
           ? updateOption(organisationId, optionId, values)
           : createOption(organisationId, { ...values, parameter_id: parameterId }),
       onSuccess: invalidate,
-    }),
-    addMany: useMutation({
-      mutationFn: ({ parameterId, names }: { parameterId: string; names: string[] }) =>
-        Promise.all(names.map((name) => createOption(organisationId, { name, parameter_id: parameterId }))),
-      // Also after a failure: some of them may have been added.
-      onSettled: invalidate,
     }),
     remove: useMutation({
       mutationFn: (optionId: string) => deleteOption(organisationId, optionId),

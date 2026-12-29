@@ -16,6 +16,7 @@ import {
   findOptionQuery,
   insertOptionQuery,
   listOptionsQuery,
+  listUsedListIdsQuery,
   updateOptionQuery,
 } from '@/models/lists.models';
 
@@ -58,9 +59,10 @@ async function entryValues(
 export async function getListsController(req: Request, res: Response) {
   const organisationId = currentOrganisationId(req);
 
-  const [keys, options] = await Promise.all([
+  const [keys, options, used] = await Promise.all([
     listContextKeysQuery(organisationId),
     listOptionsQuery(organisationId),
+    listUsedListIdsQuery(organisationId),
   ]);
 
   const lists = keys
@@ -70,6 +72,7 @@ export async function getListsController(req: Request, res: Response) {
       key: list.key,
       label: list.label,
       recorded_on: list.recorded_on,
+      in_use: used.has(list.id),
       fills: keys.filter((key) => key.filled_by === list.id),
       options: options.filter((option) => option.parameter_id === list.id),
     }));

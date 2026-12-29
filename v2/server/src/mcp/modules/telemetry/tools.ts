@@ -12,30 +12,15 @@ import {
   periodChange,
   periodInput,
   resolveOrganisation,
+  scopeInput,
+  scopeOf,
   seriesHighlights,
   timeRange,
   unitOf,
 } from '@/mcp/server/results';
 
-const scopeInput = {
-  device_ids: z.array(z.uuid()).max(20).optional().describe('Devices to include (max 20).'),
-  location_id: z.uuid().optional().describe('Include every device in this location and its sub-locations.'),
-};
-
-function scopeOf(input: { device_ids?: string[]; location_id?: string }) {
-  if (!input.device_ids?.length && !input.location_id) {
-    throw new ToolError(
-      'invalid_input',
-      'Name the devices or the location to read. Use list_devices or list_locations to find ids.',
-    );
-  }
-
-  return {
-    device_ids: input.device_ids ?? [],
-    location_ids: input.location_id ? [input.location_id] : [],
-    include_child_locations: true,
-  };
-}
+/** Up to this many points are worth sending without being asked. */
+const SHORT_POINTS = 48;
 
 const summaryAggregations = ['latest', 'avg', 'min', 'max', 'sum', 'count', 'increase'] as const;
 
@@ -132,7 +117,7 @@ export const getTelemetry = defineTool({
   name: 'get_telemetry',
   title: 'Telemetry history',
   description:
-    'History of one metric for one device. `aggregation: raw` returns individual readings (paginated, newest first, max 31 days; pass `cursor` for the next page). Other aggregations return values per time bucket. Empty buckets are null, never zero.',
+    'History of one metric for one device: highlights (first, last, highest, lowest, change) and the points. `aggregation: raw` returns individual readings (paginated, newest first, max 31 days; pass `cursor` for the next page). Other aggregations return values per time bucket. Empty buckets are null, never zero.',
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -141,7 +126,11 @@ export const getTelemetry = defineTool({
       aggregation: z.enum(['raw', 'avg', 'min', 'max', 'sum', 'count', 'increase']).default('avg'),
       bucket_size: z.enum(['auto', '1m', '5m', '15m', '1h', '6h', '1d', '1w']).default('auto'),
       ...periodInput,
-      limit: z.number().int().min(1).max(200).default(100).describe('Raw readings per page.'),
+      detail: z
+        .enum(['short', 'full'])
+        .default('short')
+        .describe('short: highlights, and the points only when there are few. full: up to 200 points.'),
+      limit: z.number().int().min(1).max(200).default(50).describe('Raw readings per page.'),
       cursor: z.string().max(200).optional(),
     })
     .strict(),
@@ -193,6 +182,8 @@ export const getTelemetry = defineTool({
 
     const points = result.series[0]?.points ?? [];
 
+    const showPoints = input.detail === 'full' || points.length <= SHORT_POINTS;
+
     return {
       device_id: input.device_id,
       metric: result.metric && {
@@ -204,11 +195,12 @@ export const getTelemetry = defineTool({
       range: describeRange(result),
       bucket_size: result.range.bucket_size,
       highlights: seriesHighlights(points),
-      points: points.slice(-200).map((p) => ({
-        at: p.t.toISOString(),
-        value: p.value,
-        readings: p.count,
-      })),
+      points: showPoints
+        ? points.slice(-200).map((p) => ({ at: p.t.toISOString(), value: p.value }))
+        : undefined,
+      note: showPoints
+        ? undefined
+        : `${points.length} points left out. For the points use detail 'full' or a larger bucket_size.`,
       truncated: result.truncated || points.length > 200,
       missing: describeMissing(result),
     };

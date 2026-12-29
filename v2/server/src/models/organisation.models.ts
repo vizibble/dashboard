@@ -3,7 +3,8 @@ import {
   type OrganisationSettingsFields,
   type UpdateOrganisationSettingsInput,
 } from '@vizibble/shared/organisation';
-import { asc, eq } from 'drizzle-orm';
+import { asc, eq, ne, notExists, sql } from 'drizzle-orm';
+import { alias } from 'drizzle-orm/pg-core';
 
 import { db } from '@/db/client';
 import { organisationShift } from '@/db/schema';
@@ -164,4 +165,34 @@ export async function findUserEmailQuery(userId: string) {
   const [row] = await db.select({ email: user.email }).from(user).where(eq(user.id, userId)).limit(1);
 
   return row?.email;
+}
+
+/** Whether some organisation would be left without an owner if this person went. */
+export async function isSoleOwnerQuery(userId: string) {
+  const other = alias(member, 'other');
+
+  // A member can hold several roles, stored as "owner,manager".
+  const isOwner = (table: typeof member | typeof other) =>
+    sql`'owner' = any(string_to_array(${table.role}, ','))`;
+
+  const [row] = await db
+    .select({ id: member.id })
+    .from(member)
+    .where(
+      and(
+        eq(member.userId, userId),
+        isOwner(member),
+        notExists(
+          db
+            .select({ id: other.id })
+            .from(other)
+            .where(
+              and(eq(other.organizationId, member.organizationId), ne(other.userId, userId), isOwner(other)),
+            ),
+        ),
+      ),
+    )
+    .limit(1);
+
+  return Boolean(row);
 }

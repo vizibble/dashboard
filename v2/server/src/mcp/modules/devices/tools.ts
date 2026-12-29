@@ -80,7 +80,7 @@ export const listDeviceMetrics = defineTool({
   name: 'list_device_metrics',
   title: 'Device metrics',
   description:
-    "Lists the metrics (parameters) a device records: key, label, unit and data type. Text and on/off metrics can't be averaged. Omit `device_id` to list the organisation's whole metric catalogue instead, to check units or reuse an existing metric.",
+    "Lists the metrics (parameters) a device records: key, label, unit and data type. Text and on/off metrics can't be averaged; a `running_total` (meter, counter) is measured with 'increase'. Omit `device_id` to list the organisation's whole metric catalogue instead, to check units or reuse an existing metric.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -116,6 +116,7 @@ export const listDeviceMetrics = defineTool({
         label: m.label,
         unit: m.symbol ?? m.unit,
         data_type: m.data_type,
+        running_total: m.is_counter || undefined,
       })),
     };
   },
@@ -341,4 +342,33 @@ const deviceHealth = defineTool({
   },
 });
 
-export const tools = [listDevices, listDeviceMetrics, createMetric, createDevice, updateDevice, deviceHealth];
+export const deleteDevice = defineTool({
+  name: 'delete_device',
+  title: 'Delete device',
+  access: 'write',
+  description:
+    'Deletes a device for good. Its past readings are kept but no longer shown, its key stops working and a running job on it ends.',
+  input: z.object({ organisation_id: organisationIdInput, device_id: idInput('Device') }).strict(),
+  async describe(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
+    return `Delete device "${await nameOf('device', ctx, organisationId, input.device_id)}". It stops accepting data, a running job on it ends, and this cannot be undone.`;
+  },
+  async run(input, ctx) {
+    const organisationId = await resolveOrganisation(ctx, input.organisation_id);
+
+    await ctx.api.deleteDevice(ctx.delegation, organisationId, input.device_id);
+
+    return { deleted: input.device_id };
+  },
+});
+
+export const tools = [
+  listDevices,
+  listDeviceMetrics,
+  createMetric,
+  createDevice,
+  updateDevice,
+  deleteDevice,
+  deviceHealth,
+];

@@ -1,10 +1,9 @@
 import { zodResolver } from '@hookform/resolvers/zod';
 import { useEffect, useState } from 'react';
 import { useForm } from 'react-hook-form';
-import { useNavigate } from 'react-router-dom';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
-import { useTemplateActions } from '@/app/pages/templates/shared/hooks/use-template-actions';
+import type { CreateDialogProps } from '@/app/pages/(organisation)/shared/types';
 import { useCreateTemplate } from '@/app/pages/templates/shared/hooks/use-template-mutations';
 import {
   emptyTemplateDetails,
@@ -17,16 +16,10 @@ import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
 /** Create-template workflow: the details step, the parameters step and submission. */
-export function useTemplateCreate() {
-  const navigate = useNavigate();
-
+export function useTemplateCreate({ open: isOpen, initialName = '', onClose, onCreated }: CreateDialogProps) {
   const { organisation } = useOrganisationContext();
 
-  const { action, closeDialog } = useTemplateActions();
-
   const { mutateAsync: create, isPending: isCreating } = useCreateTemplate(organisation.id);
-
-  const isOpen = action === 'create';
 
   const [step, setStep] = useState<'details' | 'parameters'>('details');
 
@@ -48,7 +41,7 @@ export function useTemplateCreate() {
 
   const form = useForm<TemplateDetailsValues>({
     resolver: zodResolver(templateDetailsSchema),
-    defaultValues: emptyTemplateDetails,
+    defaultValues: { ...emptyTemplateDetails, name: initialName },
   });
 
   const { setError, reset } = form;
@@ -74,7 +67,8 @@ export function useTemplateCreate() {
         description: `"${created.name}" is ready for devices.`,
       });
 
-      void navigate(`/templates/${created.id}`);
+      onClose();
+      onCreated(created.id);
     } catch (cause: unknown) {
       setStep('details');
       setError('root', {
@@ -85,7 +79,6 @@ export function useTemplateCreate() {
 
   return {
     form,
-    isOpen,
     isCreating,
     step,
     setStep,
@@ -94,6 +87,5 @@ export function useTemplateCreate() {
     pendingName: pendingDetails.name.trim(),
     submitDetails,
     createTemplate,
-    closeDialog,
   };
 }

@@ -1,16 +1,12 @@
 import { Controller, type UseFormReturn } from 'react-hook-form';
-import { Link } from 'react-router-dom';
 
+import { LinkField } from '@/app/pages/(organisation)/shared/components/create-here';
 import type { DeviceFormValues } from '@/app/pages/devices/shared/lib/device-form';
+import { NEW_SPOT } from '@/app/pages/locations/shared/components/new-location';
+import { NEW_TEMPLATE } from '@/app/pages/templates/shared/components/new-template';
 import { Field, FieldError, FieldLabel } from '@/app/shared/components/ui/field';
 import { Input } from '@/app/shared/components/ui/input';
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from '@/app/shared/components/ui/select';
+import { namedOptions } from '@/app/shared/utils/named-options';
 
 type Option = { id: string; label: string };
 
@@ -54,26 +50,19 @@ export function DeviceFormFields({ form, templates, spots, disabled }: DeviceFor
           name="template_id"
           control={control}
           render={({ field }) => (
-            <Select value={field.value} onValueChange={field.onChange} disabled={disabled}>
-              <SelectTrigger
-                id="device-template"
-                className="w-full"
-                aria-invalid={Boolean(errors.template_id)}
-                ref={field.ref}
-              >
-                <SelectValue placeholder="Select a template" />
-              </SelectTrigger>
-              <SelectContent>
-                {templates.map((template) => (
-                  <SelectItem key={template.id} value={template.id}>
-                    {template.name}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <LinkField
+              id="device-template"
+              kind={NEW_TEMPLATE}
+              options={namedOptions(templates)}
+              invalid={Boolean(errors.template_id)}
+              value={field.value}
+              onChange={field.onChange}
+              disabled={disabled}
+              ref={field.ref}
+            />
           )}
         />
-        {errors.template_id && <FieldError>{errors.template_id.message}</FieldError>}
+        <FieldError>{errors.template_id?.message}</FieldError>
       </Field>
 
       <Field>
@@ -84,34 +73,19 @@ export function DeviceFormFields({ form, templates, spots, disabled }: DeviceFor
           name="location_id"
           control={control}
           render={({ field }) => (
-            <Select value={field.value} onValueChange={field.onChange} disabled={disabled}>
-              <SelectTrigger
-                id="device-location"
-                className="w-full"
-                aria-invalid={Boolean(errors.location_id)}
-                ref={field.ref}
-              >
-                <SelectValue placeholder="Choose a location" />
-              </SelectTrigger>
-              <SelectContent>
-                {spots.map((spot) => (
-                  <SelectItem key={spot.id} value={spot.id}>
-                    {spot.label}
-                  </SelectItem>
-                ))}
-              </SelectContent>
-            </Select>
+            <LinkField
+              id="device-location"
+              kind={NEW_SPOT}
+              options={spots}
+              invalid={Boolean(errors.location_id)}
+              value={field.value}
+              onChange={field.onChange}
+              disabled={disabled}
+              ref={field.ref}
+            />
           )}
         />
-        {errors.location_id ? (
-          <FieldError>{errors.location_id.message}</FieldError>
-        ) : (
-          spots.length === 0 && (
-            <Link to="/locations" className="text-sm underline underline-offset-4">
-              Add a location first
-            </Link>
-          )
-        )}
+        <FieldError>{errors.location_id?.message}</FieldError>
       </Field>
     </>
   );

@@ -1,17 +1,17 @@
 import { z } from 'zod';
 
 import { convertUnit, mean, median, percentile, round, slopePerHour, stddev, sum } from '@/mcp/core/math';
+import { findUnusualTool, relateMetrics } from '@/mcp/modules/analytics/patterns';
+import { BUCKET_MINUTES, bucketsOf, type BucketSize } from '@/mcp/modules/analytics/series';
 import { defineTool, ToolError, type ToolContext } from '@/mcp/server/define-tool';
 import {
   describeRange,
-  ensureResult,
   idInput,
   metricKeyInput,
   organisationIdInput,
   periodInput,
   resolveOrganisation,
   timeRange,
-  unitOf,
 } from '@/mcp/server/results';
 
 /**
@@ -19,14 +19,10 @@ import {
  * with no readings is skipped, never counted as zero.
  */
 
-const BUCKET_MINUTES = { '1m': 1, '5m': 5, '15m': 15, '1h': 60, '6h': 360, '1d': 1440, '1w': 10_080 };
-
 const bucketInput = z
   .enum(['1m', '5m', '15m', '1h', '6h', '1d', '1w'])
   .default('15m')
   .describe('Resolution used for the calculation. Finer buckets are more precise but cover less time.');
-
-type Point = { t: Date; value: number };
 
 async function numericSeries(
   ctx: ToolContext,
@@ -34,43 +30,29 @@ async function numericSeries(
   input: {
     device_id: string;
     metric_key: string;
-    bucket_size: keyof typeof BUCKET_MINUTES;
+    bucket_size: BucketSize;
     period?: Parameters<typeof timeRange>[0]['period'];
     from?: string;
     to?: string;
   },
 ) {
-  const batch = await ctx.api.analytics(ctx.delegation, organisationId, [
-    {
-      id: 'series',
-      scope: { device_ids: [input.device_id] },
-      metric_key: input.metric_key,
-      aggregation: 'avg',
-      mode: 'series',
-      bucket_size: input.bucket_size,
-      split_by_device: false,
-      ...timeRange(input),
-    },
-  ]);
+  const [series] = await bucketsOf(ctx, organisationId, {
+    scope: { device_ids: [input.device_id] },
+    metric_keys: [input.metric_key],
+    bucket_size: input.bucket_size,
+    range: timeRange(input),
+  });
 
-  const result = ensureResult(batch.results[0]);
-
-  const all = result.series[0]?.points ?? [];
-
-  const points: Point[] = all.flatMap((p) =>
-    typeof p.value === 'number' ? [{ t: p.t, value: p.value }] : [],
-  );
+  if (!series) {
+    throw new ToolError('internal', 'No result was returned.');
+  }
+  const buckets = series.devices[0]?.buckets ?? [];
 
   return {
-    result,
-    points,
-    bucketsTotal: all.length,
-    metric: result.metric && {
-      key: result.metric.key,
-      label: result.metric.label,
-      unit: unitOf(result.metric),
-    },
-    truncated: result.truncated,
+    ...series,
+    points: buckets.flatMap((b) => (b.value === null ? [] : [{ ...b, value: b.value }])),
+    bucketsTotal: buckets.length,
+    truncated: series.result.truncated,
   };
 }
 
@@ -198,7 +180,7 @@ const seriesStats = defineTool({
   name: 'series_stats',
   title: 'Series statistics',
   description:
-    'Mean, median, percentiles, standard deviation, minimum, maximum and rate of change (per hour) of one metric on one device over a period. Computed from the data in code. Buckets without readings are skipped and reported, never counted as zero.',
+    'Mean, median, percentiles, standard deviation, minimum, maximum and rate of change (per hour) of one metric on one device over a period. Minimum and maximum are true readings; the rest is over bucket averages. A running total (energy meter, counter) is measured by how much it rose per bucket, with the total rise. Buckets without readings are skipped and reported, never counted as zero.',
   input: z
     .object({
       ...seriesInput,
@@ -208,7 +190,7 @@ const seriesStats = defineTool({
   async run(input, ctx) {
     const organisationId = await resolveOrganisation(ctx, input.organisation_id);
 
-    const { result, points, bucketsTotal, metric, truncated } = await numericSeries(
+    const { result, points, bucketsTotal, metric, truncated, isCounter } = await numericSeries(
       ctx,
       organisationId,
       input,
@@ -235,11 +217,12 @@ const seriesStats = defineTool({
       bucket_size: input.bucket_size,
       buckets_with_data: values.length,
       buckets_without_data: bucketsTotal - values.length,
+      total: isCounter ? round(sum(values)) : undefined,
       mean: round(mean(values) ?? 0),
       median: round(median(values) ?? 0),
       standard_deviation: round(stddev(values) ?? 0),
-      minimum: round(Math.min(...values)),
-      maximum: round(Math.max(...values)),
+      minimum: round(Math.min(...points.map((p) => p.min ?? p.value))),
+      maximum: round(Math.max(...points.map((p) => p.max ?? p.value))),
       percentiles: Object.fromEntries(
         input.percentiles.map((p) => [`p${p}`, round(percentile(values, p) ?? 0)]),
       ),
@@ -261,7 +244,7 @@ const timeInState = defineTool({
   name: 'time_in_state',
   title: 'Time in state',
   description:
-    "How long one metric on one device was above, below or between thresholds, as hours and a percentage of the period; or `uptime` for how much of the period the device was reporting data. Use for 'how long was it over 80 °C' or 'how much of today was it running'. Time is counted in whole buckets, so precision equals the bucket size.",
+    "How long one metric on one device was above, below or between thresholds, as hours and a percentage of the period; or `uptime` for how much of the period the device was reporting data. Use for 'how long was it over 80 °C' or 'how much of today was it running'. Time is counted in whole buckets, so precision equals the bucket size. For a running total the threshold applies to its rise per bucket.",
   input: z
     .object({
       ...seriesInput,
@@ -334,4 +317,4 @@ const timeInState = defineTool({
   },
 });
 
-export const tools = [calculate, seriesStats, timeInState];
+export const tools = [calculate, seriesStats, timeInState, findUnusualTool, relateMetrics];

@@ -31,6 +31,8 @@ export const pickListSchema = z.object({
   key: z.string(),
   label: z.string(),
   recorded_on: z.enum(recordedOn),
+  /** One of the organisation's templates asks for it. */
+  in_use: z.boolean(),
   /** The keys an entry of this list sets. */
   fills: z.array(contextKeySchema),
   options: z.array(listOptionSchema),

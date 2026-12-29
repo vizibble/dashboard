@@ -2,6 +2,7 @@ import type { JobCard } from '@vizibble/shared/job-cards';
 import { useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { MissingFields } from '@/app/pages/job-cards/components/missing-fields';
 import { RejectFields } from '@/app/pages/job-cards/components/reject-fields';
 import { useJobCardMutations } from '@/app/pages/job-cards/shared/hooks/use-job-card-mutations';
 import { useFetchDeviceContext } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
@@ -98,6 +99,7 @@ export function RejectDialog({ job, onClose }: { job: JobCard; onClose: () => vo
             quantityRequired
             quantityError={quantityError}
           />
+          {context?.reject.length === 0 && <MissingFields deviceId={job.device_id} />}
           <DateTimeField id="reject-time" label="Time of rejection, if not now" value={at} onChange={setAt} />
           <DialogFooter>
             <Button type="button" variant="ghost" disabled={addReject.isPending} onClick={onClose}>

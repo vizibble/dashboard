@@ -1,7 +1,7 @@
 import { DetailRulesFields } from '@/app/pages/templates/shared/components/detail-rules-fields';
 import { useCustomParameterForm } from '@/app/pages/templates/shared/hooks/use-custom-parameter-form';
 import { DATA_TYPE_LABELS, DATA_TYPES } from '@/app/pages/templates/shared/lib/parameters';
-import type { TemplateParameterInput } from '@/app/pages/templates/shared/types';
+import type { MetricDataType, TemplateParameterInput } from '@/app/pages/templates/shared/types';
 import { CheckboxField } from '@/app/shared/components/builder/checkbox-field';
 import { Button } from '@/app/shared/components/ui/button';
 import {
@@ -40,6 +40,9 @@ type CustomParameterDialogProps = {
   open: boolean;
   onOpenChange: (open: boolean) => void;
   initialLabel: string;
+  /** The name a device already sends it under; otherwise it is made from the label. */
+  deviceKey?: string;
+  initialType?: MetricDataType;
   takenKeys: Set<string>;
   onCreated: (parameter: TemplateParameterInput) => void;
 };
@@ -48,6 +51,8 @@ export function CustomParameterDialog({
   open,
   onOpenChange,
   initialLabel,
+  deviceKey,
+  initialType,
   takenKeys,
   onCreated,
 }: CustomParameterDialogProps) {
@@ -74,6 +79,8 @@ export function CustomParameterDialog({
     save,
   } = useCustomParameterForm({
     initialLabel,
+    deviceKey,
+    initialType,
     takenKeys,
     onCreated: (parameter) => {
       onCreated(parameter);

@@ -21,6 +21,7 @@ import { RequireOrganisation } from '@/app/pages/(organisation)/shared/component
 import { RequirePermission } from '@/app/pages/(organisation)/shared/components/require-permission';
 
 import { Layout } from '@/app/layout';
+import { DeleteAccountPage } from '@/app/pages/delete-account/page';
 import { NotFound } from '@/app/pages/not-found/page';
 
 import { CookieBanner } from '@/app/shared/components/feedback/cookie-banner';
@@ -124,6 +125,7 @@ export function App() {
                 <Route path="verify-email" element={<VerifyEmailPage />} />
                 <Route path="forgot-password" element={<ForgotPasswordPage />} />
                 <Route path="reset-password" element={<ResetPasswordPage />} />
+                <Route path="delete-account" element={<DeleteAccountPage />} />
               </Route>
 
               <Route

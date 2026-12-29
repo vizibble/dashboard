@@ -1,7 +1,12 @@
 import { routes } from '@vizibble/shared/routes';
 import { Router } from 'express';
 
-import { createStopController, getActivityController } from '@/controllers/activity.controllers';
+import {
+  createStopController,
+  deleteStopController,
+  getActivityController,
+  updateStopController,
+} from '@/controllers/activity.controllers';
 import {
   createAlertController,
   deleteAlertController,
@@ -21,6 +26,7 @@ import {
   getDashboardController,
   listDashboardsController,
   updateDashboardController,
+  updateLayoutController,
   updateWidgetController,
 } from '@/controllers/dashboards.controllers';
 import {
@@ -46,10 +52,16 @@ import {
   createJobCardController,
   createRejectController,
   deleteJobCardController,
+  deleteRejectController,
   listJobCardsController,
   updateJobCardController,
 } from '@/controllers/job-cards.controllers';
-import { getListsController } from '@/controllers/lists.controllers';
+import {
+  createOptionController,
+  deleteOptionController,
+  getListsController,
+  updateOptionController,
+} from '@/controllers/lists.controllers';
 import {
   createLocationController,
   deleteLocationController,
@@ -61,6 +73,7 @@ import { getSettingsController, updateSettingsController } from '@/controllers/o
 import {
   createReportController,
   deleteReportController,
+  duplicateReportController,
   getReportController,
   listReportsController,
   listRunsController,
@@ -430,11 +443,68 @@ integrationApi.delete(
   deleteWidgetController,
 );
 
+integrationApi.put(
+  routes.integrationApi.dashboardLayout,
+  ...writer,
+  requirePermission({ dashboard: ['update'] }),
+  updateLayoutController,
+);
+
 integrationApi.patch(
   routes.integrationApi.settings,
   ...writer,
   requirePermission({ production: ['update'] }),
   updateSettingsController,
+);
+
+integrationApi.post(
+  routes.integrationApi.lists,
+  ...writer,
+  requirePermission({ list: ['update'] }),
+  createOptionController,
+);
+
+integrationApi.patch(
+  routes.integrationApi.listEntry,
+  ...writer,
+  requirePermission({ list: ['update'] }),
+  updateOptionController,
+);
+
+integrationApi.delete(
+  routes.integrationApi.listEntry,
+  ...writer,
+  requirePermission({ list: ['update'] }),
+  deleteOptionController,
+);
+
+integrationApi.patch(
+  routes.integrationApi.stop,
+  ...writer,
+  requirePermission({ context: ['update'] }),
+  updateStopController,
+);
+
+integrationApi.delete(
+  routes.integrationApi.stop,
+  ...writer,
+  requirePermission({ context: ['delete'] }),
+  deleteStopController,
+);
+
+integrationApi.delete(
+  routes.integrationApi.jobCardReject,
+  ...writer,
+  requirePermission({ context: ['update'] }),
+  deleteRejectController,
+);
+
+// Copies the saved recipients, but switched off, so nothing is emailed until someone turns it on.
+integrationApi.post(
+  routes.integrationApi.reportDuplicate,
+  ...writer,
+  requirePermission({ report: ['create'] }),
+  duplicateReportController,
 );
 
 integrationApi.get(

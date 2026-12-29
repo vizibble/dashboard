@@ -27,13 +27,16 @@ export {
 } from '@vizibble/shared/analytics';
 
 export {
+  aggregations,
+  bucketSizes,
   dashboardDetailSchema,
   dashboardSchema,
   dashboardScopes,
   metricDataTypes,
   timeRanges,
-  widgetSchema,
   widgetTypes,
+  type DashboardDetail,
+  type WidgetLayoutInput,
   type WidgetType,
 } from '@vizibble/shared/dashboards';
 
@@ -46,7 +49,13 @@ export {
   scopedDeviceListSchema,
 } from '@vizibble/shared/integrations';
 
-export { activitySchema, stopSchema, type Activity, type CreateStopInput } from '@vizibble/shared/activity';
+export {
+  activitySchema,
+  stopSchema,
+  type Activity,
+  type CreateStopInput,
+  type UpdateStopInput,
+} from '@vizibble/shared/activity';
 
 export { deviceContextSchema, type SetContextInput } from '@vizibble/shared/context';
 
@@ -60,7 +69,12 @@ export {
   type UpdateJobCardInput,
 } from '@vizibble/shared/job-cards';
 
-export { pickListSchema } from '@vizibble/shared/lists';
+export {
+  listOptionSchema,
+  pickListSchema,
+  type CreateOptionInput,
+  type SaveOptionInput,
+} from '@vizibble/shared/lists';
 
 export { locationSchema, type Location } from '@vizibble/shared/locations';
 
@@ -74,7 +88,13 @@ export {
   type ReportSummary,
 } from '@vizibble/shared/reports';
 
-export { organisationSettingsSchema as settingsSchema } from '@vizibble/shared/organisation';
+export {
+  clockTimeSchema,
+  organisationSettingsSchema as settingsSchema,
+  shiftsSchema,
+  timezoneSchema,
+  type UpdateOrganisationSettingsInput,
+} from '@vizibble/shared/organisation';
 
 export {
   parameterSchema,
@@ -85,21 +105,11 @@ export {
 } from '@vizibble/shared/templates';
 
 import type { analyticsResultSchema } from '@vizibble/shared/analytics';
-import type { WidgetType } from '@vizibble/shared/dashboards';
+import type { widgetInputSchema } from '@vizibble/shared/dashboards';
 
 /** One analytics query as sent (defaults the server fills in may be left out). */
 export type AnalyticsQuery = z.input<typeof analyticsQuerySchema>;
 export type AnalyticsResult = z.infer<typeof analyticsResultSchema>;
 
-export type WidgetInput = {
-  title: string;
-  type: WidgetType;
-  metric_key: string;
-  aggregation: 'latest' | 'raw' | 'avg' | 'min' | 'max' | 'sum' | 'count' | 'increase';
-  time_range?: string | null;
-  sources?: {
-    device_id?: string;
-    location_id?: string;
-    template_id?: string;
-  }[];
-};
+/** A whole widget as sent: an update replaces every setting. */
+export type WidgetInput = z.input<typeof widgetInputSchema>;

@@ -4,6 +4,7 @@ import { useState } from 'react';
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useDeleteStop, useSaveStop } from '@/app/pages/activity/shared/hooks/use-activity-mutations';
 import { KeyFields } from '@/app/pages/job-cards/components/key-fields';
+import { MissingFields } from '@/app/pages/job-cards/components/missing-fields';
 import { useFetchDeviceContext } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
 import { useKeyValues } from '@/app/pages/job-cards/shared/hooks/use-key-values';
 import { ConfirmDialog } from '@/app/shared/components/feedback/confirm-dialog';
@@ -111,6 +112,7 @@ export function StopDialog({
             }}
           >
             <KeyFields idPrefix="stop" {...details.fields} />
+            {context.data.stop.length === 0 && <MissingFields deviceId={deviceId} />}
             <div className="grid gap-4">
               <DateTimeField
                 id="stop-from"

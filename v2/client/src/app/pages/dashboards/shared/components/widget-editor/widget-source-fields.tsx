@@ -1,13 +1,17 @@
 import { useMemo, useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
+import { CreateHere, LinkField } from '@/app/pages/(organisation)/shared/components/create-here';
 import type { WidgetEditor } from '@/app/pages/dashboards/shared/hooks/use-widget-editor';
 import { SOURCE_MODES } from '@/app/pages/dashboards/shared/lib/widget-input';
 import type { DashboardDetail } from '@/app/pages/dashboards/shared/types';
+import { NEW_DEVICE } from '@/app/pages/devices/shared/components/new-device';
 import { useFetchDevices } from '@/app/pages/devices/shared/hooks/use-device-queries';
+import { NEW_LOCATION } from '@/app/pages/locations/shared/components/new-location';
 import { useFetchLocations } from '@/app/pages/locations/shared/hooks/use-location-queries';
 import { toLocationOptions } from '@/app/pages/locations/shared/lib/location-options';
 import { getLocationType } from '@/app/pages/locations/shared/lib/location-type';
+import { NEW_TEMPLATE } from '@/app/pages/templates/shared/components/new-template';
 import { useFetchTemplates } from '@/app/pages/templates/shared/hooks/use-template-queries';
 import { CheckboxField } from '@/app/shared/components/builder/checkbox-field';
 import { Field, FieldLabel } from '@/app/shared/components/ui/field';
@@ -20,6 +24,7 @@ import {
   SelectValue,
 } from '@/app/shared/components/ui/select';
 import { isOneOf } from '@/app/shared/utils/is-one-of';
+import { namedOptions } from '@/app/shared/utils/named-options';
 
 const FILTER_FROM = 10;
 
@@ -119,9 +124,7 @@ export function WidgetSourceFields({
               onChange={(event) => setSearch(event.target.value)}
             />
           )}
-          {scopeDevices.length === 0 ? (
-            <p className="text-muted-foreground text-sm">No devices yet.</p>
-          ) : (
+          {scopeDevices.length > 0 && (
             <div className="grid max-h-40 gap-1 overflow-y-auto rounded-md border p-2 sm:grid-cols-2">
               {shownDevices.map((device) => (
                 <CheckboxField
@@ -135,47 +138,37 @@ export function WidgetSourceFields({
               ))}
             </div>
           )}
+          <CreateHere
+            kind={NEW_DEVICE}
+            isEmpty={scopeDevices.length === 0}
+            // On a template's or location's dashboard, the new device may not belong.
+            onCreated={(deviceId) => dashboard.scope === 'organisation' && toggleDevice(deviceId, true)}
+          />
         </fieldset>
       )}
 
       {sourceMode === 'location' && (
         <Field>
           <FieldLabel htmlFor="widget-location">Location</FieldLabel>
-          <Select
+          <LinkField
+            id="widget-location"
+            kind={NEW_LOCATION}
+            options={locationOptions}
             value={sources[0]?.location_id ?? ''}
-            onValueChange={(value) => set('sources', [{ location_id: value }])}
-          >
-            <SelectTrigger id="widget-location" className="w-full">
-              <SelectValue placeholder="Select a location" />
-            </SelectTrigger>
-            <SelectContent>
-              {locationOptions.map((location) => (
-                <SelectItem key={location.id} value={location.id}>
-                  {location.label}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onChange={(location_id) => set('sources', [{ location_id }])}
+          />
         </Field>
       )}
       {sourceMode === 'template' && (
         <Field>
           <FieldLabel htmlFor="widget-template">Template</FieldLabel>
-          <Select
+          <LinkField
+            id="widget-template"
+            kind={NEW_TEMPLATE}
+            options={namedOptions(templates)}
             value={sources[0]?.template_id ?? ''}
-            onValueChange={(value) => set('sources', [{ template_id: value }])}
-          >
-            <SelectTrigger id="widget-template" className="w-full">
-              <SelectValue placeholder="Select a template" />
-            </SelectTrigger>
-            <SelectContent>
-              {templates.map((template) => (
-                <SelectItem key={template.id} value={template.id}>
-                  {template.name}
-                </SelectItem>
-              ))}
-            </SelectContent>
-          </Select>
+            onChange={(template_id) => set('sources', [{ template_id }])}
+          />
         </Field>
       )}
     </>
