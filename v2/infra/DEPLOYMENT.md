@@ -182,12 +182,13 @@ To follow logs as they arrive, add `--follow` and press **Ctrl+C** to stop follo
 | Email is not delivered             | Verify SMTP host, port, secure mode, username, password, sender address, and your provider's domain verification.                                                                                  |
 | Site is slow or containers restart | Check `free -h`, `df -h`, and `sudo docker compose ps`; increase instance memory or disk if needed.                                                                                                |
 
-## 6. Deploy updates
+## 6. Deploy updates by hand
 
-The deployment uses Docker Compose directly. Updating containers can briefly interrupt requests; this setup does not provide zero-downtime deployments.
+Pushing to `main` does this for you (see [Automatic deployment](#automatic-deployment-with-github-actions)). To do it by hand, Docker Compose builds and starts the images on the server. Updating containers can briefly interrupt requests; this setup does not provide zero-downtime deployments.
 
 ```bash
 cd /opt/vizibble
+git switch main
 git pull --ff-only origin main
 cd /opt/vizibble/v2/infra
 sudo docker compose up -d --build --remove-orphans
@@ -220,7 +221,14 @@ Run this from `/opt/vizibble/v2/infra`. Protect backup files as sensitive data, 
 
 ## Automatic deployment with GitHub Actions
 
-The [CI/CD workflow](../../.github/workflows/ci-cd.yml) lints and typechecks every push to `main` that touches `v2/`, then connects to the server over SSH and runs the update from step 6.
+The [CI/CD workflow](../../.github/workflows/ci-cd.yml) runs on every pull request and every push to `main` that touches `v2/` (mobile excluded):
+
+1. **Check**: format, lint and types for each package, side by side.
+2. **Test**: every migration on an empty database, then the server tests.
+3. **Build**: the server and web images, on GitHub. On `main` they go to the GitHub container registry, named after the commit.
+4. **Deploy** (`main` only, when all of the above pass): [deploy.sh](deploy.sh) backs up the database to `~/vizibble-backups` (last 10 kept), starts the new images and checks that the site answers. If it does not, the version before comes back and the run fails.
+
+**Go back to an earlier version:** Actions > _v2 - Check and deploy_ > Run workflow, and enter the full SHA of a commit this workflow deployed before. This changes the app only. Migrations are never undone, so keep them compatible with the version before, or restore the backup made before that deploy.
 
 Complete steps 1 to 4 first, then add two repository secrets under **Settings > Secrets and variables > Actions**:
 
@@ -228,6 +236,8 @@ Complete steps 1 to 4 first, then add two repository secrets under **Settings > 
 | ------------------- | ------------------------------------------------------ |
 | `LIGHTSAIL_HOST`    | The server's static IP address                         |
 | `LIGHTSAIL_SSH_KEY` | The full private key of a key pair used only to deploy |
+
+If the server is replaced, also put its new public host key (`/etc/ssh/ssh_host_ed25519_key.pub`) in the workflow's `HOST_KEY`.
 
 GitHub's runners do not have fixed IP addresses, so TCP 22 must be open to all addresses. Keep password login disabled (the Ubuntu default) so only keys work.
 
