@@ -117,7 +117,8 @@ jobs:
           labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
           build-args: ${{ matrix.image == 'web' && format('BUN_PUBLIC_API_URL={0}', env.PUBLIC_URL) || '' }}
           cache-from: type=gha,scope=${{ matrix.image }}
-          cache-to: type=gha,scope=${{ matrix.image }},mode=max
+          # Saving every layer of the web image takes minutes; rebuilding them takes seconds.
+          cache-to: type=gha,scope=${{ matrix.image }},mode=${{ matrix.image == 'web' && 'min' || 'max' }}
 
   deploy:
     name: Deploy to production
