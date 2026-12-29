@@ -5,13 +5,7 @@ import { Pressable, RefreshControl, ScrollView, Text, View } from 'react-native'
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
 import { buildWidgetQuery, type AnalyticsBatchInput, type AnalyticsResult } from '@vizibble/shared/analytics';
-import {
-  shiftTimeRanges,
-  timeRanges,
-  type TimeRange,
-  type Widget,
-  type WidgetType,
-} from '@vizibble/shared/dashboards';
+import { timeRanges, type TimeRange, type Widget, type WidgetType } from '@vizibble/shared/dashboards';
 import { activeThreshold, formatValue, formatValueParts, TIME_RANGE_LABELS } from '@vizibble/shared/format';
 
 import { Card } from '@/shared/components/ui/card';
@@ -23,20 +17,38 @@ import { timeAgo } from '@/shared/utils/format';
 import { colors } from '@/shared/utils/theme';
 import { fetchDashboardAnalytics } from '../shared/api';
 import { useDashboard } from '../shared/hooks/use-dashboard-queries';
+import { isRuleType, RuleWidget, ValueRow } from './components/rule-widget';
 
-/** Ranges the phone only offers when the dashboard was saved with one. */
-const HIDDEN_RANGES: ReadonlySet<TimeRange> = new Set(['custom', ...shiftTimeRanges]);
+/** The periods people pick on a phone; the dashboard's own is always offered too. */
+const RANGES: ReadonlySet<TimeRange> = new Set(['1h', '24h', 'today', 'yesterday', '7d', '30d']);
 
 /** Widgets that show one value and fit two to a row. */
 const COMPACT_TYPES: ReadonlySet<WidgetType> = new Set(['kpi', 'gauge', 'state']);
 
 const CHART_TYPES: ReadonlySet<WidgetType> = new Set(['line', 'bar']);
 
-/** Widgets that list one row per item; a single headline number would mislead. */
-const LIST_TYPES: ReadonlySet<WidgetType> = new Set(['donut', 'table']);
+/** Rows shown in a widget that lists devices. */
+const ROW_LIMIT = 8;
 
-/** Widgets the phone can't draw yet. */
-const WEB_ONLY_TYPES: ReadonlySet<WidgetType> = new Set(['status', 'activity', 'oee', 'losses', 'breakdown']);
+/** Whether picking a period changes the widget: live values and widgets with their own period stay the same. */
+const followsRange = (widget: Widget) =>
+  widget.time_range === null && (isRuleType(widget.type) || widget.aggregation !== 'latest');
+
+/** One row per device when a widget covers several; a single headline number would mislead. */
+function deviceRows(result: AnalyticsResult | undefined) {
+  if (!result) {
+    return [];
+  }
+  const rows =
+    result.values.length > 0
+      ? result.values.map(({ device_name, value }) => ({ name: device_name, value }))
+      : result.series.map(({ device_name, points }) => ({
+          name: device_name,
+          value: points.findLast((point) => point.value !== null)?.value ?? null,
+        }));
+
+  return rows.length > 1 ? rows : [];
+}
 
 export function DashboardDetailPage() {
   const { dashboardId } = useLocalSearchParams<{ dashboardId: string }>();
@@ -95,7 +107,10 @@ export function DashboardDetailPage() {
   // Phone order: top-to-bottom, then left-to-right, as laid out on the web grid.
   const widgets = [...(dashboard?.widgets ?? [])].sort((a, b) => a.y - b.y || a.x - b.x);
 
-  const results = analyticsQuery.data?.results ?? [];
+  const resultOf = (widget: Widget) => analyticsQuery.data?.results.find((result) => result.id === widget.id);
+
+  const isCompact = (widget: Widget) =>
+    COMPACT_TYPES.has(widget.type) && deviceRows(resultOf(widget)).length === 0;
 
   return (
     <ScrollView
@@ -121,16 +136,17 @@ export function DashboardDetailPage() {
           {dashboard?.description ? (
             <Text className="text-sm leading-5 text-slate-500">{dashboard.description}</Text>
           ) : null}
-          {analyticsQuery.dataUpdatedAt ? (
-            <Text className="text-xs text-slate-500">
-              Updated {timeAgo(new Date(analyticsQuery.dataUpdatedAt)).toLowerCase()}
+          {analyticsQuery.isError && analyticsQuery.data ? (
+            <Text className="text-sm text-amber-700">
+              Could not refresh. Values are from{' '}
+              {timeAgo(new Date(analyticsQuery.dataUpdatedAt)).toLowerCase()}.
             </Text>
           ) : null}
         </View>
-        {dashboard && timeRange ? (
+        {dashboard && widgets.some(followsRange) ? (
           <ScrollView contentContainerClassName="gap-2" horizontal showsHorizontalScrollIndicator={false}>
             {timeRanges
-              .filter((range) => range === dashboard.time_range || !HIDDEN_RANGES.has(range))
+              .filter((range) => range === dashboard.time_range || RANGES.has(range))
               .map((range) => (
                 <Pressable
                   key={range}
@@ -156,13 +172,19 @@ export function DashboardDetailPage() {
         <EmptyState onRetry={retry} title="Couldn't load dashboard" />
       ) : widgets.length === 0 ? (
         <EmptyState description="Add widgets on the web to see live values here." title="No widgets yet" />
-      ) : analyticsQuery.isError ? (
-        <EmptyState onRetry={retry} title="Couldn't load live values" />
+      ) : analyticsQuery.isError && !analyticsQuery.data ? (
+        <EmptyState onRetry={retry} title="Couldn't load values" />
       ) : (
         <View className="flex-row flex-wrap justify-between gap-y-3">
           {widgets.map((widget) => (
-            <View key={widget.id} style={{ width: COMPACT_TYPES.has(widget.type) ? '48.5%' : '100%' }}>
-              <WidgetCard loading={analyticsQuery.isPending} results={results} widget={widget} />
+            <View key={widget.id} style={{ width: isCompact(widget) ? '48.5%' : '100%' }}>
+              <WidgetCard
+                compact={isCompact(widget)}
+                loading={analyticsQuery.isPending}
+                result={resultOf(widget)}
+                timeRange={widget.time_range ?? timeRange ?? 'today'}
+                widget={widget}
+              />
             </View>
           ))}
         </View>
@@ -171,31 +193,43 @@ export function DashboardDetailPage() {
   );
 }
 
+/** "Up 12% on the previous period", when there is one to compare with. */
+function percentChange(value: unknown, previous: unknown) {
+  if (typeof value !== 'number' || typeof previous !== 'number' || previous === 0) {
+    return undefined;
+  }
+  const percent = Math.round(((value - previous) / Math.abs(previous)) * 100);
+
+  return percent === 0
+    ? 'Same as the previous period'
+    : `${percent > 0 ? 'Up' : 'Down'} ${Math.abs(percent)}% on the previous period`;
+}
+
 function WidgetCard({
   widget,
-  results,
+  result,
+  compact,
+  timeRange,
   loading,
 }: {
   widget: Widget;
-  results: AnalyticsResult[];
+  result: AnalyticsResult | undefined;
+  compact: boolean;
+  timeRange: TimeRange;
   loading: boolean;
 }) {
-  const primary =
-    results.find((result) => result.id === widget.id) ??
-    results.find((result) => result.id.startsWith(`${widget.id}:`));
+  const rows = deviceRows(result);
 
-  const values = primary?.values ?? [];
-
-  const points = (primary?.series[0]?.points ?? []).filter((point) => typeof point.value === 'number');
+  const points = (result?.series[0]?.points ?? []).filter((point) => typeof point.value === 'number');
 
   const latest =
-    values.find((item) => item.value !== null)?.value ?? primary?.series[0]?.points.at(-1)?.value ?? null;
+    result?.values[0]?.value ??
+    result?.series[0]?.points.findLast((point) => point.value !== null)?.value ??
+    null;
 
-  const metric = primary?.metric ?? null;
+  const metric = result?.metric ?? null;
 
-  const compact = COMPACT_TYPES.has(widget.type);
-
-  const headline = !(LIST_TYPES.has(widget.type) && values.length > 1);
+  const change = percentChange(latest, result?.values[0]?.previous);
 
   const { text, unit } = formatValueParts(latest, metric, widget);
 
@@ -217,29 +251,48 @@ function WidgetCard({
       <Text className="text-sm font-semibold text-slate-500" numberOfLines={compact ? 2 : 1}>
         {widget.title}
       </Text>
-      {WEB_ONLY_TYPES.has(widget.type) ? (
-        <Text className="text-sm text-slate-500">Open on the web to view this.</Text>
-      ) : loading ? (
+      {loading ? (
         <View className="mt-2 h-9 w-2/3 rounded-xl bg-mist" />
-      ) : primary?.error ? (
-        <Text className="text-sm text-rose-600">{primary.error}</Text>
+      ) : result?.error ? (
+        <Text className="text-sm text-rose-600">{result.error}</Text>
+      ) : isRuleType(widget.type) ? (
+        <RuleWidget result={result} timeRange={timeRange} type={widget.type} />
+      ) : rows.length > 0 ? (
+        <View className="gap-2">
+          {rows.slice(0, ROW_LIMIT).map((row, index) => (
+            <ValueRow
+              key={index}
+              color={
+                typeof row.value === 'number'
+                  ? activeThreshold(row.value, widget.thresholds)?.color
+                  : undefined
+              }
+              label={row.name ?? 'All devices'}
+              value={formatValue(row.value, metric, widget)}
+            />
+          ))}
+          {rows.length > ROW_LIMIT ? (
+            <Text className="text-xs text-slate-500">and {rows.length - ROW_LIMIT} more</Text>
+          ) : null}
+        </View>
+      ) : latest === null ? (
+        <Text className="text-sm text-slate-500">No readings</Text>
       ) : (
         <>
-          {headline ? (
-            <View className="flex-row items-baseline gap-1">
-              <Text
-                accessibilityLiveRegion="polite"
-                className={`font-light text-ink ${compact ? 'text-3xl' : 'text-4xl'}`}
-                numberOfLines={1}
-                style={
-                  threshold ? { color: threshold.color } : widget.color ? { color: widget.color } : undefined
-                }
-              >
-                {text}
-              </Text>
-              {unit ? <Text className="text-base text-slate-400">{unit}</Text> : null}
-            </View>
-          ) : null}
+          <View className="flex-row items-baseline gap-1">
+            <Text
+              accessibilityLiveRegion="polite"
+              className={`font-light text-ink ${compact ? 'text-3xl' : 'text-4xl'}`}
+              numberOfLines={1}
+              style={
+                threshold ? { color: threshold.color } : widget.color ? { color: widget.color } : undefined
+              }
+            >
+              {text}
+            </Text>
+            {unit ? <Text className="text-base text-slate-400">{unit}</Text> : null}
+          </View>
+          {change ? <Text className="text-xs text-slate-500">{change}</Text> : null}
           {threshold?.label ? (
             <Text className="text-xs font-semibold" style={{ color: threshold.color }}>
               {threshold.label}
@@ -262,20 +315,6 @@ function WidgetCard({
               format={(value) => formatValue(value, metric, widget)}
               points={points.map((point) => ({ t: point.t, value: point.value as number }))}
             />
-          ) : null}
-          {!compact && values.length > 1 ? (
-            <View className="mt-1 gap-1.5 border-t border-line pt-3">
-              {values.slice(0, 5).map((item, index) => (
-                <View key={item.device_id ?? index} className="flex-row justify-between gap-3">
-                  <Text className="flex-1 text-sm text-slate-500" numberOfLines={1}>
-                    {item.device_name ?? 'All devices'}
-                  </Text>
-                  <Text className="text-sm font-semibold text-ink">
-                    {formatValue(item.value, metric, widget)}
-                  </Text>
-                </View>
-              ))}
-            </View>
           ) : null}
         </>
       )}

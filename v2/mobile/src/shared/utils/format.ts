@@ -31,3 +31,16 @@ export function initials(name: string | null | undefined) {
 
   return (last ? `${first.charAt(0)}${last.charAt(0)}` : first.slice(0, 2) || '?').toUpperCase();
 }
+
+export const formatClock = (date: Date) =>
+  date.toLocaleTimeString(undefined, { hour: 'numeric', minute: '2-digit' });
+
+/** "3:40 PM" today, otherwise "29 Dec, 3:40 PM". */
+export function formatDateTime(date: Date) {
+  return date.toDateString() === new Date().toDateString()
+    ? formatClock(date)
+    : date.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
+}
+
+/** Within the last five minutes: live enough that the time is not worth showing. */
+export const isRecent = (date: Date) => Date.now() - date.getTime() < 5 * 60_000;

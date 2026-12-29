@@ -17,8 +17,15 @@ Styling uses NativeWind (Tailwind CSS), and Reanimated powers small modal and to
    For a physical phone, use your development machine's LAN address instead of `localhost`; Android
    emulators can use `http://10.0.2.2:3000`.
 2. From the repository root, run `bun install` and then `bun run mobile`.
-3. Open the project in Expo Go or a simulator and sign in with an existing Vizibble account.
+3. Open the project in the development app and sign in with an existing Vizibble account.
+
+The development app is built once with `bun run mobile:build:dev` and installed on the phone from the link
+it prints. Code changes then show within seconds; build it again only after adding a native package,
+changing `app.json` or upgrading Expo.
 
 The first screen lists organisation dashboards. Creating organisations and dashboards is still done
-in the web app. The current bundle identifiers are provisional and must be checked for availability
-before store submission.
+in the web app.
+
+## Release
+
+See [store/play-store.md](store/play-store.md) for the Google Play steps and listing.

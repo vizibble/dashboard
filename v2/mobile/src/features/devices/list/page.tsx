@@ -1,21 +1,16 @@
-import { router, type Href } from 'expo-router';
+import { router, useLocalSearchParams } from 'expo-router';
 import { useMemo, useState } from 'react';
-import { FlatList, Pressable, RefreshControl, Text, View } from 'react-native';
+import { FlatList, RefreshControl, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { connectivity } from '@vizibble/shared/format';
-
-import { Card } from '@/shared/components/ui/card';
-import { Icon } from '@/shared/components/ui/icon';
-import { OrganisationPill, ScreenHeader } from '@/shared/components/ui/screen-header';
+import { ScreenHeader } from '@/shared/components/ui/screen-header';
 import { SearchField } from '@/shared/components/ui/search-field';
 import { Segmented } from '@/shared/components/ui/segmented';
 import { EmptyState, LoadingState } from '@/shared/components/ui/state-view';
-import { StatusPill } from '@/shared/components/ui/status-pill';
 import { useOrganisation } from '@/shared/context/organisation-context';
-import { timeAgo } from '@/shared/utils/format';
 import { colors } from '@/shared/utils/theme';
-import { useDevices, useDeviceStatuses } from '../shared/hooks';
+import { useDevices, useDeviceStatuses, useLocations } from '../shared/hooks';
+import { DeviceRow } from './components/device-row';
 
 type Filter = 'all' | 'online' | 'offline';
 
@@ -26,15 +21,23 @@ export function DevicesPage() {
 
   const [search, setSearch] = useState('');
 
-  const [filter, setFilter] = useState<Filter>('all');
+  // In the address, so Home can open the offline ones.
+  const { filter = 'all' } = useLocalSearchParams<{ filter?: Filter }>();
 
   const devicesQuery = useDevices(organisation?.id);
 
   const statusesQuery = useDeviceStatuses(organisation?.id);
 
+  const locationsQuery = useLocations(organisation?.id);
+
   const statuses = useMemo(
     () => new Map(statusesQuery.data?.devices.map((item) => [item.id, item]) ?? []),
     [statusesQuery.data],
+  );
+
+  const locationNames = useMemo(
+    () => new Map(locationsQuery.data?.map((item) => [item.id, item.name]) ?? []),
+    [locationsQuery.data],
   );
 
   const devices = devicesQuery.data ?? [];
@@ -47,12 +50,15 @@ export function DevicesPage() {
   const filtered = devices.filter(
     (device) =>
       (filter === 'all' || statuses.get(device.id)?.status === filter) &&
-      (device.name.toLowerCase().includes(term) || device.template_name.toLowerCase().includes(term)),
+      [device.name, device.template_name, locationNames.get(device.location_id)].some((text) =>
+        text?.toLowerCase().includes(term),
+      ),
   );
 
   const retry = () => {
     void devicesQuery.refetch();
     void statusesQuery.refetch();
+    void locationsQuery.refetch();
   };
 
   return (
@@ -78,13 +84,10 @@ export function DevicesPage() {
         }
         ListHeaderComponent={
           <View className="mb-4 gap-4">
-            <ScreenHeader
-              eyebrow={organisation ? <OrganisationPill name={organisation.name} /> : undefined}
-              title="Devices"
-            />
+            <ScreenHeader title="Devices" />
             <SearchField onChangeText={setSearch} placeholder="Search devices" value={search} />
             <Segmented
-              onChange={setFilter}
+              onChange={(value) => router.setParams({ filter: value })}
               options={[
                 { value: 'all', label: 'All', count: devices.length },
                 { value: 'online', label: 'Online', count: countOf('online') },
@@ -110,36 +113,13 @@ export function DevicesPage() {
             />
           )
         }
-        renderItem={({ item }) => {
-          const status = statuses.get(item.id);
-
-          const state = connectivity(status?.status);
-
-          return (
-            <Pressable
-              accessibilityLabel={`${item.name}, ${state.label}`}
-              accessibilityRole="button"
-              className="active:opacity-80"
-              onPress={() => router.push(`/device/${encodeURIComponent(item.id)}` as Href)}
-            >
-              <Card className="flex-row items-center gap-3.5 p-4">
-                <View className="size-11 items-center justify-center rounded-2xl bg-brand-100">
-                  <Icon color={colors.brand} name="devices" size={19} />
-                </View>
-                <View className="flex-1 gap-0.5">
-                  <Text className="text-base font-bold text-ink" numberOfLines={1}>
-                    {item.name}
-                  </Text>
-                  <Text className="text-sm text-slate-500" numberOfLines={1}>
-                    {item.template_name}
-                    {status?.last_seen_at ? ` · ${timeAgo(status.last_seen_at)}` : ''}
-                  </Text>
-                </View>
-                <StatusPill label={state.label} tone={state.tone} />
-              </Card>
-            </Pressable>
-          );
-        }}
+        renderItem={({ item }) => (
+          <DeviceRow
+            device={item}
+            location={locationNames.get(item.location_id)}
+            status={statuses.get(item.id)}
+          />
+        )}
       />
     </View>
   );

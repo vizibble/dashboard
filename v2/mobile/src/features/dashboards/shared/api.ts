@@ -9,13 +9,18 @@ import { buildPath, routes } from '@vizibble/shared/routes';
 import { apiFetch } from '@/shared/lib/api';
 import { withCache } from '@/shared/lib/offline-cache';
 
-export function fetchDashboards(organisationId: string, signal?: AbortSignal) {
+/** The organisation's dashboards, or those made for one device. */
+export function fetchDashboards(organisationId: string, deviceId?: string, signal?: AbortSignal) {
   const schema = dashboardSchema.array();
 
   const path = buildPath(routes.dashboards.collection, { organisationId });
 
-  return withCache(`organisation:${organisationId}`, 'dashboards', schema, () =>
-    apiFetch(`${path}?scope=organisation`, schema, { signal }),
+  const search = deviceId ? `scope=device&device_id=${encodeURIComponent(deviceId)}` : 'scope=organisation';
+
+  const cacheKey = deviceId ? `dashboards:${deviceId}` : 'dashboards';
+
+  return withCache(`organisation:${organisationId}`, cacheKey, schema, () =>
+    apiFetch(`${path}?${search}`, schema, { signal }),
   );
 }
 

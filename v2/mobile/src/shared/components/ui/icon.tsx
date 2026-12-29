@@ -23,6 +23,9 @@ const ICONS = {
   location: { ios: 'mappin.and.ellipse', android: 'location_on' },
   template: { ios: 'square.stack.3d.up.fill', android: 'layers' },
   bellBadge: { ios: 'bell.badge.fill', android: 'notifications_active' },
+  document: { ios: 'doc.text.fill', android: 'description' },
+  privacy: { ios: 'lock.fill', android: 'lock' },
+  trash: { ios: 'trash.fill', android: 'delete' },
   star: { ios: 'star.fill', android: 'star' },
 } as const;
 

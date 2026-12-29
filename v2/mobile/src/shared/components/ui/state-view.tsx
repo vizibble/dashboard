@@ -1,14 +1,15 @@
-import { ActivityIndicator, Text, View } from 'react-native';
+import { Text, View } from 'react-native';
 
 import { colors } from '@/shared/utils/theme';
 import { Button } from './button';
 import { Card } from './card';
 import { Icon, type IconName } from './icon';
+import { Mascot } from './mascot';
 
 export function LoadingState({ label }: { label: string }) {
   return (
-    <View className="items-center gap-3 py-16">
-      <ActivityIndicator color={colors.brand} size="large" />
+    <View accessibilityRole="progressbar" className="items-center gap-3 py-12">
+      <Mascot size={96} />
       <Text className="text-sm text-slate-500">{label}</Text>
     </View>
   );

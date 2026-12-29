@@ -1,10 +1,10 @@
 import { loginSchema } from '@vizibble/shared/auth';
 import { router } from 'expo-router';
 import { useState } from 'react';
-import { Image, KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
-import logo from '../../../../assets/images/logo.png';
+import { KeyboardAvoidingView, Platform, ScrollView, Text, View } from 'react-native';
 
 import { Button } from '@/shared/components/ui/button';
+import { Mascot } from '@/shared/components/ui/mascot';
 import { TextField } from '@/shared/components/ui/text-field';
 import { useToast } from '@/shared/hooks/use-toast';
 import { authClient } from '../client';
@@ -73,12 +73,7 @@ export function LoginPage() {
       >
         <View className="w-full max-w-[420px] self-center">
           <View className="mb-8 items-center gap-3">
-            <Image
-              accessibilityIgnoresInvertColors
-              className="size-16 rounded-2xl"
-              source={logo}
-              style={{ width: 64, height: 64 }}
-            />
+            <Mascot size={132} />
             <Text className="text-xl font-bold tracking-tight text-ink">Vizibble</Text>
           </View>
           <View className="gap-5 rounded-3xl bg-white p-6">

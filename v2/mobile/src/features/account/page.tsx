@@ -1,5 +1,8 @@
+import { LEGAL_URLS } from '@vizibble/shared/legal';
 import Constants from 'expo-constants';
-import { useState, type ReactNode } from 'react';
+import { router } from 'expo-router';
+import { openBrowserAsync } from 'expo-web-browser';
+import { useState } from 'react';
 import { Pressable, ScrollView, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
@@ -77,7 +80,6 @@ export function AccountPage() {
         </View>
       </Card>
 
-      <SectionLabel>Workspace</SectionLabel>
       <Card className="mb-6 p-1.5">
         <Row
           icon="building"
@@ -94,8 +96,24 @@ export function AccountPage() {
         />
       </Card>
 
+      <Card className="mb-6 p-1.5">
+        <Row
+          icon="privacy"
+          label="Privacy Policy"
+          onPress={() => void openBrowserAsync(LEGAL_URLS.privacy)}
+        />
+        <Divider />
+        <Row
+          icon="document"
+          label="Terms of Service"
+          onPress={() => void openBrowserAsync(LEGAL_URLS.terms)}
+        />
+      </Card>
+
       <Card className="p-1.5">
         <Row destructive icon="logout" label="Sign out" onPress={() => setIsSignOutOpen(true)} />
+        <Divider />
+        <Row destructive icon="trash" label="Delete account" onPress={() => router.push('/delete-account')} />
       </Card>
 
       <Text className="mt-6 text-center text-xs text-slate-400">
@@ -114,14 +132,6 @@ export function AccountPage() {
         title="Sign out?"
       />
     </ScrollView>
-  );
-}
-
-function SectionLabel({ children }: { children: ReactNode }) {
-  return (
-    <Text className="mb-2 ml-2 text-xs font-semibold uppercase tracking-wider text-slate-500">
-      {children}
-    </Text>
   );
 }
 

@@ -19,6 +19,9 @@
   "scripts": {
     "build": "bun --filter '@vizibble/client' build",
     "mobile": "bun --filter '@vizibble/mobile' start",
+    "mobile:build:dev": "cd mobile && bunx eas-cli build -p android --profile development",
+    "mobile:build:test": "cd mobile && bunx eas-cli build -p android --profile preview",
+    "mobile:build:store": "cd mobile && bunx eas-cli build -p android --profile production",
     "typecheck": "bun --filter '*' typecheck",
     "test": "bun --filter '@vizibble/server' test",
     "lint": "bun --filter '*' lint",

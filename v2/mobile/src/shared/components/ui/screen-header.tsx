@@ -7,20 +7,17 @@ import { Icon } from './icon';
 
 type ScreenHeaderProps = {
   title: string;
-  /** Small line above the title, e.g. the organisation. */
-  eyebrow?: ReactNode;
   subtitle?: string;
   right?: ReactNode;
   back?: boolean;
 };
 
-export function ScreenHeader({ title, eyebrow, subtitle, right, back }: ScreenHeaderProps) {
+export function ScreenHeader({ title, subtitle, right, back }: ScreenHeaderProps) {
   return (
     <View className="mb-5 gap-3">
       {back ? <BackButton /> : null}
       <View className="flex-row items-end justify-between gap-3">
         <View className="flex-1 gap-1">
-          {eyebrow}
           <Text className="text-3xl font-bold tracking-tight text-ink" numberOfLines={2}>
             {title}
           </Text>

@@ -2,6 +2,8 @@ import { useState } from 'react';
 import { Text, View } from 'react-native';
 import Svg, { Path } from 'react-native-svg';
 
+import { formatDateTime } from '@/shared/utils/format';
+
 const HEIGHT = 96;
 
 type Point = { t: Date; value: number };
@@ -38,9 +40,6 @@ export function LineChart({
     })
     .join(' ');
 
-  const when = (date: Date) =>
-    date.toLocaleString(undefined, { day: 'numeric', month: 'short', hour: 'numeric', minute: '2-digit' });
-
   return (
     <View
       accessibilityLabel={`Trend from ${format(min)} to ${format(max)}`}
@@ -58,8 +57,8 @@ export function LineChart({
       </View>
       <Text className="text-xs text-slate-500">Low {format(min)}</Text>
       <View className="flex-row justify-between">
-        <Text className="text-xs text-slate-400">{when(points[0].t)}</Text>
-        <Text className="text-xs text-slate-400">{when(points.at(-1)!.t)}</Text>
+        <Text className="text-xs text-slate-400">{formatDateTime(points[0].t)}</Text>
+        <Text className="text-xs text-slate-400">{formatDateTime(points.at(-1)!.t)}</Text>
       </View>
     </View>
   );

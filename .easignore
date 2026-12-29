@@ -1,0 +1,35 @@
+# What EAS uploads to build the mobile app. Replaces every .gitignore, so secrets must be listed here.
+
+# Secrets
+.env
+.env.*
+*.pem
+*.key
+*.p8
+*.p12
+*.jks
+*.mobileprovision
+vizibble-web-app-*.json
+*service-account*.json
+
+# Not part of the mobile app
+/backend/
+/frontend/
+/.github/
+/v2/docs/
+
+# Bun checks the lockfile against every workspace, so their package.json stays
+/v2/client/*
+!/v2/client/package.json
+/v2/server/*
+!/v2/server/package.json
+/v2/infra/*
+!/v2/infra/package.json
+
+# Generated
+node_modules/
+.expo/
+dist/
+/v2/mobile/android/
+/v2/mobile/ios/
+*.tsbuildinfo

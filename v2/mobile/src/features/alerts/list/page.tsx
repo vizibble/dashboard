@@ -4,11 +4,10 @@ import { useState } from 'react';
 import { FlatList, Pressable, RefreshControl, Switch, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
 
-import { alertCondition } from '@vizibble/shared/alerts';
-
 import { Card } from '@/shared/components/ui/card';
 import { Icon } from '@/shared/components/ui/icon';
-import { OrganisationPill, ScreenHeader } from '@/shared/components/ui/screen-header';
+import { ScreenHeader } from '@/shared/components/ui/screen-header';
+import { SearchField } from '@/shared/components/ui/search-field';
 import { Segmented } from '@/shared/components/ui/segmented';
 import { EmptyState, LoadingState } from '@/shared/components/ui/state-view';
 import { StatusPill } from '@/shared/components/ui/status-pill';
@@ -18,9 +17,9 @@ import { useToast } from '@/shared/hooks/use-toast';
 import { timeAgo } from '@/shared/utils/format';
 import { colors } from '@/shared/utils/theme';
 import { setAlertEnabled } from '../shared/api';
-import { useAlerts } from '../shared/hooks';
+import { useAlerts, useAlertWording } from '../shared/hooks';
 
-type Filter = 'all' | 'firing' | 'off';
+type Filter = 'all' | 'alerting' | 'paused';
 
 export function AlertsPage() {
   const { organisation } = useOrganisation();
@@ -33,6 +32,8 @@ export function AlertsPage() {
 
   const queryClient = useQueryClient();
 
+  const [search, setSearch] = useState('');
+
   const [filter, setFilter] = useState<Filter>('all');
 
   const alertsQuery = useAlerts(organisation?.id);
@@ -41,24 +42,31 @@ export function AlertsPage() {
     mutationFn: ({ alertId, enabled }: { alertId: string; enabled: boolean }) =>
       setAlertEnabled(organisation!.id, alertId, enabled),
     onSuccess: (_, { enabled }) => {
-      toast.success(enabled ? 'Alert turned on' : 'Alert turned off');
+      toast.success(enabled ? 'Alert resumed' : 'Alert paused');
       void queryClient.invalidateQueries({ queryKey: ['alerts', organisation?.id] });
     },
     onError: (error) => toast.error("Couldn't update alert", error.message),
   });
 
+  const { condition } = useAlertWording(organisation?.id);
+
   const alerts = alertsQuery.data ?? [];
 
-  const isFiring = (alert: (typeof alerts)[number]) => alert.enabled && alert.firing_count > 0;
+  const isAlerting = (alert: (typeof alerts)[number]) => alert.enabled && alert.firing_count > 0;
 
-  const firingCount = alerts.filter(isFiring).length;
+  const alertingCount = alerts.filter(isAlerting).length;
 
-  const offCount = alerts.filter((alert) => !alert.enabled).length;
+  const pausedCount = alerts.filter((alert) => !alert.enabled).length;
 
-  // Firing alerts first, then by name.
+  const term = search.trim().toLowerCase();
+
+  // Alerting first, then by name.
   const visible = alerts
-    .filter((alert) => (filter === 'firing' ? isFiring(alert) : filter === 'off' ? !alert.enabled : true))
-    .sort((a, b) => Number(isFiring(b)) - Number(isFiring(a)) || a.name.localeCompare(b.name));
+    .filter((alert) =>
+      filter === 'alerting' ? isAlerting(alert) : filter === 'paused' ? !alert.enabled : true,
+    )
+    .filter((alert) => [alert.name, condition(alert)].some((text) => text.toLowerCase().includes(term)))
+    .sort((a, b) => Number(isAlerting(b)) - Number(isAlerting(a)) || a.name.localeCompare(b.name));
 
   return (
     <View className="flex-1 bg-mist">
@@ -71,6 +79,8 @@ export function AlertsPage() {
         }}
         data={visible}
         ItemSeparatorComponent={() => <View className="h-2.5" />}
+        keyboardDismissMode="on-drag"
+        keyboardShouldPersistTaps="handled"
         keyExtractor={(item) => item.id}
         refreshControl={
           <RefreshControl
@@ -81,10 +91,7 @@ export function AlertsPage() {
         }
         ListHeaderComponent={
           <View className="mb-4 gap-4">
-            <ScreenHeader
-              eyebrow={organisation ? <OrganisationPill name={organisation.name} /> : undefined}
-              title="Alerts"
-            />
+            <ScreenHeader title="Alerts" />
             {notificationPermission.status !== 'granted' && notificationPermission.status !== 'unknown' ? (
               <Pressable
                 accessibilityRole="button"
@@ -100,12 +107,13 @@ export function AlertsPage() {
                 </View>
               </Pressable>
             ) : null}
+            <SearchField onChangeText={setSearch} placeholder="Search alerts" value={search} />
             <Segmented
               onChange={setFilter}
               options={[
                 { value: 'all', label: 'All', count: alerts.length },
-                { value: 'firing', label: 'Firing', count: firingCount },
-                { value: 'off', label: 'Off', count: offCount },
+                { value: 'alerting', label: 'Alerting', count: alertingCount },
+                { value: 'paused', label: 'Paused', count: pausedCount },
               ]}
               value={filter}
             />
@@ -124,21 +132,25 @@ export function AlertsPage() {
             <EmptyState
               icon="alerts"
               title={
-                filter === 'firing'
-                  ? 'All clear'
-                  : filter === 'off'
-                    ? 'No alerts turned off'
-                    : 'No alerts yet'
+                term
+                  ? 'No matching alerts'
+                  : filter === 'alerting'
+                    ? 'All clear'
+                    : filter === 'paused'
+                      ? 'No paused alerts'
+                      : 'No alerts yet'
               }
-              description={filter === 'all' ? 'Create alerts on the web to see them here.' : undefined}
+              description={
+                filter === 'all' && !term ? 'Create alerts on the web to see them here.' : undefined
+              }
             />
           )
         }
         renderItem={({ item }) => {
-          const firing = isFiring(item);
+          const alerting = isAlerting(item);
 
           return (
-            <Card className={`gap-3 p-4 ${firing ? 'border border-rose-200' : ''}`}>
+            <Card className={`gap-3 p-4 ${alerting ? 'border border-rose-200 !bg-rose-50' : ''}`}>
               <View className="flex-row items-center gap-3.5">
                 <Pressable
                   accessibilityHint="Shows history"
@@ -150,7 +162,7 @@ export function AlertsPage() {
                     {item.name}
                   </Text>
                   <Text className="text-sm text-slate-500" numberOfLines={2}>
-                    {alertCondition(item)}
+                    {condition(item)}
                   </Text>
                 </Pressable>
                 {item.can_edit ? (
@@ -168,18 +180,18 @@ export function AlertsPage() {
                 <StatusPill
                   label={
                     !item.enabled
-                      ? 'Off'
-                      : firing
-                        ? `Firing on ${item.firing_count} device${item.firing_count === 1 ? '' : 's'}`
-                        : 'Monitoring'
+                      ? 'Paused'
+                      : alerting
+                        ? `Alerting on ${item.firing_count} device${item.firing_count === 1 ? '' : 's'}`
+                        : 'All clear'
                   }
-                  tone={!item.enabled ? 'gray' : firing ? 'red' : 'green'}
+                  tone={!item.enabled ? 'gray' : alerting ? 'red' : 'green'}
                 />
-                <Text className="text-xs text-slate-400">
-                  {item.last_triggered_at
-                    ? `Triggered ${timeAgo(item.last_triggered_at).toLowerCase()}`
-                    : 'Never triggered'}
-                </Text>
+                {item.last_triggered_at ? (
+                  <Text className="text-xs text-slate-500">
+                    Last alert {timeAgo(item.last_triggered_at).toLowerCase()}
+                  </Text>
+                ) : null}
               </View>
             </Card>
           );

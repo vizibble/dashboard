@@ -2,10 +2,10 @@ import { skipToken, useQuery } from '@tanstack/react-query';
 
 import { fetchDashboard, fetchDashboards } from '../api';
 
-export function useDashboards(organisationId: string | undefined) {
+export function useDashboards(organisationId: string | undefined, deviceId?: string) {
   return useQuery({
-    queryKey: ['dashboards', organisationId],
-    queryFn: organisationId ? ({ signal }) => fetchDashboards(organisationId, signal) : skipToken,
+    queryKey: ['dashboards', organisationId, deviceId],
+    queryFn: organisationId ? ({ signal }) => fetchDashboards(organisationId, deviceId, signal) : skipToken,
   });
 }
 

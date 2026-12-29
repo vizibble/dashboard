@@ -1,0 +1,36 @@
+{
+  "cli": {
+    "version": ">=28.0.0",
+    "appVersionSource": "remote"
+  },
+  "build": {
+    "development": {
+      "developmentClient": true,
+      "distribution": "internal",
+      "environment": "development",
+      "android": { "gradleCommand": ":app:assembleDebug -PreactNativeArchitectures=arm64-v8a" }
+    },
+    "preview": {
+      "distribution": "internal",
+      "environment": "preview",
+      "android": { "gradleCommand": ":app:assembleRelease -PreactNativeArchitectures=arm64-v8a" },
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://app.vizibble.in",
+        "EXPO_PUBLIC_WEB_URL": "https://app.vizibble.in"
+      }
+    },
+    "production": {
+      "environment": "production",
+      "autoIncrement": true,
+      "env": {
+        "EXPO_PUBLIC_API_URL": "https://app.vizibble.in",
+        "EXPO_PUBLIC_WEB_URL": "https://app.vizibble.in"
+      }
+    }
+  },
+  "submit": {
+    "production": {
+      "android": { "track": "internal" }
+    }
+  }
+}

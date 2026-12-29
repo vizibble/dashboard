@@ -1,5 +1,4 @@
-import { TIME_RANGE_LABELS } from '@vizibble/shared/format';
-import { router, type Href } from 'expo-router';
+import { router } from 'expo-router';
 import { useState } from 'react';
 import { FlatList, Image, Pressable, RefreshControl, Text, View } from 'react-native';
 import { useSafeAreaInsets } from 'react-native-safe-area-context';
@@ -8,14 +7,13 @@ import logo from '../../../../assets/images/logo.png';
 import { useAlerts } from '@/features/alerts/shared/hooks';
 import { useDeviceStatuses } from '@/features/devices/shared/hooks';
 import { OrganisationPicker } from '@/shared/components/organisation-picker';
-import { Card } from '@/shared/components/ui/card';
 import { Icon } from '@/shared/components/ui/icon';
 import { OrganisationPill } from '@/shared/components/ui/screen-header';
 import { EmptyState, LoadingState } from '@/shared/components/ui/state-view';
 import { useOrganisation } from '@/shared/context/organisation-context';
 import { colors } from '@/shared/utils/theme';
+import { DashboardCard } from '../shared/components/dashboard-card';
 import { useDashboards } from '../shared/hooks/use-dashboard-queries';
-import type { Dashboard } from '../shared/types';
 import { NeedsAttention } from './components/needs-attention';
 
 export function DashboardListPage() {
@@ -74,7 +72,7 @@ export function DashboardListPage() {
       return (
         <EmptyState
           title="Couldn't load dashboards"
-          description={dashboardsQuery.error.message}
+          description="Check your connection and try again."
           onRetry={() => void dashboardsQuery.refetch()}
         />
       );
@@ -124,7 +122,7 @@ export function DashboardListPage() {
                   accessibilityLabel={`${online} of ${devices.length} devices online. Open devices`}
                   accessibilityRole="button"
                   className="active:opacity-90"
-                  onPress={() => router.push('/devices')}
+                  onPress={() => router.push('/devices?filter=all')}
                 >
                   <View className="rounded-2xl bg-brand-500 p-5">
                     <View className="flex-row items-center justify-between">
@@ -149,17 +147,12 @@ export function DashboardListPage() {
                     </View>
                   </View>
                 </Pressable>
-                <NeedsAttention alerts={alertsQuery.data} statuses={devices} />
+                <NeedsAttention alerts={alertsQuery.data} statuses={statusesQuery.data?.devices} />
               </View>
             ) : null}
 
-            {organisation ? (
-              <View className="flex-row items-baseline justify-between">
-                <Text className="text-xl font-bold text-ink">Dashboards</Text>
-                {dashboardsQuery.data?.length ? (
-                  <Text className="text-sm text-slate-500">{dashboardsQuery.data.length}</Text>
-                ) : null}
-              </View>
+            {organisation && dashboardsQuery.data?.length ? (
+              <Text className="text-xl font-bold text-ink">Dashboards</Text>
             ) : null}
           </View>
         }
@@ -174,34 +167,5 @@ export function DashboardListPage() {
       />
       <OrganisationPicker onClose={() => setIsOrganisationOpen(false)} open={isOrganisationOpen} />
     </View>
-  );
-}
-
-function DashboardCard({ dashboard }: { dashboard: Dashboard }) {
-  return (
-    <Pressable
-      accessibilityLabel={`Open dashboard ${dashboard.name}`}
-      accessibilityRole="button"
-      className="active:opacity-80"
-      onPress={() => router.push(`/dashboard/${encodeURIComponent(dashboard.id)}` as Href)}
-    >
-      <Card className="flex-row items-center gap-4 p-4">
-        <View className="size-12 items-center justify-center rounded-2xl bg-brand-100">
-          <Icon color={colors.brand} name="dashboard" size={21} />
-        </View>
-        <View className="flex-1 gap-1">
-          <View className="flex-row items-center gap-2">
-            <Text className="shrink text-base font-bold text-ink" numberOfLines={1}>
-              {dashboard.name}
-            </Text>
-            {dashboard.is_default ? <Icon color={colors.warning} name="star" size={12} /> : null}
-          </View>
-          <Text className="text-sm text-slate-500" numberOfLines={1}>
-            {dashboard.description || TIME_RANGE_LABELS[dashboard.time_range]}
-          </Text>
-        </View>
-        <Icon color={colors.placeholder} name="chevronRight" size={15} />
-      </Card>
-    </Pressable>
   );
 }

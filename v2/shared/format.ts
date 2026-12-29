@@ -1,3 +1,4 @@
+import type { DeviceState } from './activity';
 import type { DeviceStatus, MetricInfo } from './analytics';
 import type { TimeRange, Widget, WidgetThreshold } from './dashboards';
 
@@ -90,3 +91,25 @@ export function activeThreshold(value: number | null, thresholds: WidgetThreshol
 export function thresholdColor(value: number | null, thresholds: WidgetThreshold[]) {
   return activeThreshold(value, thresholds)?.color ?? null;
 }
+
+/** "6h 05m", "14m". */
+export function formatDuration(seconds: number) {
+  const minutes = Math.round(seconds / 60);
+
+  const hours = Math.floor(minutes / 60);
+
+  return hours > 0 ? `${hours}h ${String(minutes % 60).padStart(2, '0')}m` : `${minutes}m`;
+}
+
+export const formatPercent = (value: number | null) => (value === null ? '—' : `${Math.round(value * 100)}%`);
+
+/** "1,240 pcs"; whole numbers unless the quantity really has a fraction. */
+export function formatQty(value: number | null, unit?: string | null) {
+  if (value === null) {
+    return '—';
+  }
+
+  return `${value.toLocaleString('en-IN', { maximumFractionDigits: 1 })}${unit ? ` ${unit}` : ''}`;
+}
+
+export const STATE_LABELS: Record<DeviceState, string> = { running: 'Running', idle: 'Idle', off: 'Off' };

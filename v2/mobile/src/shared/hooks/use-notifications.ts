@@ -26,14 +26,19 @@ if (Platform.OS !== 'web') {
   });
 }
 
-/** Tells the server this phone should get the signed-in user's alerts. */
-async function registerPushToken() {
+/** Android needs the channel before it will ask for permission or give out a push token. */
+async function createAlertChannel() {
   if (Platform.OS === 'android') {
     await Notifications.setNotificationChannelAsync('default', {
       name: 'Alerts',
       importance: Notifications.AndroidImportance.HIGH,
     });
   }
+}
+
+/** Tells the server this phone should get the signed-in user's alerts. */
+async function registerPushToken() {
+  await createAlertChannel();
 
   // Set by `eas init`; the schema keeps Expo's untyped config out of the app's types.
   const projectId = z
@@ -97,6 +102,7 @@ export function useNotificationPermission() {
 
   const enable = async () => {
     try {
+      await createAlertChannel();
       const result = await Notifications.requestPermissionsAsync();
 
       setStatus(String(result.status));
