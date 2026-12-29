@@ -8,7 +8,6 @@ type SegmentedProps<T extends string> = {
   onChange: (value: T) => void;
 };
 
-/** Pill tabs used to filter a list. */
 export function Segmented<T extends string>({ value, options, onChange }: SegmentedProps<T>) {
   return (
     <View accessibilityRole="tablist" className="flex-row gap-2">

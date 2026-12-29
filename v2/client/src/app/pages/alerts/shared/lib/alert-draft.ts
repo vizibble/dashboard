@@ -37,7 +37,6 @@ export function emptyAlertDraft(): AlertDraft {
   };
 }
 
-/** Editable draft of a saved alert. */
 export function draftFromAlert(alert: AlertDetail): AlertDraft {
   return {
     name: alert.name,
@@ -112,7 +111,6 @@ export function previewInput(draft: AlertDraft, suggestedName: string): AlertInp
 /** The builder's sections, in order. Every field belongs to exactly one. */
 export const ALERT_SECTIONS = ['condition', 'recipients'] as const;
 
-/** A section of the alert builder. */
 export type AlertSection = (typeof ALERT_SECTIONS)[number];
 
 const SECTION_OF_FIELD: Record<string, AlertSection> = {

@@ -45,7 +45,6 @@ const aiResources = env.AI_INTEGRATIONS.enabled
     ]
   : [];
 
-// Authentication
 /** The timezone the setup form put in organisation metadata, if it is a valid IANA name. */
 function timezoneFromMetadata(metadata: unknown): string | undefined {
   let value: unknown = metadata;
@@ -72,7 +71,6 @@ export const auth = betterAuth({
   secret: env.BETTER_AUTH_SECRET,
   trustedOrigins: [env.FRONTEND_URL, 'vizibble://'],
 
-  // Social sign-in providers
   socialProviders:
     env.GOOGLE_CLIENT_ID && env.GOOGLE_CLIENT_SECRET
       ? {
@@ -83,7 +81,6 @@ export const auth = betterAuth({
         }
       : undefined,
 
-  // Database
   database: drizzleAdapter(db, {
     provider: 'pg',
     schema: databaseSchema,
@@ -118,7 +115,6 @@ export const auth = betterAuth({
     },
   },
 
-  // Email and password authentication
   emailAndPassword: {
     enabled: true,
     minPasswordLength: 8,
@@ -131,7 +127,6 @@ export const auth = betterAuth({
     onExistingUserSignUp: sendExistingAccountEmail,
   },
 
-  // Email verification
   emailVerification: {
     sendVerificationEmail,
     sendOnSignUp: true,
@@ -216,7 +211,6 @@ export const auth = betterAuth({
       accessTokenExpiresIn: 15 * 60,
       refreshTokenExpiresIn: 30 * 24 * ONE_HOUR,
     }),
-    // Organisation management
     organization({
       allowUserToCreateOrganization: true,
       creatorRole: 'owner',

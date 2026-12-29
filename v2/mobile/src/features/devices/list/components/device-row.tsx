@@ -9,7 +9,6 @@ import { StatusPill } from '@/shared/components/ui/status-pill';
 import { useOrganisation } from '@/shared/context/organisation-context';
 import { timeAgo } from '@/shared/utils/format';
 
-/** A device, where it stands and what it is doing now. */
 export function DeviceRow({
   device,
   status,

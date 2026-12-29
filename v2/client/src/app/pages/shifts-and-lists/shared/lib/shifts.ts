@@ -86,7 +86,6 @@ export function nextShift(shifts: Shift[], dayStart: string): Shift {
   return { name: `Shift ${number}`, start, end: toClock(end) };
 }
 
-/** The clock time some hours after another. */
 export function clockAfter(clock: string, hours: number) {
   return toClock(toMinutes(clock) + hours * 60);
 }

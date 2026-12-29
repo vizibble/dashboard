@@ -13,7 +13,7 @@ export type AssistantContext = {
   userId: string;
   delegation: Delegation;
   api: VizibbleClient;
-  /** Delivers an image to the person in this conversation. The recipient is fixed by the channel, never chosen by a model. */
+  /** Delivers an image to the person in this conversation. The channel fixes the recipient. */
   sendImage: (png: Buffer, caption: string) => Promise<void>;
   requestId?: string;
   /** The user's organisations, for showing times in the right timezone. */

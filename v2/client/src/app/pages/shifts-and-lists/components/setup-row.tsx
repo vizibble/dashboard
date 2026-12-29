@@ -10,7 +10,6 @@ type SetupRowProps = {
   onDelete: () => void;
 };
 
-/** One entry of a setup list, with its edit and delete buttons. */
 export function SetupRow({ name, detail, canEdit, onEdit, onDelete }: SetupRowProps) {
   return (
     <li className="flex min-h-12 items-center justify-between gap-3 py-1.5">

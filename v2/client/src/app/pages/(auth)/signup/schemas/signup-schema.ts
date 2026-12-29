@@ -21,5 +21,4 @@ export const signupSchema = z.object({
     .refine((value) => unicodeLength(value) <= 1024, 'Password is too long'),
 });
 
-/** Sign-up form values. */
 export type SignupInput = z.infer<typeof signupSchema>;

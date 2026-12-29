@@ -13,7 +13,6 @@ import { requirePermission } from '@/lib/auth/permissions';
 import { requireOrganisationMember } from '@/middleware/require-organisation-member';
 import { requireUser } from '@/middleware/require-user';
 
-/** Job cards: a job on a device, whose values are the device's context. */
 export const jobCardsRouter = Router();
 
 const member = [requireUser, requireOrganisationMember] as const;

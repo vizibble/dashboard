@@ -88,8 +88,8 @@ const INTERNAL_NAME = /(https?:\/\/\S+|[\w.+-]+@[\w-]+(?:\.[\w-]+)+)|`?\b(?:[a-z
 
 /**
  * Last line of defence against internals reaching a phone: raw ids are removed and
- * snake_case names (tool and field names) are turned into plain words. The prompt tells the model not to write them; this
- * catches the occasional slip. Links and email addresses are left as written.
+ * snake_case names (tool and field names) are turned into plain words. The prompt tells the
+ * model not to write them, and this catches the occasional slip. Links and email addresses are left as written.
  */
 function scrubInternals(text: string): string {
   return (

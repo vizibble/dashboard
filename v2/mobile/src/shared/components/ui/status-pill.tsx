@@ -26,7 +26,6 @@ const TONES = {
 
 export type StatusTone = keyof typeof TONES;
 
-/** Coloured dot + label, same as the web Indicator. */
 export function StatusPill({ tone = 'gray', label }: { tone?: StatusTone; label: string }) {
   const style = TONES[tone];
 
@@ -38,7 +37,6 @@ export function StatusPill({ tone = 'gray', label }: { tone?: StatusTone; label:
   );
 }
 
-/** Small round status dot. */
 export function StatusDot({ tone = 'gray' }: { tone?: StatusTone }) {
   return <View className={`size-2.5 rounded-full ${TONES[tone].dot}`} />;
 }

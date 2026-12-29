@@ -145,7 +145,6 @@ export function AlertDetailPage() {
   );
 }
 
-/** One device's alert; opens the device. */
 function EventRow({ event, detail, value }: { event: AlertEvent; detail: string; value?: string }) {
   const { device_id: deviceId } = event;
 

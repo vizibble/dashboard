@@ -31,7 +31,7 @@ export const timeRanges = [
   'custom',
 ] as const;
 
-/** Ranges that need the organisation's shifts to be set up. */
+/** These only work once the organisation has set up its shifts. */
 export const shiftTimeRanges = ['current_shift', 'previous_shift'] as const;
 
 export const bucketSizes = ['auto', '1m', '5m', '15m', '1h', '6h', '1d', '1w'] as const;
@@ -60,7 +60,7 @@ export type Aggregation = (typeof aggregations)[number];
 export type WidgetType = (typeof widgetTypes)[number];
 export type MetricDataType = (typeof metricDataTypes)[number];
 
-/** Aggregations that make sense for each data type. Numeric maths never runs on text or booleans. */
+/** You can't average text or booleans. */
 export const aggregationsByDataType: Record<MetricDataType, readonly Aggregation[]> = {
   number: aggregations,
   integer: aggregations,
@@ -68,11 +68,10 @@ export const aggregationsByDataType: Record<MetricDataType, readonly Aggregation
   string: ['latest', 'raw', 'count'],
 };
 
-/** Which aggregations each widget can draw. */
 export const aggregationsByWidget: Record<WidgetType, readonly Aggregation[]> = {
   kpi: ['latest', 'avg', 'min', 'max', 'sum', 'count', 'increase'],
   gauge: ['latest', 'avg', 'min', 'max'],
-  // Slices must add up to a meaningful whole, so only additive calculations.
+  // No averages here, the slices have to add up to something
   donut: ['latest', 'sum', 'count', 'increase'],
   line: ['raw', 'avg', 'min', 'max', 'sum', 'count', 'increase'],
   bar: ['avg', 'min', 'max', 'sum', 'count', 'increase'],
@@ -85,7 +84,6 @@ export const aggregationsByWidget: Record<WidgetType, readonly Aggregation[]> = 
   breakdown: ['latest'],
 };
 
-/** Data types each widget can draw. */
 export const dataTypesByWidget: Record<WidgetType, readonly MetricDataType[]> = {
   kpi: metricDataTypes,
   gauge: ['number', 'integer'],
@@ -357,7 +355,7 @@ export type DashboardDetail = z.infer<typeof dashboardDetailSchema>;
 
 // Share links
 
-/** Creates the dashboard's link, or replaces it (the old link stops working). */
+/** Creating a link again replaces the old one, which stops working. */
 export const createShareLinkSchema = z
   .object({ expires_at: timestampSchema.nullable().default(null) })
   .strict()
@@ -371,7 +369,7 @@ export const shareLinkSchema = z.object({
   created_at: z.coerce.date(),
 });
 
-/** A public viewer can only change the period; scope and widgets stay as saved. */
+/** People on a share link can change the period and nothing else. */
 export const publicDashboardQuerySchema = z
   .object({
     time_range: z.enum(timeRanges),
@@ -385,23 +383,22 @@ export type CreateShareLinkInput = z.input<typeof createShareLinkSchema>;
 export type ShareLink = z.infer<typeof shareLinkSchema>;
 export type PublicDashboardQuery = z.input<typeof publicDashboardQuerySchema>;
 
-// Real-time (Socket.IO) contract for live dashboards
+// Live updates (Socket.IO)
 
 /**
- * Real-time notifications over Socket.IO. The server only says *that* something changed;
- * clients refetch through the normal HTTP API, so permissions and query logic live in one
- * place and a socket can never carry data its user couldn't fetch anyway.
+ * The socket only says that something changed, and clients refetch over the normal API.
+ * That way permissions are checked in one place and we never push data someone shouldn't see.
  */
 
-/** Socket.IO endpoint, under the API prefix so it shares the API's origin and cookies. */
+/** Under /api/v2 so it gets the same origin and cookies as the API. */
 export const REALTIME_PATH = '/api/v2/realtime';
 
-/** Rooms a socket may join at once (one per organisation it watches). */
+/** One room per organisation. */
 export const MAX_REALTIME_SUBSCRIPTIONS = 10;
 
 export const realtimeOrganisationIdSchema = z.string().trim().min(1).max(100);
 
-/** New readings arrived for these devices. Coalesced to at most one per organisation per second. */
+/** These devices have new readings. Sent at most once a second per organisation. */
 export const telemetryNoticeSchema = z.object({
   organisation_id: z.string(),
   device_ids: z.array(z.string()),
@@ -413,7 +410,7 @@ export type SubscribeResult = { ok: true } | { ok: false; error: string };
 
 export type ServerToClientEvents = {
   telemetry: (notice: TelemetryNotice) => void;
-  /** Access to an organisation was lost (removed, role changed); the socket left its room. */
+  /** The user was removed or their role changed, and the socket has already left the room. */
   revoked: (organisationId: string) => void;
 };
 

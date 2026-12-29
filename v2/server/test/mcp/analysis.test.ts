@@ -7,7 +7,6 @@ const HOUR = 3_600_000;
 const series = (values: (number | null)[]): Bucket[] =>
   values.map((value, index) => ({ t: new Date(index * HOUR), value, min: value, max: value }));
 
-/** Gentle repeating variation around 50. */
 const normal = (count: number) => Array.from({ length: count }, (_, i) => 50 + [0, 1, -1, 2, -2][i % 5]!);
 
 const kinds = (values: (number | null)[]) => findUnusual(series(values), HOUR).map((f) => f.kind);

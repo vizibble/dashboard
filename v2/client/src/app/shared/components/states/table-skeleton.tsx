@@ -21,11 +21,7 @@ type TableSkeletonProps = {
   className?: string;
 };
 
-/**
- * Dedicated skeleton matching the exact geometry of a DataTable:
- * - Table header row with matching column widths
- * - Alternating/compact rows with individual cell placeholders
- */
+/** Placeholder with the same header and column widths as DataTable, so nothing shifts on load. */
 export function TableSkeleton({ columns, rowCount = 5, className }: TableSkeletonProps) {
   return (
     <Table className={cn('min-w-120', className)}>
@@ -56,10 +52,7 @@ export function TableSkeleton({ columns, rowCount = 5, className }: TableSkeleto
   );
 }
 
-/**
- * TreeSkeleton specifically represents hierarchical nodes with indentation lines,
- * chevron placeholders, and branching lines matching LocationTree.
- */
+/** Placeholder with the indentation and chevrons of LocationTree. */
 export function TreeSkeleton({ className }: { className?: string }) {
   return (
     <div className={cn('space-y-1 p-2', className)}>

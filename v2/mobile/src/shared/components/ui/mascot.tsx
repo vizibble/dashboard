@@ -4,7 +4,6 @@ import Animated, { useReducedMotion, type CSSAnimationProperties } from 'react-n
 import body from '../../../../assets/images/mascot-body.png';
 import eyes from '../../../../assets/images/mascot-eyes.png';
 
-/** Width over height of the mascot images. */
 const RATIO = 349 / 454;
 
 const breathe: CSSAnimationProperties = {

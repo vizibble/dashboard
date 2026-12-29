@@ -3,31 +3,29 @@ import { z } from 'zod';
 import { metricKeySchema, timestampSchema } from './common';
 
 /**
- * Context: values like operator, grade or target that hold on a device until they change.
- * They are template parameters of kind 'context'. The device and the dashboard both set them;
- * a later time wins, and a future time is a planned change.
+ * Context is things like operator, grade or target, which stay set on a device until they change.
+ * They're template parameters with kind 'context'. Both the device and the dashboard can set them.
+ * The latest time wins, and a time in the future is a planned change.
  */
 
 export const contextDataTypes = ['string', 'number'] as const;
 
-/** OEE reads these built-in keys by name. */
+/** OEE looks these up by name, so don't rename them. */
 export const oeeContextKeys = {
   target: 'target',
   idealRate: 'ideal_rate',
   countsPerUnit: 'counts_per_unit',
-  /** Rejects of a job, set on its job card. */
+  /** Set on the job card. */
   rejected: 'rejected',
 } as const;
 
-/**
- * Where a key is filled in: on the device, holding until it changes, or once on each stop or reject entry.
- */
+/** `device` values stay until they change. `stop` and `reject` are filled in once per entry. */
 export const recordedOn = ['device', 'stop', 'reject'] as const;
 
-/** Losses and rejects are added up by these built-in keys. */
+/** Losses and rejects are grouped by these, so don't rename them either. */
 export const entryKeys = { stopReason: 'stop_reason', rejectReason: 'reject_reason' } as const;
 
-/** Whether a template can make this key required. Rejects are counted during a job, so never at its start. */
+/** Rejects are counted while the job runs, so we can't ask for them before it starts. */
 export const canBeRequired = (key: { key: string; kind: string }) =>
   key.kind === 'context' && key.key !== oeeContextKeys.rejected;
 
@@ -35,10 +33,9 @@ export const contextValueSchema = z.union([z.string().trim().min(1).max(160), z.
 
 const setValueSchema = z.object({ key: metricKeySchema, value: contextValueSchema }).strict();
 
-/** The keys of one stop or reject entry. */
 export const entryValuesSchema = z.array(setValueSchema).max(50);
 
-/** One or more keys set at once, now or at `at` (past to correct, future to plan). */
+/** Leave out `at` for now. Use a past time to fix a mistake, or a future one to plan ahead. */
 export const setContextSchema = z
   .object({
     values: z.array(setValueSchema).min(1).max(50),
@@ -53,27 +50,25 @@ export const contextHistoryQuerySchema = z.object({
 
 // Responses
 
-/** A context parameter of a template. */
 export const contextKeySchema = z.object({
   id: z.string(),
   key: z.string(),
   label: z.string(),
   data_type: z.enum(contextDataTypes),
-  /** Picked from the organisation's list instead of typed. */
+  /** Picked from one of the organisation's lists instead of typed. */
   uses_list: z.boolean(),
-  /** A new value ends the running job and starts the next. */
+  /** Setting a new value ends the current job and starts another. */
   starts_job: z.boolean(),
-  /** Id of the list key whose chosen entry sets this one. */
+  /** Id of the list key that fills this one in. Picking an item can set its target, for example. */
   filled_by: z.string().nullable(),
 });
 
-/** A key as one template uses it. */
+/** The same key, plus what one template says about it. */
 export const templateKeySchema = contextKeySchema.extend({
-  /** A job can't start, nor a stop or reject be saved, without it. */
+  /** You can't start the job, or save the stop or reject, without it. */
   required: z.boolean(),
 });
 
-/** What was filled in on a stop or reject entry. */
 export const entryValueSchema = z.object({
   key: z.string(),
   label: z.string(),
@@ -90,7 +85,7 @@ export const contextChangeSchema = z.object({
   set_by: z.string().nullable(),
 });
 
-/** The device's keys with their value now, plus its changes in the asked period, newest first. */
+/** `changes` only covers the period asked for, newest first. */
 export const deviceContextSchema = z.object({
   current: z.array(
     templateKeySchema.extend({
@@ -99,7 +94,7 @@ export const deviceContextSchema = z.object({
     }),
   ),
   changes: z.array(contextChangeSchema),
-  /** What is asked on a stop, and on a reject entry. */
+  /** The keys to ask for on a stop and on a reject. */
   stop: z.array(templateKeySchema),
   reject: z.array(templateKeySchema),
 });

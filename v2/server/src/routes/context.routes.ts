@@ -6,7 +6,6 @@ import { requirePermission } from '@/lib/auth/permissions';
 import { requireOrganisationMember } from '@/middleware/require-organisation-member';
 import { requireUser } from '@/middleware/require-user';
 
-/** The context of each device. */
 export const contextRouter = Router();
 
 const member = [requireUser, requireOrganisationMember] as const;

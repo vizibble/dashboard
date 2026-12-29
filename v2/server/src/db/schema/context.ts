@@ -15,8 +15,8 @@ import { device } from './devices';
 import { parameter } from './templates';
 
 /**
- * One change of one context value (a parameter of kind 'context') on a device. The value holds until the next change of the same
- * key; both values null clears it. A future `at` is a planned change.
+ * One change of one context value (a parameter of kind 'context') on a device. The value holds until
+ * the next change of the same key; both values null clears it. A future `at` is a planned change.
  */
 export const deviceContext = pgTable(
   'device_context',

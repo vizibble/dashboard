@@ -8,7 +8,7 @@ import { clockTimeSchema } from './organisation';
 
 export const reportFrequencies = ['daily', 'weekly', 'monthly'] as const;
 
-/** The period a report covers, resolved in the organisation's timezone when it runs. */
+/** Worked out in the organisation's timezone when the report runs. */
 export const reportPeriods = [
   'yesterday',
   'last_7_days',
@@ -40,9 +40,8 @@ const reportRunTriggers = ['scheduled', 'manual', 'test'] as const;
 
 const reportRunStatuses = ['queued', 'rendering', 'sending', 'sent', 'failed', 'skipped'] as const;
 
-/** Aggregations that give one number per period (KPI cards and table columns). */
+/** These give one number for the whole period, for KPI cards and table columns. */
 export const summaryAggregations = ['latest', 'avg', 'min', 'max', 'sum', 'count', 'increase'] as const;
-/** Aggregations a chart can bucket over time. */
 export const chartAggregations = ['avg', 'min', 'max', 'sum', 'count', 'increase'] as const;
 
 export type ReportFrequency = (typeof reportFrequencies)[number];
@@ -53,7 +52,7 @@ export type ReportChartType = (typeof reportChartTypes)[number];
 export type ReportRunTrigger = (typeof reportRunTriggers)[number];
 export type ReportRunStatus = (typeof reportRunStatuses)[number];
 
-/** The period that suits each schedule when a report is created. */
+/** What we preselect when someone picks a schedule. */
 export const DEFAULT_PERIOD_BY_FREQUENCY: Record<ReportFrequency, ReportPeriod> = {
   daily: 'yesterday',
   weekly: 'previous_week',
@@ -61,12 +60,11 @@ export const DEFAULT_PERIOD_BY_FREQUENCY: Record<ReportFrequency, ReportPeriod> 
 };
 
 export const MAX_REPORT_RECIPIENTS = 50;
-/** Highest day of the month a monthly report can run on, so it runs every month. */
+/** Stops at 28 so monthly reports don't skip February. */
 export const MAX_DAY_OF_MONTH = 28;
 
 const colorSchema = z.string().regex(/^#[0-9a-fA-F]{6}$/, 'Colours must be hex values like #3fafd5');
 
-/** Only https links and images are allowed in emails. */
 const httpsUrlSchema = z.url({ protocol: /^https$/, message: 'Use a full https:// address' }).max(2000);
 
 // Blocks
@@ -82,7 +80,7 @@ const sourceInputSchema = z
     message: 'Each source is exactly one device, location or template',
   });
 
-/** Empty sources = every device in the organisation. */
+/** Empty means every device in the organisation. */
 const sourcesSchema = z.array(sourceInputSchema).max(50).default([]);
 
 const metricItemSchema = z
@@ -107,7 +105,7 @@ const headingBlockSchema = z
 const textBlockSchema = z
   .object({
     type: z.literal('text'),
-    /** Rich text from the editor. The server keeps only email-safe tags. */
+    /** Comes from the rich text editor. The server strips any tags that aren't safe in email. */
     html: z.string().max(20_000),
   })
   .strict();
@@ -154,7 +152,7 @@ const tableBlockSchema = z
     type: z.literal('table'),
     title: z.string().trim().max(120).nullable().optional(),
     sources: sourcesSchema,
-    /** One column per metric, one row per device. */
+    /** One column each. Every device gets a row. */
     items: z.array(metricItemSchema).min(1, 'Add a column').max(4),
   })
   .strict();
@@ -163,7 +161,7 @@ const deviceStatusBlockSchema = z
   .object({
     type: z.literal('device_status'),
     title: z.string().trim().max(120).nullable().optional(),
-    /** Lists devices that are offline or never connected under the counts. */
+    /** Also list the devices that are offline or never connected, not just the counts. */
     show_devices: z.boolean().default(true),
     sources: sourcesSchema,
   })
@@ -211,7 +209,7 @@ const recipientSchema = z
   .strict();
 
 const reportFields = {
-  /** Internal name, shown in the reports list. */
+  /** Only shown in the reports list, not in the email. */
   name: nameSchema,
   subject: z.string().trim().min(1, 'Write a subject line').max(200),
   enabled: z.boolean().default(true),
@@ -219,21 +217,19 @@ const reportFields = {
   // Schedule
   frequency: z.enum(reportFrequencies),
   send_time: clockTimeSchema,
-  /** Weekly: 0 = Sunday … 6 = Saturday. */
+  /** For weekly reports. 0 is Sunday. */
   weekdays: z.array(z.number().int().min(0).max(6)).max(7).default([]),
-  /** Monthly: 1–28, so the report runs every month. */
   day_of_month: z.number().int().min(1).max(MAX_DAY_OF_MONTH).nullable().default(null),
   period: z.enum(reportPeriods),
 
-  /** The dashboard the email shows. */
   dashboard_id: idSchema,
-  /** Optional note above the dashboard. */
+  /** A note to show above the dashboard. */
   message: z.string().trim().max(2000).nullable().default(null),
 
   recipients: z.array(recipientSchema).max(MAX_REPORT_RECIPIENTS).default([]),
 };
 
-/** The whole report: saving replaces its schedule and recipients together. */
+/** Saving replaces the schedule and recipients too, so send the whole report. */
 export const reportInputSchema = z
   .object(reportFields)
   .strict()
@@ -250,7 +246,7 @@ export const reportInputSchema = z
     { message: 'Each recipient can only be added once', path: ['recipients'] },
   );
 
-/** A partial edit for callers that must not touch recipients (AI channels). Omitted fields keep their value. */
+/** For AI channels, which aren't allowed to touch recipients. Anything left out keeps its saved value. */
 export const reportPatchSchema = z
   .object({
     name: reportFields.name,
@@ -266,7 +262,7 @@ export const reportPatchSchema = z
   .partial()
   .strict();
 
-/** Saved reports need someone to send to; a preview doesn't. */
+/** You can preview a report without recipients, but not save one. */
 export const saveReportSchema = reportInputSchema.refine(
   (value) => value.recipients.some((recipient) => recipient.kind === 'to'),
   {
@@ -330,7 +326,7 @@ export const reportPreviewSchema = z.object({
   warnings: z.array(z.string()),
 });
 
-// Variables usable in the subject.
+// Can be used in the subject line, like {{period}}
 
 export const reportVariables = [
   { key: 'period', label: 'Reporting period', example: '10 Nov – 16 Nov 2026' },
@@ -340,7 +336,7 @@ export const reportVariables = [
 
 type ReportVariable = (typeof reportVariables)[number]['key'];
 
-/** Replaces {{period}}, {{report_name}} and {{organisation}}; unknown names are left as typed. */
+/** Leaves names it doesn't know as they are, so a typo shows up in the subject instead of vanishing. */
 export function resolveReportText(text: string, values: Record<ReportVariable, string>) {
   return text.replace(/\{\{\s*([a-z_]+)\s*\}\}/g, (match, name: string) =>
     name in values ? values[name as ReportVariable] : match,
@@ -354,7 +350,7 @@ export type ReportPreview = z.infer<typeof reportPreviewSchema>;
 
 // Schedule
 
-/** A five-field cron pattern for the schedule, evaluated in the organisation's timezone. */
+/** Cron pattern for the schedule. Run it in the organisation's timezone, send_time is local. */
 export function reportCronPattern(schedule: {
   frequency: ReportFrequency;
   send_time: string;

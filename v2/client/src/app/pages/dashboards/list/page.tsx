@@ -1,6 +1,5 @@
 import { DashboardSection } from '@/app/pages/dashboards/shared/components/workspace/dashboard-workspace';
 
-/** Organisation-wide dashboards. */
 export function DashboardsListPage() {
   return (
     <DashboardSection

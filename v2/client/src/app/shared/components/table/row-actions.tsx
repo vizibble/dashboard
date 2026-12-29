@@ -29,10 +29,7 @@ type RowAction = ActionItem | ActionGroup | 'separator';
 type RowActionsProps = {
   /** Record name or description, used for accessible aria-labels */
   label: string;
-  /**
-   * Flexible list of actions: ActionItems, ActionGroups, or 'separator'.
-   * False/undefined items can be passed inline and will be automatically filtered out.
-   */
+  /** Actions, groups or 'separator'. false, null and undefined are skipped, so conditions can go inline. */
   actions: (RowAction | false | null | undefined)[];
   /** Optional custom trigger button */
   trigger?: React.ReactNode;
@@ -58,10 +55,7 @@ function withSeparatorKeys(actions: RowAction[]) {
   });
 }
 
-/**
- * Clean, generic dropdown actions menu for lists, tables, and trees.
- * Accepts any arbitrary list of actions without special-case logic.
- */
+/** Dropdown menu of actions for list, table and tree rows. */
 export function RowActions({ label, actions, trigger, align = 'end', className }: RowActionsProps) {
   const pendingAction = useRef<(() => void) | null>(null);
 

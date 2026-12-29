@@ -43,17 +43,8 @@ function clampAlpha(alpha: number): number {
   return Math.min(1, Math.max(0, alpha));
 }
 
-/**
- * Converts a CSS colour into an RGBA string.
- *
- * Canvas resolves CSS colour formats such as:
- * - Hex
- * - RGB / RGBA
- * - HSL / HSLA
- * - CSS colour functions supported by the browser
- *
- * Returns the original value if conversion is unavailable.
- */
+// Goes through a canvas so any colour format the browser knows (hex, hsl, colour functions) works.
+// Returns the input unchanged if the conversion isn't available.
 function toRgba(color: string, alpha?: number): string {
   if (!color) {
     return color;
@@ -93,12 +84,7 @@ function toRgba(color: string, alpha?: number): string {
   }
 }
 
-/**
- * Resolves a CSS custom property from the document root.
- *
- * Values are intentionally read at call time rather than cached,
- * allowing light and dark theme changes to take effect.
- */
+// Read at call time, not cached, so a switch between light and dark takes effect.
 function getThemeToken(name: string): string {
   if (typeof document === 'undefined') {
     return '';
@@ -109,9 +95,6 @@ function getThemeToken(name: string): string {
   return value ? toRgba(value) : '';
 }
 
-/**
- * Reads the current dashboard chart theme.
- */
 export function readChartTheme(): ChartTheme {
   return {
     series: SERIES_TOKENS.map(getThemeToken),
@@ -122,9 +105,6 @@ export function readChartTheme(): ChartTheme {
   };
 }
 
-/**
- * Overrides the alpha channel of a CSS colour.
- */
 function withAlpha(color: string, alpha: number): string {
   return toRgba(color, alpha);
 }

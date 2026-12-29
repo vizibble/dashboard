@@ -3,14 +3,17 @@ import { z } from 'zod';
 import { idSchema, metricKeySchema } from './common';
 import { contextKeySchema, recordedOn } from './context';
 
-/** The lists behind every key that is picked, not typed: operators, items, stop reasons and the organisation's own. */
+/**
+ * Lists people pick from instead of typing: operators, items, stop reasons and any the
+ * organisation adds.
+ */
 
 const filledValue = z.union([z.string().trim().min(1).max(160), z.number().finite()]);
 
 export const saveOptionSchema = z
   .object({
     name: z.string().trim().min(1).max(160),
-    /** What choosing this entry sets on the keys the list fills. */
+    /** Other keys to fill in when this entry is picked, like the target for an item. */
     values: z
       .array(z.object({ key: metricKeySchema, value: filledValue }).strict())
       .max(50)
@@ -31,9 +34,9 @@ export const pickListSchema = z.object({
   key: z.string(),
   label: z.string(),
   recorded_on: z.enum(recordedOn),
-  /** One of the organisation's templates asks for it. */
+  /** At least one of the organisation's templates uses it. */
   in_use: z.boolean(),
-  /** The keys an entry of this list sets. */
+  /** The keys an entry in this list can fill in. */
   fills: z.array(contextKeySchema),
   options: z.array(listOptionSchema),
 });

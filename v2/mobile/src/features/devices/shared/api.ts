@@ -44,7 +44,6 @@ export function fetchDeviceContext(organisationId: string, deviceId: string, sig
   });
 }
 
-/** What the devices measure, with the names and units people gave them. */
 export function fetchMetrics(organisationId: string, deviceIds: string[], signal?: AbortSignal) {
   return apiFetch(buildPath(routes.analytics.metrics, { organisationId }), discoveredMetricSchema.array(), {
     method: 'POST',

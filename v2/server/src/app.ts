@@ -61,12 +61,12 @@ if (env.AI_INTEGRATIONS.enabled) {
   app.use(OAUTH_CORS_PATHS, cors({ origin: true, credentials: false }));
 }
 
-// WhatsApp webhook is called by Meta not a browser, so it sits before the dashboard's CORS rules and before any JSON parsing.
+// Meta calls the WhatsApp webhook, not a browser, so it goes before the dashboard's CORS rules
+// and before any JSON parsing (the signature needs the raw body).
 if (env.AI_INTEGRATIONS.whatsapp.enabled) {
   app.use(whatsappRouter);
 }
 
-// MCP Server (Vera): mounted directly into the main app when AI integrations are enabled
 if (env.AI_INTEGRATIONS.enabled) {
   const { modules } = await import('@/mcp/modules');
 
@@ -79,10 +79,9 @@ if (env.AI_INTEGRATIONS.enabled) {
     client: vizibble,
   };
 
-  // Public MCP endpoint (OAuth bearer tokens) and OAuth protected-resource metadata
   app.use(mcpRouter(mcpDeps));
 
-  // Internal MCP endpoint (for WhatsApp assistant worker)
+  // Internal endpoint, for the WhatsApp assistant worker.
   app.use('/internal', internalMcpRouter(mcpDeps));
 }
 
@@ -107,7 +106,6 @@ if (env.IMAGE_STORAGE_DRIVER === 'local') {
   );
 }
 
-// OAuth authorization server
 if (env.AI_INTEGRATIONS.enabled) {
   app.get(
     '/.well-known/oauth-authorization-server/api/v2/auth',
@@ -124,7 +122,6 @@ if (env.AI_INTEGRATIONS.enabled) {
   });
 }
 
-// Authentication
 app.all(`${API_PREFIX}/auth/*splat`, (req, res) => {
   // req.ip follows the trust proxy setting, so a forged X-Forwarded-For is ignored.
   const clientIp = req.ip ?? '127.0.0.1';
@@ -135,7 +132,6 @@ app.all(`${API_PREFIX}/auth/*splat`, (req, res) => {
   return toNodeHandler(auth)(req, res);
 });
 
-// API v2
 const apiV2Router = express.Router();
 
 apiV2Router.use(express.json({ limit: '256kb' }));

@@ -13,7 +13,6 @@ type CheckboxFieldProps = {
   disabled?: boolean;
 };
 
-/** A checkbox with its label beside it. */
 export function CheckboxField({
   id,
   checked,

@@ -13,7 +13,8 @@ import {
 import { device } from './devices';
 
 /**
- * TimescaleDB hypertable on `timestamp` (see migrations 0016, 0062; TimescaleDB is required). One reading per device,
+ * TimescaleDB hypertable on `timestamp` (see migrations 0016, 0062; TimescaleDB is required).
+ * One reading per device,
  * metric and instant; the natural key doubles as the dominant query index.
  */
 export const telemetry = pgTable(

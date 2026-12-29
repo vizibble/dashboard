@@ -13,10 +13,9 @@ export const loginSchema = z.object({
 
 export type LoginInput = z.infer<typeof loginSchema>;
 
-/** Error code when the account to delete is the only owner of an organisation. */
+/** Sent when you try to delete an account that is the only owner of an organisation. */
 export const SOLE_OWNER = 'SOLE_OWNER';
 
-/** What to tell someone whose account could not be deleted, from the error code the server sent. */
 export function deleteAccountMessage(code: string | undefined) {
   switch (code) {
     case SOLE_OWNER:

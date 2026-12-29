@@ -1,6 +1,6 @@
 import { z } from 'zod';
 
-/** True when the runtime knows this IANA zone (e.g. "Europe/London", "Asia/Kolkata"). */
+/** Takes IANA names like "Asia/Kolkata". Intl throws if it doesn't know the zone. */
 export function isValidTimezone(value: string) {
   try {
     new Intl.DateTimeFormat('en', { timeZone: value });
@@ -18,7 +18,7 @@ export const timezoneSchema = z
   .max(64)
   .refine(isValidTimezone, { message: 'Unknown timezone' });
 
-/** A local wall-clock time, "HH:MM" (24-hour). */
+/** Local time, not UTC. */
 export const clockTimeSchema = z
   .string()
   .regex(/^([01]\d|2[0-3]):[0-5]\d$/, { message: 'Use a 24-hour time like 06:00' });
@@ -32,7 +32,7 @@ function minutesOf(clock: string) {
   return hours * 60 + minutes;
 }
 
-/** A shift as [start, end) minute ranges within one day; a shift over midnight becomes two. */
+/** In minutes from midnight. A night shift is split in two so overlaps are easy to check. */
 function shiftSpans(shift: { start: string; end: string }): [number, number][] {
   const start = minutesOf(shift.start);
 
@@ -46,7 +46,6 @@ function shiftSpans(shift: { start: string; end: string }): [number, number][] {
       ];
 }
 
-/** Hours a shift lasts, including shifts that cross midnight. */
 export function shiftHours(shift: { start: string; end: string }) {
   return shiftSpans(shift).reduce((sum, [from, to]) => sum + (to - from), 0) / 60;
 }
@@ -65,7 +64,7 @@ export const shiftSchema = z
 
 export type Shift = z.infer<typeof shiftSchema>;
 
-/** Names are unique and shifts never overlap, including across midnight. */
+/** Names have to be unique and shifts can't overlap, even past midnight. */
 export const shiftsSchema = z
   .array(shiftSchema)
   .max(MAX_SHIFTS, `At most ${MAX_SHIFTS} shifts`)
@@ -105,29 +104,28 @@ export const shiftsSchema = z
   });
 
 /**
- * Every organisation setting, with its validation. To add a setting: add it here, add a
- * column (or child table) for it, and add a field to the page that edits it. The response,
- * update input and defaults below all derive from this object.
+ * To add a setting, put it here, add a column (or child table) for it, and add a field to the
+ * settings page. The update schema below picks it up on its own, but the default and the
+ * response schema need it too.
  */
 export const organisationSettingsFieldsSchema = z.object({
-  /** Reporting timezone: calendar days, weeks and chart times on every dashboard. */
+  /** Used for days, weeks and chart times on every dashboard. */
   timezone: timezoneSchema,
-  /** When the production day starts; "today", "yesterday" and "this week" follow it. */
+  /** When the production day starts. "Today", "yesterday" and "this week" all go by this. */
   day_start: clockTimeSchema,
-  /** Working shifts, for the "Current shift" and "Previous shift" ranges. */
+  /** Needed for the "Current shift" and "Previous shift" ranges. */
   shifts: shiftsSchema,
 });
 
 export type OrganisationSettingsFields = z.infer<typeof organisationSettingsFieldsSchema>;
 
-/** What an organisation uses before anyone changes a setting. */
 export const DEFAULT_ORGANISATION_SETTINGS: OrganisationSettingsFields = {
   timezone: 'UTC',
   day_start: '00:00',
   shifts: [],
 };
 
-/** PATCH body: any subset of settings, at least one. Omitted settings are left as they are. */
+/** Send only what you want to change. */
 export const updateOrganisationSettingsSchema = organisationSettingsFieldsSchema
   .partial()
   .strict()

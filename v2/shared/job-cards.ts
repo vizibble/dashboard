@@ -4,29 +4,29 @@ import { idSchema, timestampSchema } from './common';
 import { entryValueSchema, entryValuesSchema, templateKeySchema } from './context';
 
 /**
- * A job card: a job on one device from its start to its end. Its values (operator, item, target…)
- * are the device's context during the job; rejects are recorded as dated entries.
+ * One job on one device, from start to end. The operator, item, target and so on aren't stored
+ * separately, they're the device's context while the job runs. Rejects are entries with a time.
  */
 
 export const createJobCardSchema = z
   .object({
     device_id: idSchema,
-    /** Defaults to now. */
+    /** Now, if left out. */
     started_at: timestampSchema.optional(),
     values: entryValuesSchema,
-    /** The paused job this one carries on. */
+    /** The paused job this one picks up from. */
     continues: idSchema.optional(),
   })
   .strict();
 
-/** Changes values, or ends the job (`ended_at`; null reopens it). */
+/** Set `ended_at` to end the job, or null to reopen it. */
 export const updateJobCardSchema = z
   .object({
     ended_at: timestampSchema.nullable().optional(),
-    /** Corrects when the job started. */
+    /** For fixing a wrong start time. */
     started_at: timestampSchema.optional(),
     values: entryValuesSchema.optional(),
-    /** When the values change during the job. Without it they correct what was entered. */
+    /** When the new values start. Leave it out to correct what was entered before. */
     at: timestampSchema.optional(),
     paused: z.boolean().optional(),
     remaining: z.number().nonnegative().finite().nullable().optional(),
@@ -36,11 +36,11 @@ export const updateJobCardSchema = z
 export const createRejectSchema = z
   .object({
     quantity: z.number().positive().finite(),
-    /** The reject keys of the device's template: the reason, the defect… */
+    /** Answers to the template's reject questions: the reason, the defect and so on. */
     values: entryValuesSchema.default([]),
-    /** Who made them, when the job had several operators. */
+    /** Who made them, if more than one operator worked on the job. */
     operator: z.string().trim().max(120).nullable().optional(),
-    /** Defaults to now. */
+    /** Now, if left out. */
     at: timestampSchema.optional(),
   })
   .strict();
@@ -50,8 +50,8 @@ export const createRejectSchema = z
 const valueSchema = z.union([z.string(), z.number(), z.null()]);
 
 /**
- * A job's rejects. People's entries explain the device's count rather than add to it, so the same
- * pieces are never counted twice; more entries than the device counted means it missed some.
+ * People log rejects to explain the device's count, so adding the two would count pieces twice.
+ * If people logged more than the device did, the device missed some and we use their number.
  */
 export const rejectedCount = (device: number, entries: { quantity: number }[]) =>
   Math.max(
@@ -68,7 +68,7 @@ export const jobCardSchema = z.object({
   created_by: z.string().nullable(),
   paused: z.boolean(),
   remaining: z.number().nullable(),
-  /** Entries made by people; see `rejectedCount` for how they meet the device's count. */
+  /** Only what people logged. See rejectedCount for how this fits with the device's count. */
   rejects: z.array(
     z.object({
       id: z.string(),
@@ -79,7 +79,7 @@ export const jobCardSchema = z.object({
       by: z.string().nullable(),
     }),
   ),
-  /** What was set during the job, oldest first; `by` is null when the device sent it. */
+  /** Oldest first. `by` is null if the device sent it. */
   changes: z.array(
     z.object({
       key: z.string(),
@@ -89,7 +89,7 @@ export const jobCardSchema = z.object({
       by: z.string().nullable(),
     }),
   ),
-  /** Every key of the device's template, empty when not filled. */
+  /** Every key on the template, including ones nobody filled in. */
   values: z.array(templateKeySchema.extend({ value: valueSchema })),
 });
 

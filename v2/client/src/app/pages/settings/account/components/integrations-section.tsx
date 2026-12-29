@@ -6,7 +6,6 @@ import { EmptyState } from '@/app/shared/components/states/empty-state';
 import { ErrorPanel } from '@/app/shared/components/states/error-panel';
 import { Skeleton } from '@/app/shared/components/ui/skeleton';
 
-/** The person's own AI assistant and WhatsApp connections. */
 export function IntegrationsSection() {
   const { data, isPending, isError, refetch } = useIntegrations();
 

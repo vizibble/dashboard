@@ -28,7 +28,6 @@ export function emptyDraft(): ReportDraft {
   };
 }
 
-/** Editable draft of a saved report. */
 export function draftFromReport(report: ReportDetail): ReportDraft {
   return {
     name: report.name,
@@ -84,7 +83,6 @@ export function previewInput(draft: ReportDraft): ReportInput {
 /** The builder's sections, in tab order. Every field belongs to exactly one. */
 export const BUILDER_SECTIONS = ['setup', 'recipients', 'schedule'] as const;
 
-/** A section of the report builder. */
 export type BuilderSection = (typeof BUILDER_SECTIONS)[number];
 
 const SECTION_OF_FIELD: Record<string, BuilderSection> = {

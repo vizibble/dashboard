@@ -2,7 +2,7 @@ import type { DeviceState } from './activity';
 import type { DeviceStatus, MetricInfo } from './analytics';
 import type { TimeRange, Widget, WidgetThreshold } from './dashboards';
 
-/** Wording and value formatting shared by the web and mobile apps. */
+/** Labels and formatting used by both the web and mobile apps. */
 
 export const TIME_RANGE_LABELS: Record<TimeRange, string> = {
   '1h': 'Last hour',
@@ -19,7 +19,6 @@ export const TIME_RANGE_LABELS: Record<TimeRange, string> = {
   custom: 'Custom date range',
 };
 
-/** Status label and indicator tone for a device's connection. */
 export function connectivity(status: DeviceStatus['status'] | undefined) {
   if (status === 'online') {
     return { tone: 'green', label: 'Online' } as const;
@@ -33,7 +32,7 @@ export function connectivity(status: DeviceStatus['status'] | undefined) {
 
 type Presentation = Pick<Widget, 'decimals' | 'show_unit' | 'true_label' | 'false_label' | 'aggregation'>;
 
-/** Formats a reading for display. Missing values render as an em dash, never as 0. */
+/** A missing value shows as a dash, not 0. Zero is a real reading. */
 export function formatValue(
   value: number | string | boolean | null | undefined,
   metric: MetricInfo | null,
@@ -64,7 +63,7 @@ export function formatValue(
   return symbol ? `${text} ${symbol}` : text;
 }
 
-/** The number and its unit apart, so the unit can be set smaller beside a large value. */
+/** Splits off the unit so it can be shown smaller next to a big number. */
 export function formatValueParts(
   value: number | string | boolean | null | undefined,
   metric: MetricInfo | null,
@@ -77,7 +76,7 @@ export function formatValueParts(
   return { text, unit: full === text ? null : full.slice(text.length).trim() };
 }
 
-/** Threshold reached by a value: the highest band it is at or above. */
+/** The highest threshold the value has reached. */
 export function activeThreshold(value: number | null, thresholds: WidgetThreshold[]) {
   if (value === null) {
     return null;
@@ -92,7 +91,7 @@ export function thresholdColor(value: number | null, thresholds: WidgetThreshold
   return activeThreshold(value, thresholds)?.color ?? null;
 }
 
-/** "6h 05m", "14m". */
+/** "6h 05m", or "14m" when it's under an hour. */
 export function formatDuration(seconds: number) {
   const minutes = Math.round(seconds / 60);
 
@@ -103,7 +102,7 @@ export function formatDuration(seconds: number) {
 
 export const formatPercent = (value: number | null) => (value === null ? '—' : `${Math.round(value * 100)}%`);
 
-/** "1,240 pcs"; whole numbers unless the quantity really has a fraction. */
+/** "1,240 pcs". Only shows a decimal if there is one. */
 export function formatQty(value: number | null, unit?: string | null) {
   if (value === null) {
     return '—';

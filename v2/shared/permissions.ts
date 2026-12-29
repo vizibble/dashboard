@@ -2,21 +2,19 @@ import { createAccessControl } from 'better-auth/plugins/access';
 import { adminAc, defaultStatements, memberAc, ownerAc } from 'better-auth/plugins/organization/access';
 
 /**
- * The single permission model for Vizibble, shared by the Better Auth server plugin,
- * the Better Auth client plugin, the API guards and the UI.
+ * The API, the UI and both Better Auth plugins all use these permissions.
  *
- * `organization`, `member`, `invitation`, `team` and `ac` are Better Auth's own
- * resources: its organisation endpoints (invite, update role, remove member, delete
- * organisation…) check exactly these names, so they are reused unchanged.
- *   - invite a member  → invitation: create
- *   - remove a member  → member: delete
- *   - change a role    → member: update
- * Reading the organisation and its member list only requires membership.
+ * `organization`, `member`, `invitation`, `team` and `ac` belong to Better Auth. Its own endpoints
+ * check those exact names, so don't rename them. Some aren't obvious:
+ *   inviting someone needs invitation: create
+ *   removing someone needs member: delete
+ *   changing a role needs member: update
+ * Any member can see the organisation and who's in it.
  */
 export const statements = {
   ...defaultStatements,
   settings: ['read', 'update'],
-  // Time zone, day start and shifts.
+  // Timezone, day start and shifts
   production: ['read', 'update'],
   location: ['read', 'create', 'update', 'delete'],
   device: ['read', 'create', 'update', 'delete'],
@@ -25,24 +23,22 @@ export const statements = {
   dashboard: ['read', 'create', 'update', 'delete'],
   report: ['read', 'create', 'update', 'delete'],
   alert: ['read', 'create', 'update', 'delete'],
-  // Device context (operator, grade…) and recorded stops.
+  // Operator, grade and so on, plus recorded stops
   context: ['read', 'update', 'delete'],
-  // The operator, item, stop reason and other pick lists.
+  // Pick lists: operators, items, stop reasons
   list: ['update'],
 } as const;
 
 export const ac = createAccessControl(statements);
 
 /**
- * Roles are sized for a small manufacturing unit (MSME), where one or two people run
- * the plant and a few more watch it:
- *   owner    – proprietor / director. Everything, including deleting the organisation.
- *   admin    – shown as "Manager": plant manager. Runs the team and settings alongside the owner.
- *   engineer   – technician or maintenance engineer. Sets up devices, sensors and dashboards.
- *   supervisor – shift or line supervisor. Records jobs and stops and keeps the pick lists.
- *   member     – shown as "Viewer": quality, accounts and others. Only looks.
- *                It is Better Auth's default role (the schema default for member.role), so
- *                anyone added without an explicit role can't change anything.
+ * Made for small factories, where one or two people run the plant and a few others keep an eye on it.
+ *   owner: the proprietor or director. Can do everything, including delete the organisation.
+ *   admin: the plant manager, shown as "Manager". Runs the team and settings with the owner.
+ *   engineer: a technician. Sets up devices, sensors and dashboards.
+ *   supervisor: runs a shift or line. Records jobs and stops, and looks after the pick lists.
+ *   member: quality, accounts and so on, shown as "Viewer". Can only look.
+ * Better Auth falls back to `member`, so someone added without a role can't change anything.
  */
 
 const readOnly = {
@@ -111,7 +107,7 @@ export type Permissions = {
   [R in keyof Statements]?: Statements[R][number][];
 };
 
-/** Roles that can be chosen when inviting or changing a member, highest first. */
+/** Highest first, for the role picker. */
 export const assignableRoles = [
   'owner',
   'admin',
@@ -139,9 +135,8 @@ export const roleDescriptions: Record<AssignableRole, string> = {
 };
 
 /**
- * Synchronous check against the static role definitions. Better Auth stores
- * multiple roles as a comma-separated string; any matching role grants access.
- * Server code uses this only after membership has been re-read from the database.
+ * Better Auth stores several roles as "admin,member", and any one of them is enough.
+ * This trusts the role you pass in, so on the server read the membership from the database first.
  */
 export function roleHasPermission(role: string | null | undefined, permissions: Permissions): boolean {
   if (!role) {

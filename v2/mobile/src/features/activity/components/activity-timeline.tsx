@@ -12,7 +12,6 @@ export const STATE_COLORS: Record<DeviceState, string> = {
 
 const STATES = ['running', 'idle', 'off'] as const;
 
-/** Running, idle and off as one bar, with the time spent in each. */
 export function ActivityTimeline({ activity }: { activity: Activity }) {
   return (
     <View className="gap-2">

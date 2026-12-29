@@ -5,7 +5,6 @@ import { useDisconnectAiClient } from '@/app/pages/settings/account/hooks/use-in
 import { toast } from '@/app/shared/hooks/use-toast';
 import { getErrorMessage } from '@/app/shared/utils/api/error-message';
 
-/** Disconnects an app after confirmation. */
 export function useAiClients() {
   const [pending, setPending] = useState<AiClientConnection | null>(null);
 

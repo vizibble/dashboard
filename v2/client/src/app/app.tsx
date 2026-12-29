@@ -30,7 +30,6 @@ import { RouteFallback } from '@/app/shared/components/states/route-fallback';
 import { Toaster } from '@/app/shared/components/ui/toaster';
 
 /** Signed-in pages load on demand, so the first screen only downloads what it shows. */
-// Dashboards
 const DashboardsListPage = lazy(() =>
   import('@/app/pages/dashboards/list/page').then((m) => ({ default: m.DashboardsListPage })),
 );
@@ -39,7 +38,6 @@ const SharedDashboardPage = lazy(() =>
   import('@/app/pages/dashboards/public/page').then((m) => ({ default: m.SharedDashboardPage })),
 );
 
-// Devices, locations
 const DevicesListPage = lazy(() =>
   import('@/app/pages/devices/list/page').then((m) => ({ default: m.DevicesListPage })),
 );
@@ -56,7 +54,6 @@ const LocationDetailPage = lazy(() =>
   import('@/app/pages/locations/detail/page').then((m) => ({ default: m.LocationDetailPage })),
 );
 
-// Templates
 const TemplatesListPage = lazy(() =>
   import('@/app/pages/templates/list/page').then((m) => ({ default: m.TemplatesListPage })),
 );
@@ -73,7 +70,6 @@ const JobCardsPage = lazy(() =>
   import('@/app/pages/job-cards/page').then((m) => ({ default: m.JobCardsPage })),
 );
 
-// Reports, alerts
 const ReportsListPage = lazy(() =>
   import('@/app/pages/reports/list/page').then((m) => ({ default: m.ReportsListPage })),
 );
@@ -90,7 +86,6 @@ const AlertBuilderPage = lazy(() =>
   import('@/app/pages/alerts/builder/page').then((m) => ({ default: m.AlertBuilderPage })),
 );
 
-// Settings
 const SettingsLayout = lazy(() =>
   import('@/app/pages/settings/layout').then((m) => ({ default: m.SettingsLayout })),
 );
@@ -145,7 +140,6 @@ export function App() {
                   <Route element={<Layout />}>
                     <Route index element={<Navigate to="/dashboard" replace />} />
 
-                    {/* Dashboards */}
                     <Route
                       path="dashboard"
                       element={<RequirePermission permissions={{ dashboard: ['read'] }} />}
@@ -153,7 +147,6 @@ export function App() {
                       <Route index element={<DashboardsListPage />} />
                     </Route>
 
-                    {/* Devices, locations */}
                     <Route path="devices" element={<RequirePermission permissions={{ device: ['read'] }} />}>
                       <Route index element={<DevicesListPage />} />
                       <Route path=":deviceId" element={<DeviceDetailPage />} />
@@ -167,7 +160,6 @@ export function App() {
                       <Route path=":locationId" element={<LocationDetailPage />} />
                     </Route>
 
-                    {/* Templates */}
                     <Route
                       path="templates"
                       element={<RequirePermission permissions={{ template: ['read'] }} />}
@@ -185,7 +177,6 @@ export function App() {
                       <Route path="production-setup" element={<Navigate to="/shifts-and-lists" replace />} />
                     </Route>
 
-                    {/* Reports, alerts */}
                     <Route path="reports" element={<RequirePermission permissions={{ report: ['read'] }} />}>
                       <Route index element={<ReportsListPage />} />
                       <Route path="new" element={<ReportBuilderPage />} />
@@ -198,7 +189,6 @@ export function App() {
                       <Route path=":alertId" element={<AlertBuilderPage />} />
                     </Route>
 
-                    {/* Settings */}
                     <Route path="settings" element={<SettingsLayout />}>
                       <Route index element={<Navigate to="account" replace />} />
                       <Route path="account" element={<AccountPage />} />

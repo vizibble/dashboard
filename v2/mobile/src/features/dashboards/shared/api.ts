@@ -9,7 +9,6 @@ import { buildPath, routes } from '@vizibble/shared/routes';
 import { apiFetch } from '@/shared/lib/api';
 import { withCache } from '@/shared/lib/offline-cache';
 
-/** The organisation's dashboards, or those made for one device. */
 export function fetchDashboards(organisationId: string, deviceId?: string, signal?: AbortSignal) {
   const schema = dashboardSchema.array();
 

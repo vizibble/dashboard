@@ -87,7 +87,6 @@ export function filterMembers<T extends SearchableMember>(members: T[], search: 
   );
 }
 
-/** Number of members who are owners. */
 export function countOwners(members: { role: string }[]): number {
   return members.filter((member) => hasRole(member.role, OWNER)).length;
 }

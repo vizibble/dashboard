@@ -26,7 +26,7 @@ export type UpdateDeviceInput = z.infer<typeof updateDeviceSchema>;
 
 // Responses
 
-/** The last value of one input the hardware sent; `problem` says why it was not saved. */
+/** The last thing the hardware sent for one input. If we didn't save it, `problem` says why. */
 export const deviceInputSchema = z.object({
   name: z.string(),
   value_numeric: z.number().nullable(),
@@ -45,10 +45,9 @@ export const deviceSchema = z.object({
   last_seen_at: z.coerce.date().nullable(),
 });
 
-/** Returned once, on create and key rotation. The server only stores a hash. */
+/** The key is only shown when it's created or rotated. We just keep a hash, so it can't be shown again. */
 export const deviceWithKeySchema = deviceSchema.extend({ device_key: z.string() });
 
-/** One device with the last value of each of its inputs. */
 export const deviceDetailSchema = deviceSchema.extend({ inputs: deviceInputSchema.array() });
 
 export type Device = z.infer<typeof deviceSchema>;

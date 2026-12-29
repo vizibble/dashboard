@@ -30,7 +30,7 @@ const CHART_TYPES: ReadonlySet<WidgetType> = new Set(['line', 'bar']);
 /** Rows shown in a widget that lists devices. */
 const ROW_LIMIT = 8;
 
-/** Whether picking a period changes the widget: live values and widgets with their own period stay the same. */
+/** Live values and widgets with their own period ignore the picked period. */
 const followsRange = (widget: Widget) =>
   widget.time_range === null && (isRuleType(widget.type) || widget.aggregation !== 'latest');
 

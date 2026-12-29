@@ -1,4 +1,4 @@
-// The policies live on the website (one copy, on the domain they cover).
+// The policies are on the website, so there's only one copy to keep up to date.
 const SITE = 'https://vizibble.in';
 
 export const LEGAL_URLS = {

@@ -4,8 +4,6 @@ import nodemailer from 'nodemailer';
 import { env } from '@/lib/config/env';
 import { enqueueEmail } from '@/queues/email.queue';
 
-// Templates
-
 export type EmailJob =
   | { type: 'verify-email'; to: string; name: string; url: string }
   | { type: 'reset-password'; to: string; name: string; url: string }
@@ -409,8 +407,6 @@ function renderEmail(job: TemplateEmailJob): RenderedEmail {
   }
 }
 
-// Delivery
-
 // SMTP transport (any transactional provider's SMTP relay)
 const transporter = nodemailer.createTransport({
   host: env.SMTP_HOST,
@@ -422,7 +418,6 @@ const transporter = nodemailer.createTransport({
   },
 });
 
-// Delivery (email worker only)
 /** A fully rendered email (reports, alerts) with optional inline images. */
 export type ComposedMessage = {
   /** Display name on the From line; the sending address stays SMTP_FROM's. */
@@ -477,12 +472,10 @@ export async function deliverEmail(job: TemplateEmailJob): Promise<void> {
   });
 }
 
-// Frontend links
 function frontendUrl(path: string): string {
   return new URL(path, env.FRONTEND_URL).toString();
 }
 
-// Better Auth callbacks
 type AuthUser = { email: string; name: string };
 
 export async function sendVerificationEmail({ user, url }: { user: AuthUser; url: string }): Promise<void> {

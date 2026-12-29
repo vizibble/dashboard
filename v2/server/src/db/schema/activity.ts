@@ -18,7 +18,7 @@ export const deviceStop = pgTable(
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
   },
   (table) => [
-    // Overlap per device is blocked by the device_stops_device_no_overlap exclusion constraint (migration 0057).
+    // The device_stops_device_no_overlap exclusion constraint (migration 0057) blocks overlaps per device.
     foreignKey({
       name: 'device_stops_device_same_organization_fk',
       columns: [table.organizationId, table.deviceId],

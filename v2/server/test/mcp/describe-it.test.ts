@@ -5,8 +5,6 @@ import { packRows } from '@/mcp/modules/dashboards/widgets';
 
 import { ids, NOW, plant } from '../eval/plant';
 
-/** Dashboards, email reports and alerts made, changed and removed from a description. */
-
 const tools = new Map(modules.flatMap((m) => m.tools).map((t) => [t.name, t]));
 
 let site = plant();

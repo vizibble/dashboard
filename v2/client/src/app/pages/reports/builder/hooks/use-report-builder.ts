@@ -180,5 +180,4 @@ export function useReportBuilder(initialDraft: ReportDraft, reportId: string | u
   };
 }
 
-/** The report builder screen state: the draft plus the save and test actions. */
 export type ReportBuilder = ReturnType<typeof useReportBuilder>;

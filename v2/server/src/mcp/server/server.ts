@@ -101,7 +101,8 @@ export function createServerFactory({ tools, client }: McpDeps) {
           title: tool.title,
           description: tool.description,
           inputSchema: tool.input,
-          // MCP clients ask the user before calling tools that aren't read-only (directory listings require these hints).
+          // MCP clients ask the user before calling tools that aren't read-only.
+          // Directory listings require these hints.
           annotations: {
             readOnlyHint: !isWrite,
             destructiveHint: isWrite && tool.name.startsWith('delete'),

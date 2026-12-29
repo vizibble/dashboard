@@ -216,5 +216,4 @@ export function useAlertBuilder(initialDraft: AlertDraft, alertId: string | unde
   };
 }
 
-/** The alert builder screen state: the draft plus the save and test actions. */
 export type AlertBuilder = ReturnType<typeof useAlertBuilder>;

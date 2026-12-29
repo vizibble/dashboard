@@ -3,7 +3,6 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 import { createWhatsappLinkCode, disconnectAiClient, unlinkWhatsapp } from '@/app/pages/settings/account/api';
 import { integrationQueries } from '@/app/pages/settings/account/queries';
 
-/** Creates a WhatsApp link code for the organisation. */
 export function useCreateWhatsappLinkCode() {
   return useMutation({ mutationFn: (organisationId: string) => createWhatsappLinkCode(organisationId) });
 }

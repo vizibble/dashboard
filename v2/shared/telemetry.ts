@@ -5,9 +5,9 @@ import { idSchema, metricKeySchema, numericMetricValueSchema, timestampSchema } 
 const MAX_VALUES = 500;
 
 /**
- * What a device sends: one entry per moment, with every value it has for that moment by key. The device's
- * template says which keys are readings and which are context (operator, grade…), and their types.
- * Context is sent only when it changes; null clears it.
+ * One entry per moment, with everything the device has for it. The device doesn't say what's a
+ * reading and what's context (operator, grade...), the template decides that.
+ * Context only needs sending when it changes, and null clears it.
  */
 export const ingestTelemetrySchema = z
   .array(
@@ -59,9 +59,12 @@ export const telemetryReadingSchema = z.object({
 
 export const ingestTelemetryResultSchema = z.object({
   accepted: z.number().int(),
-  /** Readings not stored: the template has no such key, or the value is empty or of the wrong type. */
+  /**
+   * Readings we didn't store. Either the key isn't on the template, or the value was empty or the
+   * wrong type.
+   */
   skipped: z.number().int(),
-  /** Context keys not stored: a value of the wrong type. */
+  /** Context keys we didn't store because the value was the wrong type. */
   skipped_context: z.array(z.string()),
 });
 

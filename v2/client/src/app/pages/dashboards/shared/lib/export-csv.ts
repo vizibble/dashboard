@@ -15,8 +15,7 @@ function sanitiseCell(cell: CsvCell): string {
 
   const value = String(cell);
 
-  // Prevent spreadsheet formula execution from untrusted text.
-  // Keep actual numeric values unchanged.
+  // A leading = + - @ would run as a formula in a spreadsheet. Real numbers are left alone.
   const safeValue = typeof cell === 'string' && FORMULA_PREFIX.test(value) ? `'${value}` : value;
 
   return /[",\r\n]/.test(safeValue) ? `"${safeValue.replaceAll('"', '""')}"` : safeValue;
@@ -43,16 +42,9 @@ function getValueHeader(result: AnalyticsResult): string {
 }
 
 /**
- * Exports analytics data as CSV.
- *
- * Time-series results:
- * Timestamp, Device, Value
- *
- * Summary results:
- * Device, Value, Reading time, Previous period and Latitude, Longitude (when available)
- *
- * Timestamps are exported in UTC using ISO 8601.
- * Missing readings remain empty rather than being converted to zero.
+ * Time series rows are Timestamp, Device, Value. Summary rows are Device, Value, Reading time, Previous
+ * period, plus Latitude and Longitude when known. Timestamps are UTC ISO 8601 and a missing reading stays
+ * empty, never 0.
  */
 export function resultToCsv(result: AnalyticsResult): string {
   const valueHeader = getValueHeader(result);
@@ -94,10 +86,7 @@ export function resultToCsv(result: AnalyticsResult): string {
   return rows.join('\r\n');
 }
 
-/**
- * Triggers a browser CSV download.
- * Uses a UTF-8 BOM for better Excel compatibility.
- */
+/** Saves the CSV from the browser. The UTF-8 BOM makes Excel read it as UTF-8. */
 export function downloadCsv(filename: string, csv: string): void {
   if (
     typeof document === 'undefined' ||
@@ -123,13 +112,10 @@ export function downloadCsv(filename: string, csv: string): void {
   link.click();
   link.remove();
 
-  // Allow the browser to begin consuming the Blob before revoking its URL.
+  // Revoke later, so the browser has started reading the blob first.
   window.setTimeout(() => URL.revokeObjectURL(url), 1_000);
 }
 
-/**
- * Creates a filesystem-friendly CSV filename.
- */
 export function csvFilename(title: string): string {
   const slug = title
     .normalize('NFKD')

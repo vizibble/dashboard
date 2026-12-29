@@ -43,7 +43,6 @@ export function BackButton() {
   );
 }
 
-/** Pressable pill showing the current organisation. */
 export function OrganisationPill({ name, onPress }: { name: string; onPress?: () => void }) {
   return (
     <Pressable

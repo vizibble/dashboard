@@ -19,7 +19,10 @@ export const EVERYDAY_TOOLS: ReadonlySet<string> = new Set([
 
 const MAX_MATCHES = 5;
 
-/** The input schema without what only the server needs: long patterns repeated by `format`, and defaults of integers. */
+/**
+ * The input schema without what only the server needs: long patterns repeated by `format`, and
+ * defaults of integers.
+ */
 function slimSchema(tool: Tool) {
   const schema = JSON.parse(
     JSON.stringify(

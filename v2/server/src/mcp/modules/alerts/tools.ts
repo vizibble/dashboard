@@ -19,8 +19,8 @@ import {
 import { assistTools } from './assist';
 
 /**
- * Alerts: a parameter crossing a limit or a job detail changing, checked on every new reading or once per finished
- * hour, day or week. Alerts created or edited here notify only the
+ * Alerts: a parameter crossing a limit or a job detail changing, checked on every new reading or
+ * once per finished hour, day or week. Alerts created or edited here notify only the
  * person asking: the main server enforces that and keeps saved recipients on edit, so a model
  * steered by hostile text cannot point an alert at another inbox.
  */

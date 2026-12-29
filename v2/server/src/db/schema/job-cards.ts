@@ -56,7 +56,7 @@ export const jobCard = pgTable(
   ],
 );
 
-/** Pieces rejected on a job, one row each time someone records some. The reason is one of its `entry_values`. */
+/** Pieces rejected on a job, one row each time someone records some. The reason is an `entry_values` row. */
 export const jobReject = pgTable(
   'job_rejects',
   {

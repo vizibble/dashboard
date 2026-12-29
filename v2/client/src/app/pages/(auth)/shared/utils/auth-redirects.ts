@@ -1,7 +1,4 @@
-/**
- * Accept only same-app relative paths.
- * Prevents open redirects through untrusted callback parameters.
- */
+/** Only same-app relative paths pass, so a callback parameter can't cause an open redirect. */
 export function getSafeReturnPath(value: string | null | undefined, fallback = '/dashboard'): string {
   const isSafePath = (path: string): boolean => {
     if (!path.startsWith('/') || path.startsWith('//') || path.includes('\\')) {
@@ -28,9 +25,7 @@ export function getSafeReturnPath(value: string | null | undefined, fallback = '
   return isSafePath(fallback) ? fallback : '/dashboard';
 }
 
-/**
- * Frontend callback after Better Auth verifies the email.
- */
+/** Where Better Auth sends the person after verifying their email. */
 export function getVerificationCallbackUrl(next: string): string {
   const safeNext = getSafeReturnPath(next);
 
@@ -41,10 +36,7 @@ export function getVerificationCallbackUrl(next: string): string {
   return url.toString();
 }
 
-/**
- * Frontend destination for Better Auth password reset emails.
- * Better Auth appends the reset token to this URL.
- */
+/** Page the password reset email links to. Better Auth appends the token. */
 export function getResetPasswordRedirectUrl(): string {
   return new URL('/reset-password', window.location.origin).toString();
 }
@@ -63,9 +55,6 @@ type AuthFlowParams = {
   authQuery: string;
 };
 
-/**
- * Reads the invitation / returnTo params shared by login and signup.
- */
 export function getAuthFlowParams(searchParams: URLSearchParams, fallback: string): AuthFlowParams {
   const invitationId = searchParams.get('invitationId');
 

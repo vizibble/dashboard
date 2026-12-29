@@ -7,8 +7,8 @@ import { ApiError } from '@/lib/core/http';
 /**
  * Turns a dashboard time range into absolute UTC instants for one organisation.
  * Calendar ranges ("today", "this week") start at the production-day start and are computed
- * in PostgreSQL on local wall-clock time
- * and converted back with AT TIME ZONE, so DST days are 23 or 25 hours long as they should be.
+ * in PostgreSQL on local wall-clock time and converted back with AT TIME ZONE, so DST days are
+ * 23 or 25 hours long as they should be.
  * Ranges are half-open: [from, to).
  */
 

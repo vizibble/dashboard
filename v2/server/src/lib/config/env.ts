@@ -163,7 +163,6 @@ function getAiIntegrations() {
   };
 }
 
-// Application configuration
 export const env = {
   NODE_ENV: getNodeEnvironment(),
   isProduction: getEnv('NODE_ENV') === 'production',
@@ -172,22 +171,17 @@ export const env = {
 
   PORT: getPort('PORT'),
 
-  // Client
   FRONTEND_URL: getEnv('FRONTEND_URL'),
 
-  // Database
   DATABASE_URL: getEnv('DATABASE_URL'),
 
-  // Authentication
   BETTER_AUTH_URL: getEnv('BETTER_AUTH_URL'),
   BETTER_AUTH_SECRET: getEnv('BETTER_AUTH_SECRET'),
   GOOGLE_CLIENT_ID: getOptional('GOOGLE_CLIENT_ID'),
   GOOGLE_CLIENT_SECRET: getOptional('GOOGLE_CLIENT_SECRET'),
 
-  // Redis
   REDIS_URL: getEnv('REDIS_URL'),
 
-  // Email
   SMTP_HOST: getEnv('SMTP_HOST'),
   SMTP_PORT: getPort('SMTP_PORT'),
   SMTP_SECURE: getBoolean('SMTP_SECURE'),
@@ -202,6 +196,5 @@ export const env = {
   R2_BUCKET_NAME: getOptional('R2_BUCKET_NAME'),
   R2_PUBLIC_URL: getOptional('R2_PUBLIC_URL'),
 
-  // AI integrations (Vera)
   AI_INTEGRATIONS: getAiIntegrations(),
 } as const;
