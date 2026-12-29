@@ -3,10 +3,15 @@ name: v2 - Check and deploy
 on:
   push:
     branches: [main]
-    paths: ["v2/**", ".github/workflows/ci-cd.yml"]
+    paths: ['v2/**', '!v2/mobile/**', '.github/workflows/ci-cd.yml']
   pull_request:
     branches: [main]
-    paths: ["v2/**", ".github/workflows/ci-cd.yml"]
+    paths: ['v2/**', '!v2/mobile/**', '.github/workflows/ci-cd.yml']
+  workflow_dispatch:
+    inputs:
+      version:
+        description: Full commit SHA of an earlier deploy to go back to. Empty deploys the latest main.
+        required: false
 
 permissions:
   contents: read
@@ -16,51 +21,142 @@ concurrency:
   # Never cancel a deploy halfway through.
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
 
+env:
+  PUBLIC_URL: https://app.vizibble.in
+  VERSION: ${{ inputs.version || github.sha }}
+
 jobs:
-  test-and-lint:
-    name: Lint & Typecheck
+  check:
+    name: Check ${{ matrix.package }}
+    if: ${{ !inputs.version }}
     runs-on: ubuntu-latest
+    timeout-minutes: 10
+    strategy:
+      fail-fast: false
+      matrix:
+        package: [server, client, shared, infra]
     defaults:
       run:
         working-directory: v2
-
     steps:
-      - name: Checkout code
-        uses: actions/checkout@v4
-
-      - name: Setup Bun
-        uses: oven-sh/setup-bun@v2
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
         with:
           bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - run: bun run --cwd ${{ matrix.package }} check
 
-      - name: Install root dependencies
-        run: bun install --frozen-lockfile
+  test:
+    name: Tests and migrations
+    if: ${{ !inputs.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 10
+    services:
+      # Same version as infra/docker/postgres.Dockerfile
+      postgres:
+        image: timescale/timescaledb:2.32.3-pg17
+        env:
+          POSTGRES_PASSWORD: test
+        ports: ['5432:5432']
+        options: >-
+          --health-cmd "pg_isready -U postgres"
+          --health-interval 5s
+          --health-timeout 3s
+          --health-retries 12
+    env:
+      # Throwaway values: tests need them set, nothing real is reached.
+      DATABASE_URL: postgres://postgres:test@localhost:5432/postgres
+      REDIS_URL: redis://localhost:6379
+      FRONTEND_URL: http://localhost:5173
+      BETTER_AUTH_URL: http://localhost:3000
+      BETTER_AUTH_SECRET: only-for-tests-only-for-tests-only-for-tests
+      AI_INTEGRATIONS_ENABLED: 'true'
+      VERA_SERVICE_TOKEN: only-for-tests-only-for-tests-only-for-tests
+      VERA_MCP_URL: http://localhost:3000/mcp
+      VERA_INTERNAL_URL: http://localhost:3000/internal
+    defaults:
+      run:
+        working-directory: v2/server
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: oven-sh/setup-bun@0c5077e51419868618aeaa5fe8019c62421857d6 # v2.2.0
+        with:
+          bun-version: 1.4.2
+      - run: bun install --frozen-lockfile
+      - name: Run every migration on an empty database
+        run: bun run db:migrate
+      - run: bun run test
 
-      - name: Verify Server (Lint, Format & TypeScript)
-        run: bun run --cwd server check
-
-      - name: Verify Client (Lint, Format & TypeScript)
-        run: bun run --cwd client check
+  image:
+    name: Build ${{ matrix.image }} image
+    if: ${{ !inputs.version }}
+    runs-on: ubuntu-latest
+    timeout-minutes: 15
+    permissions:
+      contents: read
+      packages: write
+    strategy:
+      matrix:
+        image: [server, web]
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: docker/setup-buildx-action@f87e5991a6d7451dcb8d9637bfbc97413f497069 # v4.4.1
+      - uses: docker/login-action@8aa5831fb8d48d8f76594c7ddde61ae58019f550 # v4.8.0
+        if: github.event_name != 'pull_request'
+        with:
+          registry: ghcr.io
+          username: ${{ github.actor }}
+          password: ${{ secrets.GITHUB_TOKEN }}
+      - uses: docker/build-push-action@c3c9e263c25d99ce0380d002d59b67737d91b0dc # v7.4.0
+        with:
+          context: v2
+          file: v2/infra/docker/${{ matrix.image }}.Dockerfile
+          # A pull request only proves that the image builds.
+          push: ${{ github.event_name != 'pull_request' }}
+          tags: ghcr.io/vizibble/dashboard-${{ matrix.image }}:${{ github.sha }}
+          labels: org.opencontainers.image.source=https://github.com/${{ github.repository }}
+          build-args: ${{ matrix.image == 'web' && format('BUN_PUBLIC_API_URL={0}', env.PUBLIC_URL) || '' }}
+          cache-from: type=gha,scope=${{ matrix.image }}
+          cache-to: type=gha,scope=${{ matrix.image }},mode=max
 
   deploy:
-    name: Deploy to Production (Lightsail)
+    name: Deploy to production
+    needs: [check, test, image]
+    # Going back to an earlier version skips the jobs above, which must not skip this one.
+    if: ${{ !cancelled() && !failure() && github.ref == 'refs/heads/main' && github.event_name != 'pull_request' }}
     runs-on: ubuntu-latest
-    needs: test-and-lint
-    if: github.ref == 'refs/heads/main' && github.event_name != 'pull_request'
-
+    timeout-minutes: 20
+    permissions:
+      contents: read
+      packages: read
+    environment:
+      name: production
+      url: https://app.vizibble.in
     steps:
-      - name: Deploy via SSH
-        uses: appleboy/ssh-action@v1.2.0
-        with:
-          host: ${{ secrets.LIGHTSAIL_HOST }}
-          username: ubuntu
-          key: ${{ secrets.LIGHTSAIL_SSH_KEY }}
-          command_timeout: 30m
-          script: |
-            set -e
-            cd /opt/vizibble
-            git pull --ff-only origin main
-            cd v2/infra
-            sudo docker compose up -d --build --remove-orphans --wait web api worker
-            sudo docker image prune -f
-            sudo docker builder prune -f --max-used-space 2GB
+      - name: Deploy
+        env:
+          HOST: ${{ secrets.LIGHTSAIL_HOST }}
+          SSH_KEY: ${{ secrets.LIGHTSAIL_SSH_KEY }}
+          GHCR_TOKEN: ${{ secrets.GITHUB_TOKEN }}
+          # The server's public host key, so the runner only talks to the real server.
+          HOST_KEY: ssh-ed25519 AAAAC3NzaC1lZDI1NTE5AAAAIFZRqJTxseqLUPWN4Va4yaOgYjAlw0XEdiFu5r0dkQp2
+        run: |
+          [[ "$VERSION" =~ ^[0-9a-f]{40}$ ]] || { echo "::error::The version must be a full commit SHA."; exit 1; }
+          install -m 700 -d ~/.ssh
+          (umask 077 && printf '%s\n' "$SSH_KEY" > ~/.ssh/deploy)
+          echo "production $HOST_KEY" > ~/.ssh/known_hosts
+          printf '%s' "$GHCR_TOKEN" | ssh -i ~/.ssh/deploy -o HostKeyAlias=production -o StrictHostKeyChecking=yes \
+            -o HostKeyAlgorithms=ssh-ed25519 -o ConnectTimeout=20 -o ConnectionAttempts=3 -o ServerAliveInterval=30 "ubuntu@$HOST" "
+              set -e
+              cd /opt/vizibble
+              previous=\$(git rev-parse HEAD)
+              git fetch --quiet origin main < /dev/null
+              git checkout --quiet --detach $VERSION
+              bash v2/infra/deploy.sh $VERSION \$previous
+            "
+      - name: Check the public site
+        run: |
+          for path in / /api/v2/auth/ok; do
+            curl --fail --silent --show-error --output /dev/null --retry 6 --retry-delay 5 --retry-all-errors "$PUBLIC_URL$path"
+          done
+          echo "Deployed \`$VERSION\` to $PUBLIC_URL" >> "$GITHUB_STEP_SUMMARY"
