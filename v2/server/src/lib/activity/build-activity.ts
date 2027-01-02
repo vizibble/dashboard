@@ -25,6 +25,8 @@ export type ActivityInput = {
   rule: { kind: 'changes' | 'above'; threshold: number | null; offAfterMs: number; idleAfterMs?: number };
   /** Made per minute, when the template counts output in its own field; null: the running counter. */
   output: Map<number, number> | null;
+  /** `output` is the running counter's own counts, so counts per unit turns it into pieces. */
+  outputInCounts?: boolean;
   /** The running-rule reading; may start up to rule.offAfterMs before `from` for context. */
   minutes: MinuteData[];
   /** Rejects from the job cards that ended in the range; null when none gave a value. */
@@ -166,7 +168,9 @@ function classify(input: ActivityInput): Minute[] {
     result.push({
       at,
       state,
-      units: input.output ? (input.output.get(at) ?? 0) : counted,
+      units: input.output
+        ? (input.output.get(at) ?? 0) / (input.outputInCounts ? countsPerUnit : 1)
+        : counted,
       ideal: typeof idealRate === 'number' ? idealRate / 60 : null,
       shift: !input.shifts || input.shifts.some((window) => covers(window.from, window.to, at)),
       labels,

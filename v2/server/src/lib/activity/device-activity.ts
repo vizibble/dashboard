@@ -91,6 +91,7 @@ export async function deviceActivity(
     rule: { kind: rule.rule ?? 'changes', threshold: rule.threshold, offAfterMs, idleAfterMs },
     minutes,
     output,
+    outputInCounts: rule.outputKey === rule.metricKey,
     rejected: rejects.total,
     shifts,
     context,

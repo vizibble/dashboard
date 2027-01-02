@@ -28,6 +28,27 @@ const stop = (reason: string, from: string, to: string) => ({
 });
 
 describe('buildActivity', () => {
+  test('per-report counts are divided by counts per unit', () => {
+    const { produced, oee } = buildActivity({
+      from: at('10:00'),
+      to: at('10:02'),
+      rule: { kind: 'above', threshold: 0, offAfterMs: 180_000 },
+      minutes: [minute('10:00', 4, 4), minute('10:01', 4, 4)],
+      output: new Map([
+        [at('10:00').getTime(), 4],
+        [at('10:01').getTime(), 4],
+      ]),
+      outputInCounts: true,
+      rejected: null,
+      shifts: null,
+      context: [change('counts_per_unit', '09:00', 2), change('ideal_rate', '09:00', 120)],
+      stops: [],
+    });
+
+    expect(produced).toBe(4);
+    expect(oee.performance).toBe(1);
+  });
+
   test('a pause shorter than idle-after is running, a longer one is idle from its start', () => {
     const { periods } = buildActivity({
       from: at('10:00'),
