@@ -30,11 +30,18 @@ export const routes = {
   context: {
     device: '/devices/:organisationId/:deviceId/context',
   },
-  jobCards: {
-    collection: '/job-cards/:organisationId',
-    item: '/job-cards/:organisationId/:jobCardId',
-    rejects: '/job-cards/:organisationId/:jobCardId/rejects',
-    reject: '/job-cards/:organisationId/:jobCardId/rejects/:rejectId',
+  jobs: {
+    collection: '/jobs/:organisationId',
+    /** One or more production days of the organisation, with its shifts. */
+    schedule: '/jobs/:organisationId/schedule',
+    undo: '/jobs/:organisationId/undo',
+    item: '/jobs/:organisationId/:jobId',
+    start: '/jobs/:organisationId/:jobId/start',
+  },
+  jobRuns: {
+    item: '/job-runs/:organisationId/:runId',
+    rejects: '/job-runs/:organisationId/:runId/rejects',
+    reject: '/job-runs/:organisationId/:runId/rejects/:rejectId',
   },
   /** Operators, items, stop reasons and so on. */
   lists: {
@@ -143,10 +150,12 @@ export const routes = {
     reportSend: '/integrations/v1/organisations/:organisationId/reports/:reportId/send',
     reportDuplicate: '/integrations/v1/organisations/:organisationId/reports/:reportId/duplicate',
     reportRuns: '/integrations/v1/organisations/:organisationId/reports/:reportId/runs',
-    jobCards: '/integrations/v1/organisations/:organisationId/job-cards',
-    jobCard: '/integrations/v1/organisations/:organisationId/job-cards/:jobCardId',
-    jobCardRejects: '/integrations/v1/organisations/:organisationId/job-cards/:jobCardId/rejects',
-    jobCardReject: '/integrations/v1/organisations/:organisationId/job-cards/:jobCardId/rejects/:rejectId',
+    jobs: '/integrations/v1/organisations/:organisationId/jobs',
+    job: '/integrations/v1/organisations/:organisationId/jobs/:jobId',
+    jobStart: '/integrations/v1/organisations/:organisationId/jobs/:jobId/start',
+    jobRun: '/integrations/v1/organisations/:organisationId/job-runs/:runId',
+    jobRunRejects: '/integrations/v1/organisations/:organisationId/job-runs/:runId/rejects',
+    jobRunReject: '/integrations/v1/organisations/:organisationId/job-runs/:runId/rejects/:rejectId',
     alerts: '/integrations/v1/organisations/:organisationId/alerts',
     alert: '/integrations/v1/organisations/:organisationId/alerts/:alertId',
     alertEnabled: '/integrations/v1/organisations/:organisationId/alerts/:alertId/enabled',

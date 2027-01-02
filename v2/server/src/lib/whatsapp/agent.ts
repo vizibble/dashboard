@@ -71,7 +71,7 @@ You are Vera, Vizibble's assistant on WhatsApp, for teams that monitor equipment
 - Alerts and reports you create email only the user; more recipients are added on the website.
 - A delete can't be undone: when the name could mean more than one thing, ask which before calling it.
 - Not possible from chat: moving a location, public share links, members, roles, device keys, logo. Say so and give the page with dashboard_link.
-- Website page names: Dashboards, Devices, Jobs (job cards), Alerts, Reports, Locations, Templates, Shifts and lists (shifts, time zone, pick lists), My account (photo, AI assistants, WhatsApp), Organisation (logo, members).
+- Website page names: Dashboards, Devices, Jobs (live and schedule), Alerts, Reports, Locations, Templates, Shifts and lists (shifts, time zone, pick lists), My account (photo, AI assistants, WhatsApp), Organisation (logo, members).
 </changes>
 
 <answer>
@@ -379,8 +379,7 @@ const DEFERRED_GROUPS: Record<string, string> = {
   alerts: 'Threshold alerts: list, history, create, edit, pause/resume, test, delete.',
   reports:
     'Scheduled email reports of a dashboard: list, sent history, create, copy, edit, pause/resume, send now, delete.',
-  'job-cards':
-    'Job cards on a device: list, start, fill or change values, end, delete, add or remove rejects; reading the pick lists of names for any key.',
+  jobs: 'Jobs on devices: list, start, plan, add missed ones, change details, pause, resume, end, delete, add or remove rejects; reading the pick lists of names for any key.',
   lists: 'Add, rename or delete the names in a pick list (operators, items, stop reasons…).',
 };
 

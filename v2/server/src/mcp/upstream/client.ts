@@ -19,7 +19,7 @@ import {
   deviceContextSchema,
   deviceSchema,
   discoveredMetricSchema,
-  jobCardSchema,
+  jobSchema,
   listOptionSchema,
   locationSchema,
   meSchema,
@@ -36,15 +36,17 @@ import {
   templateSchema,
   templateSummarySchema,
   type AnalyticsQuery,
-  type CreateJobCardInput,
+  type CreateJobsInput,
   type CreateOptionInput,
   type CreateRejectInput,
   type CreateStopInput,
   type CreateUnitInput,
   type SaveOptionInput,
   type SetContextInput,
+  type StartJobInput,
   type TemplateParameterInput,
-  type UpdateJobCardInput,
+  type UpdateJobInput,
+  type UpdateJobRunInput,
   type UpdateOrganisationSettingsInput,
   type UpdateStopInput,
   type WidgetInput,
@@ -349,63 +351,104 @@ export const vizibble = {
       deviceContextSchema,
     ),
 
-  jobCards: (d: Delegation, organisationId: string, deviceId?: string) =>
+  jobs: (
+    d: Delegation,
+    organisationId: string,
+    query: { device_id?: string; from?: string; to?: string } = {},
+  ) =>
     call(
       {
-        operation: 'job_cards',
+        operation: 'jobs',
         method: 'GET',
-        path: buildPath(routes.integrationApi.jobCards, { organisationId }),
+        path: buildPath(routes.integrationApi.jobs, { organisationId }),
         delegation: d,
-        query: deviceId ? { device_id: deviceId } : undefined,
+        query,
       },
-      z.array(jobCardSchema),
+      z.array(jobSchema),
     ),
 
-  createJobCard: (d: Delegation, organisationId: string, body: CreateJobCardInput) =>
+  job: (d: Delegation, organisationId: string, jobId: string) =>
     call(
       {
-        operation: 'create_job_card',
+        operation: 'job',
+        method: 'GET',
+        path: buildPath(routes.integrationApi.job, { organisationId, jobId }),
+        delegation: d,
+      },
+      jobSchema,
+    ),
+
+  createJobs: (d: Delegation, organisationId: string, body: CreateJobsInput) =>
+    call(
+      {
+        operation: 'create_jobs',
         method: 'POST',
-        path: buildPath(routes.integrationApi.jobCards, { organisationId }),
+        path: buildPath(routes.integrationApi.jobs, { organisationId }),
         delegation: d,
         body,
         retry: false,
       },
-      jobCardSchema,
+      z.array(jobSchema),
     ),
 
-  updateJobCard: (d: Delegation, organisationId: string, jobCardId: string, body: UpdateJobCardInput) =>
+  startJob: (d: Delegation, organisationId: string, jobId: string, body: StartJobInput) =>
     call(
       {
-        operation: 'update_job_card',
-        method: 'PATCH',
-        path: buildPath(routes.integrationApi.jobCard, { organisationId, jobCardId }),
+        operation: 'start_job',
+        method: 'POST',
+        path: buildPath(routes.integrationApi.jobStart, { organisationId, jobId }),
         delegation: d,
         body,
         retry: false,
       },
-      jobCardSchema,
+      jobSchema,
     ),
 
-  addJobRejects: (d: Delegation, organisationId: string, jobCardId: string, body: CreateRejectInput) =>
+  updateJob: (d: Delegation, organisationId: string, jobId: string, body: UpdateJobInput) =>
+    call(
+      {
+        operation: 'update_job',
+        method: 'PATCH',
+        path: buildPath(routes.integrationApi.job, { organisationId, jobId }),
+        delegation: d,
+        body,
+        retry: false,
+      },
+      jobSchema,
+    ),
+
+  updateJobRun: (d: Delegation, organisationId: string, runId: string, body: UpdateJobRunInput) =>
+    call(
+      {
+        operation: 'update_job_run',
+        method: 'PATCH',
+        path: buildPath(routes.integrationApi.jobRun, { organisationId, runId }),
+        delegation: d,
+        body,
+        retry: false,
+      },
+      jobSchema,
+    ),
+
+  addJobRejects: (d: Delegation, organisationId: string, runId: string, body: CreateRejectInput) =>
     call(
       {
         operation: 'add_job_rejects',
         method: 'POST',
-        path: buildPath(routes.integrationApi.jobCardRejects, { organisationId, jobCardId }),
+        path: buildPath(routes.integrationApi.jobRunRejects, { organisationId, runId }),
         delegation: d,
         body,
         retry: false,
       },
-      jobCardSchema,
+      jobSchema,
     ),
 
-  deleteJobCard: (d: Delegation, organisationId: string, jobCardId: string) =>
+  deleteJob: (d: Delegation, organisationId: string, jobId: string) =>
     call(
       {
-        operation: 'delete_job_card',
+        operation: 'delete_job',
         method: 'DELETE',
-        path: buildPath(routes.integrationApi.jobCard, { organisationId, jobCardId }),
+        path: buildPath(routes.integrationApi.job, { organisationId, jobId }),
         delegation: d,
         retry: false,
       },
@@ -1013,17 +1056,17 @@ export const vizibble = {
       z.null(),
     ),
 
-  /** Answers with the job card as it is without the entry. */
-  deleteJobReject: (d: Delegation, organisationId: string, jobCardId: string, rejectId: string) =>
+  /** Answers with the job as it is without the entry. */
+  deleteJobReject: (d: Delegation, organisationId: string, runId: string, rejectId: string) =>
     call(
       {
         operation: 'delete_job_reject',
         method: 'DELETE',
-        path: buildPath(routes.integrationApi.jobCardReject, { organisationId, jobCardId, rejectId }),
+        path: buildPath(routes.integrationApi.jobRunReject, { organisationId, runId, rejectId }),
         delegation: d,
         retry: false,
       },
-      jobCardSchema,
+      jobSchema,
     ),
 
   duplicateReport: (d: Delegation, organisationId: string, reportId: string) =>

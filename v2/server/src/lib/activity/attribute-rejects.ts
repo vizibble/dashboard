@@ -1,4 +1,4 @@
-import { rejectedCount } from '@vizibble/shared/job-cards';
+import { rejectedCount } from '@vizibble/shared/jobs';
 
 /** One job's details and rejects, as recorded. */
 export type JobRejects = {

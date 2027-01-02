@@ -22,6 +22,13 @@ export function formatTimestamp(value: Date, timezone: string | undefined, withD
   return new Intl.DateTimeFormat(undefined, options).format(value);
 }
 
+/** A time of day, with its date unless that is today: "2:05 pm" or "22 Oct, 2:05 pm". */
+export function formatWhen(value: Date, timezone: string | undefined, now: Date) {
+  const day = (date: Date) => date.toLocaleDateString('en-CA', { timeZone: timezone });
+
+  return formatTimestamp(value, timezone, day(value) !== day(now));
+}
+
 /** Relative time such as "5 minutes ago", or "Never" when there is no value. */
 export function formatRelative(value: Date | null) {
   if (!value) {

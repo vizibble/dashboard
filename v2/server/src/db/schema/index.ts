@@ -6,7 +6,7 @@ export * from './dashboards';
 export * from './devices';
 export * from './entries';
 export * from './integrations';
-export * from './job-cards';
+export * from './jobs';
 export * from './lists';
 export * from './locations';
 export * from './oauth';
@@ -31,7 +31,7 @@ import {
 import { device } from './devices';
 import { entryValue } from './entries';
 import { integrationGrant, integrationLinkCode } from './integrations';
-import { jobCard } from './job-cards';
+import { job, jobRun } from './jobs';
 import { parameterOption, parameterOptionValue } from './lists';
 import { location } from './locations';
 import {
@@ -71,7 +71,8 @@ export const databaseSchema = {
   parameter,
   templateParameter,
   deviceContext,
-  jobCard,
+  job,
+  jobRun,
   parameterOption,
   parameterOptionValue,
   entryValue,

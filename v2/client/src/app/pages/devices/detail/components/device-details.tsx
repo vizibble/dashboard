@@ -51,7 +51,7 @@ export function DeviceDetails({ device }: { device: Device }) {
           )}
           {canCreateJob && (
             <Button size="sm" asChild>
-              <Link to={`/job-cards?deviceId=${encodeURIComponent(device.id)}`}>
+              <Link to={`/jobs?deviceId=${encodeURIComponent(device.id)}`}>
                 <PlusIcon /> Create job
               </Link>
             </Button>

@@ -6,7 +6,7 @@ import { tools as analytics } from './analytics/tools';
 import { tools as context } from './context/tools';
 import { tools as dashboards } from './dashboards/tools';
 import { tools as devices } from './devices/tools';
-import { tools as jobCards } from './job-cards/tools';
+import { tools as jobs } from './jobs/tools';
 import { tools as lists } from './lists/tools';
 import { tools as locations } from './locations/tools';
 import { tools as organisation } from './organisation/tools';
@@ -26,7 +26,7 @@ export const modules: Module[] = [
   { name: 'analytics', tools: analytics },
   { name: 'activity', tools: activity },
   { name: 'context', tools: context },
-  { name: 'job-cards', tools: jobCards },
+  { name: 'jobs', tools: jobs },
   { name: 'lists', tools: lists },
   { name: 'templates', tools: templates },
   { name: 'dashboards', tools: dashboards },

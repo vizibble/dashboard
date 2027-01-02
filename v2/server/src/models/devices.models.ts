@@ -1,7 +1,7 @@
-import { and, asc, eq, isNull, sql } from 'drizzle-orm';
+import { and, asc, eq, inArray, isNull, notExists, sql } from 'drizzle-orm';
 
 import { db } from '@/db/client';
-import { device, deviceInput, deviceTemplate, jobCard } from '@/db/schema';
+import { device, deviceInput, deviceTemplate, job, jobRun } from '@/db/schema';
 
 /** What the API exposes: the template a device instantiates, never the internal version. */
 const publicDeviceColumns = {
@@ -132,12 +132,30 @@ export function removeDeviceQuery(id: string, organisationId: string) {
       .where(and(eq(device.id, id), eq(device.organizationId, organisationId), isNull(device.deletedAt)))
       .returning({ id: device.id });
 
-    // A job left running on a deleted device could never be ended.
+    // A job left open on a deleted device could never be ended, and a planned one never started.
     if (row) {
+      const ended = await tx
+        .update(jobRun)
+        .set({ endedAt: sql`greatest(now(), ${jobRun.startedAt} + interval '1 second')` })
+        .where(and(eq(jobRun.deviceId, id), isNull(jobRun.endedAt)))
+        .returning({ jobId: jobRun.jobId });
+
+      if (ended.length > 0) {
+        await tx
+          .update(job)
+          .set({ closedAt: new Date() })
+          .where(
+            inArray(
+              job.id,
+              ended.map((run) => run.jobId),
+            ),
+          );
+      }
       await tx
-        .update(jobCard)
-        .set({ endedAt: sql`greatest(now(), ${jobCard.startedAt} + interval '1 second')` })
-        .where(and(eq(jobCard.deviceId, id), isNull(jobCard.endedAt)));
+        .delete(job)
+        .where(
+          and(eq(job.deviceId, id), notExists(tx.select().from(jobRun).where(eq(jobRun.jobId, job.id)))),
+        );
     }
 
     return row;

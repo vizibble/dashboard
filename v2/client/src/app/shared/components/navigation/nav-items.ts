@@ -47,10 +47,10 @@ export const MAIN_NAV_ITEMS = [
     permission: { device: ['read'] },
   },
   {
-    id: 'job-cards',
+    id: 'jobs',
     group: 'monitor',
     label: 'Jobs',
-    path: '/job-cards',
+    path: '/jobs',
     icon: ClipboardTextIcon,
     permission: { context: ['read'] },
   },

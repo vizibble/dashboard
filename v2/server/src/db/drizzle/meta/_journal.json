@@ -666,6 +666,20 @@
       "when": 1798871872572,
       "tag": "0094_premium_kree",
       "breakpoints": true
+    },
+    {
+      "idx": 95,
+      "version": "7",
+      "when": 1798880188127,
+      "tag": "0095_jobs_and_runs",
+      "breakpoints": true
+    },
+    {
+      "idx": 96,
+      "version": "7",
+      "when": 1798880196720,
+      "tag": "0096_drop_job_cards",
+      "breakpoints": true
     }
   ]
 }

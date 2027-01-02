@@ -312,3 +312,23 @@ function checked(range: ResolvedRange): ResolvedRange {
 
   return range;
 }
+
+/** `days` production days from `date` (YYYY-MM-DD; today without one), as the organisation counts its days. */
+export async function resolveProductionDays(calendar: Calendar, date: string | undefined, days: number) {
+  const { timezone, dayStart } = calendar;
+
+  const [row] = await db.execute<{ date: string; today: string; from: string; to: string }>(sql`
+    select to_char(d.day, 'YYYY-MM-DD') as date, to_char(d.today, 'YYYY-MM-DD') as today,
+      (d.day + ${dayStart}::interval) at time zone ${timezone} as "from",
+      (d.day + make_interval(days => ${days}::int) + ${dayStart}::interval) at time zone ${timezone} as "to"
+    from (
+      select t.today, coalesce(${date ?? null}::timestamp, t.today) as day
+      from (select date_trunc('day', (now() at time zone ${timezone}) - ${dayStart}::interval) as today) t
+    ) d`);
+
+  if (!row) {
+    throw new Error('Failed to resolve production days');
+  }
+
+  return { date: row.date, today: row.today, from: new Date(row.from), to: new Date(row.to) };
+}

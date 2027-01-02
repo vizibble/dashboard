@@ -111,9 +111,14 @@ export async function listRunMinutesQuery(
 export async function listShiftWindowsQuery(organisationId: string, timezone: string, from: Date, to: Date) {
   const local = (date: Date) => sql`(${date.toISOString()}::timestamptz at time zone ${timezone})`;
 
-  const rows = await db.execute<{ shift_count: number; starts: string | null; ends: string | null }>(sql`
+  const rows = await db.execute<{
+    shift_count: number;
+    name: string | null;
+    starts: string | null;
+    ends: string | null;
+  }>(sql`
     with occurrences as (
-      select (d + s.start_time::interval) at time zone ${timezone} as starts,
+      select s.name, (d + s.start_time::interval) at time zone ${timezone} as starts,
         (d + s.start_time::interval
           + case when s.end_time > s.start_time then s.end_time - s.start_time
                  else s.end_time - s.start_time + interval '24 hours' end) at time zone ${timezone} as ends
@@ -124,7 +129,7 @@ export async function listShiftWindowsQuery(organisationId: string, timezone: st
       where s.organization_id = ${organisationId}
     )
     select (select count(*)::int from organisation_shifts where organization_id = ${organisationId}) as shift_count,
-      o.starts, o.ends
+      o.name, o.starts, o.ends
     from (select 1) one
     left join occurrences o on o.ends > ${from.toISOString()}::timestamptz and o.starts < ${to.toISOString()}::timestamptz`);
 
@@ -133,7 +138,9 @@ export async function listShiftWindowsQuery(organisationId: string, timezone: st
   }
 
   return rows.flatMap((row) =>
-    row.starts && row.ends ? [{ from: new Date(row.starts), to: new Date(row.ends) }] : [],
+    row.starts && row.ends
+      ? [{ name: row.name ?? '', from: new Date(row.starts), to: new Date(row.ends) }]
+      : [],
   );
 }
 

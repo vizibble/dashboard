@@ -20,7 +20,7 @@ const RESOURCE_LABELS: [Resource, string][] = [
   ['dashboard', 'Dashboards'],
   ['report', 'Reports'],
   ['alert', 'Alerts'],
-  ['context', 'Job cards and stops'],
+  ['context', 'Jobs and stops'],
   ['list', 'Operator and item lists'],
 ];
 

@@ -3,10 +3,10 @@ import { sql } from 'drizzle-orm';
 import type { Request, Response } from 'express';
 
 import {
-  createJobCardController,
-  deleteJobCardController,
-  updateJobCardController,
-} from '@/controllers/job-cards.controllers';
+  createJobsController,
+  deleteJobController,
+  updateJobRunController,
+} from '@/controllers/jobs.controllers';
 import { createOptionController } from '@/controllers/lists.controllers';
 import { ingestTelemetryController } from '@/controllers/telemetry.controllers';
 import {
@@ -92,19 +92,26 @@ const addItem = async (name: string, values: Record<string, number>) =>
 const unit = async (label: string, base: string) =>
   call(createUnitController, { label, base_id: await idOf(base), filled_by: await idOf('item') });
 
-const startJob = (item: string, minute: number) =>
-  call(createJobCardController, {
-    device_id: device,
-    started_at: at(minute),
-    values: [{ key: 'item', value: item }],
+type Made = { id: string; runs: { id: string }[] };
+
+const addJob = async (item: string, from: number, to?: number) => {
+  const [job] = await call<Made[]>(createJobsController, {
+    jobs: [
+      {
+        device_id: device,
+        starts_at: at(from),
+        ends_at: to === undefined ? undefined : at(to),
+        values: [{ key: 'item', value: item }],
+      },
+    ],
   });
 
-const endJob = (id: string, minute: number) =>
-  call(updateJobCardController, { ended_at: at(minute) }, { jobCardId: id });
+  return job!;
+};
 
 describe.skipIf(!enabled)('units of what is made', () => {
   let template: { id: string; parameters: { key: string }[] };
-  let first: { id: string };
+  let first: Made;
 
   beforeAll(async () => {
     await db.execute(sql`insert into organization (id, name, slug) values (${org}, 'Mill', ${org})`);
@@ -130,7 +137,7 @@ describe.skipIf(!enabled)('units of what is made', () => {
 
   afterAll(async () => {
     await db.execute(sql`delete from telemetry where device_id = ${device}`);
-    await db.execute(sql`delete from job_cards where organization_id = ${org}`);
+    await db.execute(sql`delete from jobs where organization_id = ${org}`);
     await db.execute(sql`delete from devices where organization_id = ${org}`);
     await db.execute(sql`delete from organization where id = ${org}`);
     await db.execute(sql`delete from "user" where id = ${user}`);
@@ -143,14 +150,13 @@ describe.skipIf(!enabled)('units of what is made', () => {
   });
 
   test('one item is counted in kg, pieces and rolls at once', async () => {
-    first = await startJob('Collar', 0);
+    first = await addJob('Collar', 0);
     await send('count', 0, 60, () => 90);
     expect([await total('kg'), await total('piece'), await total('roll')]).toEqual([60, 450, 2.4]);
   });
 
   test('the next item uses its own numbers, and what it lacks stays empty', async () => {
-    await endJob(first.id, 60);
-    await startJob('Rib', 60);
+    await addJob('Rib', 60);
     await send('count', 60, 120, () => 90);
     expect(await total('kg', 0, 60)).toBe(60);
     expect([await total('kg', 60, 120), await total('roll', 60, 120)]).toEqual([120, 6]);
@@ -183,15 +189,19 @@ describe.skipIf(!enabled)('units of what is made', () => {
   });
 
   test('correcting the item of a finished job works that job out again, and only that one', async () => {
-    await call(updateJobCardController, { values: [{ key: 'item', value: 'Rib' }] }, { jobCardId: first.id });
+    await call(
+      updateJobRunController,
+      { values: [{ key: 'item', value: 'Rib' }] },
+      { runId: first.runs[0]!.id },
+    );
     expect([await total('kg', 0, 60), await total('piece', 0, 60)]).toEqual([120, null]);
     expect(await total('kg', 60, 120)).toBe(120);
   });
 
   test('a job entered late fills in what was made before it was entered', async () => {
-    await call(deleteJobCardController, {}, { jobCardId: first.id });
+    await call(deleteJobController, {}, { jobId: first.id });
     expect(await total('kg', 0, 60)).toBeNull();
-    await enterLate('Collar', 0, 60);
+    await addJob('Collar', 0, 60);
     expect(await total('kg', 0, 60)).toBe(60);
   });
 
@@ -204,11 +214,7 @@ describe.skipIf(!enabled)('units of what is made', () => {
       { parameters: ['count', 'kg', 'batch', 'energy'].map((key) => ({ key })) },
       { templateId: template.id },
     );
-    const [running] = await db.execute<{ id: string }>(
-      sql`select id from job_cards where device_id = ${device} and ended_at is null`,
-    );
-    await endJob(running!.id, 200);
-    await startJob('Dye', 200);
+    await addJob('Dye', 200);
     await send('energy', 200, 203, (m) => 1000 + (m - 200) * 20);
     await send('energy', 210, 211, () => 1100);
     expect(await total('batch', 200)).toBe(10);
@@ -227,12 +233,3 @@ describe.skipIf(!enabled)('units of what is made', () => {
     await expect(call(createUnitController, back)).rejects.toThrow('itself');
   });
 });
-
-/** A job entered after the fact, before the one that follows it. */
-async function enterLate(item: string, from: number, to: number) {
-  const id = crypto.randomUUID();
-  await db.execute(sql`
-    insert into job_cards (id, organization_id, device_id, started_at, ended_at, created_by, status)
-    values (${id}, ${org}, ${device}, ${at(from)}::timestamptz, ${at(to)}::timestamptz, ${user}, 'ended')`);
-  await call(updateJobCardController, { values: [{ key: 'item', value: item }] }, { jobCardId: id });
-}

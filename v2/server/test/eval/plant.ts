@@ -394,15 +394,12 @@ const lists = [
   },
 ];
 
-const jobCard = {
-  id: ids.job,
+const jobRun = {
+  id: uuid(61),
   device_id: ids.loom1,
   device_name: 'Loom 1',
   started_at: new Date('2026-05-15T06:00:00Z'),
   ended_at: null,
-  created_by: 'Asha',
-  paused: false,
-  remaining: null,
   rejects: [
     {
       id: ids.reject,
@@ -415,6 +412,18 @@ const jobCard = {
   ],
   changes: [],
   values: [{ key: 'operator', label: 'Operator', value: 'Ravi' }],
+};
+
+const job = {
+  id: ids.job,
+  status: 'running',
+  device_id: ids.loom1,
+  device_name: 'Loom 1',
+  planned_start: null,
+  planned_end: null,
+  created_by: 'Asha',
+  values: jobRun.values,
+  runs: [jobRun],
 };
 
 const templates = [
@@ -548,7 +557,8 @@ export function plant() {
     parameters: () => Promise.resolve([]),
     settings: () => Promise.resolve(settings),
     pickLists: () => Promise.resolve(lists),
-    jobCards: () => Promise.resolve([jobCard]),
+    jobs: () => Promise.resolve([job]),
+    job: () => Promise.resolve(job),
     deviceContext: () => Promise.resolve({ current: [], stop: [], reject: [], changes: [] }),
     metrics: (_d: unknown, _o: string, scope: Query['scope']) =>
       Promise.resolve([
@@ -570,9 +580,11 @@ export function plant() {
     updateReport: report,
     updateSettings: settings,
     updateStop: recordedStop,
-    updateJobCard: jobCard,
+    createJobs: [job],
+    startJob: job,
+    updateJobRun: job,
     createStop: recordedStop,
-    deleteJobReject: { ...jobCard, rejects: [] },
+    deleteJobReject: { ...job, runs: [{ ...jobRun, rejects: [] }] },
     duplicateReport: { ...report, name: 'Daily output (copy)', enabled: false },
   };
 

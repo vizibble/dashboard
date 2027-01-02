@@ -7,8 +7,8 @@ import {
   deviceContext,
   deviceTemplate,
   entryValue,
-  jobCard,
   jobReject,
+  jobRun,
   parameter,
   parameterOption,
   parameterOptionValue,
@@ -175,13 +175,14 @@ export function updateOptionQuery(id: string, organisationId: string, name: stri
             ),
           ),
         );
-      // Stop and reject entries. A built-in list is shared, so only this organisation's entries.
+      // Stop, reject and planned job entries. A built-in list is shared, so only this organisation's entries.
       await tx.execute(sql`
         update ${entryValue} v set value_text = ${after.name}
         where v.parameter_id = ${before.parameter_id} and v.value_text = ${before.name}
           and (exists (select 1 from device_stops s where s.id = v.stop_id and s.organization_id = ${organisationId})
-            or exists (select 1 from job_rejects r join job_cards j on j.id = r.job_card_id
-              where r.id = v.reject_id and j.organization_id = ${organisationId}))`);
+            or exists (select 1 from job_rejects r join job_runs j on j.id = r.job_run_id
+              where r.id = v.reject_id and j.organization_id = ${organisationId})
+            or exists (select 1 from jobs b where b.id = v.job_id and b.organization_id = ${organisationId}))`);
       // A new name for the same entry is not a change to alert on.
       await tx.execute(sql`
         update ${alertState} s set value_text = ${after.name}
@@ -208,8 +209,8 @@ export function updateOptionQuery(id: string, organisationId: string, name: stri
             and(
               eq(jobReject.operator, before.name),
               inArray(
-                jobReject.jobCardId,
-                tx.select({ id: jobCard.id }).from(jobCard).where(eq(jobCard.organizationId, organisationId)),
+                jobReject.jobRunId,
+                tx.select({ id: jobRun.id }).from(jobRun).where(eq(jobRun.organizationId, organisationId)),
               ),
             ),
           );

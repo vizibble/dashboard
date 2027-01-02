@@ -92,7 +92,7 @@ export const getActivity = defineTool({
   name: 'get_activity',
   title: 'Running, stops and OEE',
   description:
-    "How a device ran in a period: hours running / idle / off and planned (shift time), output, rejects (from job cards; null when none has a Rejected value) and rejects by reason, OEE with availability, performance and quality (percent), stops of 5+ minutes (the 20 longest) with their recorded reason and stop_id, hours lost per stop reason, output per value of each context key (operator, item, grade…; includes overtime, unlike the output total), and what record_stop can fill in (stop_details). Defaults to today. needs_setup means the device's template has no running rule yet.",
+    "How a device ran in a period: hours running / idle / off and planned (shift time), output, rejects (from jobs; null when none has a Rejected value) and rejects by reason, OEE with availability, performance and quality (percent), stops of 5+ minutes (the 20 longest) with their recorded reason and stop_id, hours lost per stop reason, output per value of each context key (operator, item, grade…; includes overtime, unlike the output total), and what record_stop can fill in (stop_details). Defaults to today. needs_setup means the device's template has no running rule yet.",
   input: z
     .object({ organisation_id: organisationIdInput, device_id: idInput('Device'), ...periodInput })
     .strict(),

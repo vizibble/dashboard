@@ -3,7 +3,7 @@ import { z } from 'zod';
 import { defineTool, ToolError, type ToolContext } from '@/mcp/server/define-tool';
 import { idInput, organisationIdInput, resolveOrganisation } from '@/mcp/server/results';
 
-/** Changing the names people pick from. Reading them is list_pick_lists, in the job cards group. */
+/** Changing the names people pick from. Reading them is list_pick_lists, in the jobs group. */
 
 const listKeyInput = z.string().trim().min(1).max(100).describe('Key from list_pick_lists.');
 

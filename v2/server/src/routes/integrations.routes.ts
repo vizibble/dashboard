@@ -49,13 +49,16 @@ import {
   revokeWhatsappGrantController,
 } from '@/controllers/integrations.controllers';
 import {
-  createJobCardController,
+  createJobsController,
   createRejectController,
-  deleteJobCardController,
+  deleteJobController,
   deleteRejectController,
-  listJobCardsController,
-  updateJobCardController,
-} from '@/controllers/job-cards.controllers';
+  getJobController,
+  listJobsController,
+  startJobController,
+  updateJobController,
+  updateJobRunController,
+} from '@/controllers/jobs.controllers';
 import {
   createOptionController,
   deleteOptionController,
@@ -214,38 +217,59 @@ integrationApi.post(
 );
 
 integrationApi.get(
-  routes.integrationApi.jobCards,
+  routes.integrationApi.jobs,
   ...member,
   requirePermission({ context: ['read'] }),
-  listJobCardsController,
+  listJobsController,
 );
 
 integrationApi.post(
-  routes.integrationApi.jobCards,
+  routes.integrationApi.jobs,
   ...writer,
   requirePermission({ context: ['update'] }),
-  createJobCardController,
+  createJobsController,
+);
+
+integrationApi.get(
+  routes.integrationApi.job,
+  ...member,
+  requirePermission({ context: ['read'] }),
+  getJobController,
+);
+
+integrationApi.post(
+  routes.integrationApi.jobStart,
+  ...writer,
+  requirePermission({ context: ['update'] }),
+  startJobController,
 );
 
 integrationApi.patch(
-  routes.integrationApi.jobCard,
+  routes.integrationApi.jobRun,
   ...writer,
   requirePermission({ context: ['update'] }),
-  updateJobCardController,
+  updateJobRunController,
+);
+
+integrationApi.patch(
+  routes.integrationApi.job,
+  ...writer,
+  requirePermission({ context: ['update'] }),
+  updateJobController,
 );
 
 integrationApi.post(
-  routes.integrationApi.jobCardRejects,
+  routes.integrationApi.jobRunRejects,
   ...writer,
   requirePermission({ context: ['update'] }),
   createRejectController,
 );
 
 integrationApi.delete(
-  routes.integrationApi.jobCard,
+  routes.integrationApi.job,
   ...writer,
   requirePermission({ context: ['delete'] }),
-  deleteJobCardController,
+  deleteJobController,
 );
 
 integrationApi.get(
@@ -501,7 +525,7 @@ integrationApi.delete(
 );
 
 integrationApi.delete(
-  routes.integrationApi.jobCardReject,
+  routes.integrationApi.jobRunReject,
   ...writer,
   requirePermission({ context: ['update'] }),
   deleteRejectController,

@@ -14,9 +14,25 @@ export function useFetchActivities(organisationId: string, deviceIds: string[], 
   });
 }
 
-/** Activity from each device's own start until now, in the same order; skipped without a start. */
-export function useFetchActivitiesSince(organisationId: string, starts: { deviceId: string; from?: Date }[]) {
+/**
+ * One per device, over [from, to) as far as that has passed, in the same order. Nothing is asked without a
+ * range or for one in the future.
+ */
+export function useFetchActivitiesIn(
+  organisationId: string,
+  deviceIds: string[],
+  range: { from: Date; to: Date } | undefined,
+  now: Date,
+) {
   return useQueries({
-    queries: starts.map(({ deviceId, from }) => activityQueries.since(organisationId, deviceId, from)),
+    queries: deviceIds.map((deviceId) =>
+      range && range.to <= now
+        ? activityQueries.activity(organisationId, deviceId, {
+            timeRange: 'custom',
+            timeFrom: range.from.toISOString(),
+            timeTo: range.to.toISOString(),
+          })
+        : activityQueries.since(organisationId, deviceId, range && range.from < now ? range.from : undefined),
+    ),
   });
 }

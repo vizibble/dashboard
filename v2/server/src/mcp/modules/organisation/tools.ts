@@ -200,7 +200,7 @@ const pages = {
   new_alert: '/alerts/new',
   reports: '/reports',
   new_report: '/reports/new',
-  job_cards: '/job-cards',
+  jobs: '/jobs',
   members: '/settings/organisation',
   settings: '/settings/organisation',
   shifts: '/shifts-and-lists',

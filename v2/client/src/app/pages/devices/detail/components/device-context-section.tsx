@@ -2,7 +2,7 @@ import { useState } from 'react';
 import { Link } from 'react-router-dom';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
-import { useFetchDeviceContext } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
+import { useFetchDeviceContext } from '@/app/pages/jobs/shared/hooks/use-job-queries';
 import { FormSection, FormView } from '@/app/shared/components/layout/form-view';
 import { Badge } from '@/app/shared/components/ui/badge';
 import { Button } from '@/app/shared/components/ui/button';
@@ -29,7 +29,7 @@ export function DeviceContextSection({ deviceId }: { deviceId: string }) {
         columns={1}
         actions={
           <Button size="sm" variant="outline" asChild>
-            <Link to="/job-cards">Go to jobs</Link>
+            <Link to="/jobs">Go to jobs</Link>
           </Button>
         }
       >

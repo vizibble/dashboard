@@ -133,9 +133,11 @@ describe('approvals name what changes, never an id', () => {
     ['delete_list_entry', { list_key: 'operator', entry_id: ids.ravi }, 'Ravi'],
     ['update_stop', { device_id: ids.loom2, stop_id: ids.stop, note: 'x' }, 'Yarn break'],
     ['delete_stop', { device_id: ids.loom2, stop_id: ids.stop }, 'Loom 2'],
-    ['delete_job_reject', { job_card_id: ids.job, reject_id: ids.reject }, '5 rejected'],
-    ['delete_job_card', { job_card_id: ids.job }, 'Loom 1'],
-    ['update_job_card', { job_card_id: ids.job, ended_at: '2026-05-15T17:00:00Z' }, 'end it at'],
+    ['delete_job_reject', { job_id: ids.job, reject_id: ids.reject }, '5 rejected'],
+    ['delete_job', { job_id: ids.job }, 'Loom 1'],
+    ['create_jobs', { jobs: [{ device_id: ids.loom1, values: [] }] }, 'Loom 1'],
+    ['start_job', { job_id: ids.job }, 'Loom 1'],
+    ['update_job', { job_id: ids.job, ended_at: '2026-05-15T17:00:00Z' }, 'end it at'],
     ['duplicate_report', { report_id: ids.report }, 'Daily output'],
     ['update_organisation_settings', { timezone: 'Asia/Kolkata' }, 'Asia/Kolkata'],
   ])('%s', async (name, input, expected) => {
@@ -146,7 +148,7 @@ describe('approvals name what changes, never an id', () => {
   });
 
   test('every change reached the API once', () => {
-    expect(changes.length).toBe(15);
+    expect(changes.length).toBe(17);
   });
 
   test('editing a list entry keeps what it sets unless told otherwise', () => {

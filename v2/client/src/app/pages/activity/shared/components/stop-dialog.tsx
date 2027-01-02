@@ -3,10 +3,10 @@ import { useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
 import { useDeleteStop, useSaveStop } from '@/app/pages/activity/shared/hooks/use-activity-mutations';
-import { KeyFields } from '@/app/pages/job-cards/components/key-fields';
-import { MissingFields } from '@/app/pages/job-cards/components/missing-fields';
-import { useFetchDeviceContext } from '@/app/pages/job-cards/shared/hooks/use-job-card-queries';
-import { useKeyValues } from '@/app/pages/job-cards/shared/hooks/use-key-values';
+import { KeyFields } from '@/app/pages/jobs/components/key-fields';
+import { MissingFields } from '@/app/pages/jobs/components/missing-fields';
+import { useFetchDeviceContext } from '@/app/pages/jobs/shared/hooks/use-job-queries';
+import { useKeyValues } from '@/app/pages/jobs/shared/hooks/use-key-values';
 import { ConfirmDialog } from '@/app/shared/components/feedback/confirm-dialog';
 import { DateTimeField } from '@/app/shared/components/forms/date-time-field';
 import { Button } from '@/app/shared/components/ui/button';

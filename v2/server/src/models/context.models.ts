@@ -38,7 +38,7 @@ export type Executor = typeof db | Parameters<Parameters<typeof db.transaction>[
 
 /**
  * Stores changes in one transaction. A change at the same moment as an existing one replaces it;
- * a change to the value the key already had is skipped, unless `keepSame` (a job card keeps all
+ * a change to the value the key already had is skipped, unless `keepSame` (a job keeps all
  * its values at its start). Returns how many were stored.
  */
 export function setContextQuery(

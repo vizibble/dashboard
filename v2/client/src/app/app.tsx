@@ -66,9 +66,7 @@ const ShiftsAndListsPage = lazy(() =>
   import('@/app/pages/shifts-and-lists/page').then((m) => ({ default: m.ShiftsAndListsPage })),
 );
 
-const JobCardsPage = lazy(() =>
-  import('@/app/pages/job-cards/page').then((m) => ({ default: m.JobCardsPage })),
-);
+const JobsPage = lazy(() => import('@/app/pages/jobs/page').then((m) => ({ default: m.JobsPage })));
 
 const ReportsListPage = lazy(() =>
   import('@/app/pages/reports/list/page').then((m) => ({ default: m.ReportsListPage })),
@@ -169,7 +167,8 @@ export function App() {
                     </Route>
 
                     <Route element={<RequirePermission permissions={{ context: ['read'] }} />}>
-                      <Route path="job-cards" element={<JobCardsPage />} />
+                      <Route path="jobs" element={<JobsPage />} />
+                      <Route path="job-cards" element={<Navigate to="/jobs" replace />} />
                     </Route>
 
                     <Route element={<RequirePermission permissions={{ production: ['read'] }} />}>

@@ -1,9 +1,8 @@
 import { CalendarBlankIcon } from '@phosphor-icons/react';
 import { useState } from 'react';
-import { DayPicker } from 'react-day-picker';
-import 'react-day-picker/style.css';
 
 import { Button } from '@/app/shared/components/ui/button';
+import { Calendar } from '@/app/shared/components/ui/calendar';
 import { Field, FieldError, FieldLabel } from '@/app/shared/components/ui/field';
 import { Popover, PopoverContent, PopoverTrigger } from '@/app/shared/components/ui/popover';
 import { PICKER_TRIGGER, TimeWheels } from '@/app/shared/components/ui/time-picker';
@@ -98,16 +97,7 @@ export function DateTimeField({ id, label, value, onChange, required, error }: D
             ))}
           </div>
           {step === 'date' ? (
-            <DayPicker
-              mode="single"
-              required
-              showOutsideDays
-              weekStartsOn={1}
-              selected={draft}
-              defaultMonth={draft}
-              onSelect={pickDay}
-              className="[--rdp-accent-color:var(--primary)]! [--rdp-day-height:2.25rem]! [--rdp-day-width:2.25rem]! [--rdp-day_button-height:2.25rem]! [--rdp-day_button-width:2.25rem]! [--rdp-today-color:var(--accent-foreground)]!"
-            />
+            <Calendar selected={draft} onSelect={pickDay} />
           ) : (
             <TimeWheels value={clockOf(draft)} onChange={pickTime} />
           )}

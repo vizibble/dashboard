@@ -15,7 +15,7 @@ export const oeeContextKeys = {
   target: 'target',
   idealRate: 'ideal_rate',
   countsPerUnit: 'counts_per_unit',
-  /** Set on the job card. */
+  /** Set on the job. */
   rejected: 'rejected',
 } as const;
 

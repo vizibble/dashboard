@@ -60,14 +60,14 @@ export {
 export { deviceContextSchema, type SetContextInput } from '@vizibble/shared/context';
 
 export {
-  createJobCardSchema,
-  jobCardSchema,
-  updateJobCardSchema,
-  type CreateJobCardInput,
+  jobSchema,
+  type CreateJobsInput,
   type CreateRejectInput,
-  type JobCard,
-  type UpdateJobCardInput,
-} from '@vizibble/shared/job-cards';
+  type Job,
+  type StartJobInput,
+  type UpdateJobInput,
+  type UpdateJobRunInput,
+} from '@vizibble/shared/jobs';
 
 export {
   listOptionSchema,

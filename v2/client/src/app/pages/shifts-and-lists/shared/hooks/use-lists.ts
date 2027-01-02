@@ -3,7 +3,7 @@ import type { SaveOptionInput } from '@vizibble/shared/lists';
 
 import { usePermissions } from '@/app/pages/(organisation)/shared/hooks/use-permission';
 import { activityQueries } from '@/app/pages/activity/shared/queries';
-import { contextQueries, jobCardQueries } from '@/app/pages/job-cards/shared/queries';
+import { contextQueries, jobQueries } from '@/app/pages/jobs/shared/queries';
 import { createOption, deleteOption, updateOption } from '@/app/pages/shifts-and-lists/shared/api';
 import { listQueries } from '@/app/pages/shifts-and-lists/shared/queries';
 
@@ -28,10 +28,10 @@ export function useAddableList(organisationId: string, key: string) {
 export function useListMutations(organisationId: string) {
   const queryClient = useQueryClient();
 
-  // Renaming an entry also renames it in job cards, stops and reports.
+  // Renaming an entry also renames it in jobs, stops and reports.
   const invalidate = () =>
     Promise.all(
-      [listQueries, jobCardQueries, contextQueries, activityQueries].map((queries) =>
+      [listQueries, jobQueries, contextQueries, activityQueries].map((queries) =>
         queryClient.invalidateQueries({ queryKey: queries.all(organisationId) }),
       ),
     );

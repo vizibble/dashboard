@@ -29,7 +29,7 @@ export type ActivityInput = {
   outputInCounts?: boolean;
   /** The running-rule reading; may start up to rule.offAfterMs before `from` for context. */
   minutes: MinuteData[];
-  /** Rejects from the job cards that ended in the range; null when none gave a value. */
+  /** Rejects from the jobs in the range; null when none gave a value. */
   rejected: number | null;
   /** Shift windows; null when no shifts are set, so the whole range is shift time. */
   shifts: { from: Date; to: Date }[] | null;

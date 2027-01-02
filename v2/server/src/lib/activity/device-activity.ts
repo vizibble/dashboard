@@ -9,7 +9,7 @@ import {
   listShiftWindowsQuery,
 } from '@/models/activity.models';
 import { listContextAtQuery, listContextChangesQuery } from '@/models/context.models';
-import { listJobRejectFactsQuery } from '@/models/job-cards.models';
+import { listJobRejectFactsQuery } from '@/models/jobs.models';
 
 const MAX_DAYS = 31;
 
@@ -58,8 +58,8 @@ export async function deviceActivity(
     .map((row) => ({ key: row.key, label: row.label, at: row.at, value: row.value_text ?? row.value_number }))
     .sort((a, b) => a.at.getTime() - b.at.getTime());
 
-  const jobs = facts.cards.map(({ id, startedAt, endedAt }) => {
-    const rows = facts.context.filter((row) => row.card_id === id);
+  const jobs = facts.runs.map(({ id, startedAt, endedAt }) => {
+    const rows = facts.context.filter((row) => row.run_id === id);
 
     // A job reaching outside the range gives it rejects in proportion to the time inside.
     const end = (endedAt ?? new Date()).getTime();
@@ -73,7 +73,7 @@ export async function deviceActivity(
       ),
       // Rows are oldest first, so the last total the device sent wins.
       deviceTotal: rows.findLast((row) => row.key === 'rejected')?.value_number ?? null,
-      entries: facts.entries.filter((entry) => entry.card_id === id),
+      entries: facts.entries.filter((entry) => entry.run_id === id),
     };
   });
 

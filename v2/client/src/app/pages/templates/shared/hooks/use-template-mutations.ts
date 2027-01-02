@@ -2,7 +2,7 @@ import { useMutation, useQueryClient } from '@tanstack/react-query';
 
 import { analyticsQueries, dashboardQueries } from '@/app/pages/dashboards/shared/queries';
 import { deviceQueries } from '@/app/pages/devices/shared/queries';
-import { contextQueries, jobCardQueries } from '@/app/pages/job-cards/shared/queries';
+import { contextQueries, jobQueries } from '@/app/pages/jobs/shared/queries';
 import { listQueries } from '@/app/pages/shifts-and-lists/shared/queries';
 import {
   createParameter,
@@ -120,7 +120,7 @@ export function useUpdateParameter(organisationId: string) {
     // The name and list show on the Jobs page too.
     onSuccess: () =>
       Promise.all(
-        [templateQueries, listQueries, contextQueries, jobCardQueries].map((queries) =>
+        [templateQueries, listQueries, contextQueries, jobQueries].map((queries) =>
           queryClient.invalidateQueries({ queryKey: queries.all(organisationId) }),
         ),
       ),

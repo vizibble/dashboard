@@ -3,7 +3,7 @@ import type { ListOption, PickList } from '@vizibble/shared/lists';
 import { useState } from 'react';
 
 import { useOrganisationContext } from '@/app/pages/(organisation)/context';
-import { PickField } from '@/app/pages/job-cards/components/pick-field';
+import { PickField } from '@/app/pages/jobs/components/pick-field';
 import { useListMutations } from '@/app/pages/shifts-and-lists/shared/hooks/use-lists';
 import { unitSizes } from '@/app/pages/shifts-and-lists/shared/lib/unit-sizes';
 import { useFetchParameters } from '@/app/pages/templates/shared/hooks/use-template-queries';

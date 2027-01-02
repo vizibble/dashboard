@@ -4,10 +4,11 @@ import type { ErrorRequestHandler } from 'express';
 
 /** Plain messages for constraints a user can plainly hit. */
 const constraintMessages: Record<string, string> = {
-  job_cards_device_open_unique: 'This device already has a running job. End it first.',
-  job_cards_device_started_unique: 'This device already has a job starting then.',
-  job_cards_ends_after_start_check: 'A job must end after it starts.',
-  job_cards_device_no_overlap: 'This device already had a job in that time.',
+  job_runs_device_open_unique: 'This device already has a running job. End it first.',
+  job_runs_device_started_unique: 'This device already has a job starting then.',
+  job_runs_ends_after_start_check: 'A job must end after it starts.',
+  job_runs_device_no_overlap: 'Overlaps another job on this device.',
+  jobs_planned_range_check: 'A job must end after it starts.',
   devices_location_name_unique: 'A device with this name already exists at this location.',
   member_organization_user_unique: 'This person is already a member.',
   device_stops_device_no_overlap: 'A stop is already recorded in that time.',
