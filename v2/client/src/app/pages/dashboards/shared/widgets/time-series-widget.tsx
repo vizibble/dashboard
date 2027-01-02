@@ -17,8 +17,25 @@ const COARSE_POINTER = matchMedia('(pointer: coarse)').matches;
 
 const DAY_IN_MS = 24 * 60 * 60 * 1000;
 
+const UNIT_IN_MS: Record<string, number> = { m: 60_000, h: 3_600_000, d: DAY_IN_MS, w: 7 * DAY_IN_MS };
+
+/** A range that ended longer ago than this is history, with no current bar in it. */
+const LIVE_WITHIN_MS = 5 * 60_000;
+
+/** Bars before the current hour, day… are faded so the current one stands out. */
+const PAST_BAR = { opacity: 0.4 };
+
 /** Above this many points a series switches to ECharts' large, progressive rendering. */
 const LARGE_SERIES_POINTS = 2_000;
+
+/** Whether a bar's time is over. Always false for a range in the past, so it isn't faded as a whole. */
+function pastBar({ to, bucket_size }: WidgetViewProps['result']['range'], now: number) {
+  const length = parseInt(bucket_size ?? '', 10) * (UNIT_IN_MS[bucket_size?.slice(-1) ?? ''] ?? NaN);
+
+  const isLive = now - to.getTime() < LIVE_WITHIN_MS;
+
+  return (start: number) => isLive && start + length <= now;
+}
 
 function getSeriesName(
   deviceName: string | null | undefined,
@@ -61,6 +78,8 @@ export function TimeSeriesWidget({ presentation, result }: WidgetViewProps) {
       const { series, range, metric } = result;
 
       const isBar = type === 'bar';
+
+      const isPast = pastBar(range, Date.now());
 
       const hasMultipleSeries = series.length > 1;
 
@@ -255,7 +274,11 @@ export function TimeSeriesWidget({ presentation, result }: WidgetViewProps) {
             large: isBar && item.points.length > LARGE_SERIES_POINTS,
             progressive: LARGE_SERIES_POINTS,
 
-            data: item.points.map((point) => [point.t.getTime(), point.value]),
+            data: item.points.map((point) => {
+              const value = [point.t.getTime(), point.value];
+
+              return isBar && isPast(point.t.getTime()) ? { value, itemStyle: PAST_BAR } : value;
+            }),
           };
 
           // Render threshold lines only once to avoid duplication.
