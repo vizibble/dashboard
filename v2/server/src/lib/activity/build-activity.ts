@@ -21,7 +21,8 @@ export type ActivityInput = {
   from: Date;
   to: Date;
   /** No data for `offAfterMs` means off; shorter gaps keep the last state (slow reporting). */
-  rule: { kind: 'changes' | 'above'; threshold: number | null; offAfterMs: number };
+  /** Not working for less than `idleAfterMs` (default one minute) is a pause and counts as running. */
+  rule: { kind: 'changes' | 'above'; threshold: number | null; offAfterMs: number; idleAfterMs?: number };
   /** Made per minute, when the template counts output in its own field; null: the running counter. */
   output: Map<number, number> | null;
   /** The running-rule reading; may start up to rule.offAfterMs before `from` for context. */
@@ -67,27 +68,15 @@ function counterDeltas(minutes: MinuteData[]) {
   return deltas;
 }
 
-/** Running / idle / off for each minute of the range, with what it made and the context in force. */
-function classify(input: ActivityInput): Minute[] {
+/** Running / idle / off for each minute from `firstAt`. */
+function statesOf(input: ActivityInput, counts: Map<number, number>, firstAt: number) {
   const byMinute = new Map(input.minutes.map((data) => [data.minute, data]));
 
-  const counts = counterDeltas(input.minutes);
-
-  const start = Math.floor(input.from.getTime() / MINUTE) * MINUTE;
+  const states: DeviceState[] = [];
 
   let lastDataAt = -Infinity;
 
   let state: DeviceState = 'off';
-
-  // Context in force, advanced as the minutes go by.
-  const values = new Map<string, string | number>();
-
-  let nextChange = 0;
-
-  const result: Minute[] = [];
-
-  // Minutes before the range only set the last state.
-  const firstAt = Math.min(start, input.minutes[0]?.minute ?? start);
 
   for (let at = firstAt; at < input.to.getTime(); at += MINUTE) {
     const data = byMinute.get(at);
@@ -102,6 +91,54 @@ function classify(input: ActivityInput): Minute[] {
     } else if (at - lastDataAt >= input.rule.offAfterMs) {
       state = 'off';
     }
+    states.push(state);
+  }
+
+  // A short pause between running and whatever comes next is still running.
+  const idleAfter = (input.rule.idleAfterMs ?? MINUTE) / MINUTE;
+
+  let from = 0;
+
+  while (from < states.length) {
+    let to = from + 1;
+
+    while (states[to] === states[from]) {
+      to++;
+    }
+    if (states[from] === 'idle' && states[from - 1] === 'running' && to - from < idleAfter) {
+      states.fill('running', from, to);
+    }
+    from = to;
+  }
+
+  return states;
+}
+
+/** Running / idle / off for each minute of the range, with what it made and the context in force. */
+function classify(input: ActivityInput): Minute[] {
+  const byMinute = new Map(input.minutes.map((data) => [data.minute, data]));
+
+  const counts = counterDeltas(input.minutes);
+
+  const start = Math.floor(input.from.getTime() / MINUTE) * MINUTE;
+
+  // Context in force, advanced as the minutes go by.
+  const values = new Map<string, string | number>();
+
+  let nextChange = 0;
+
+  const result: Minute[] = [];
+
+  // Minutes before the range only set the last state.
+  const firstAt = Math.min(start, input.minutes[0]?.minute ?? start);
+
+  const states = statesOf(input, counts, firstAt);
+
+  for (const [index, state] of states.entries()) {
+    const at = firstAt + index * MINUTE;
+
+    const data = byMinute.get(at);
+
     if (at < start) {
       continue;
     }

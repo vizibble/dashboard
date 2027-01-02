@@ -94,6 +94,7 @@ export const updateTemplateSchema = z
     run_rule: z.enum(runRules).nullable().optional(),
     run_threshold: z.number().finite().nullable().optional(),
     off_after_minutes: z.number().int().min(1).max(1440).optional(),
+    idle_after_minutes: z.number().int().min(1).max(1440).optional(),
     /**
      * What output and OEE are counted in. It has to be a field that adds up.
      * Null uses the running counter itself.
@@ -289,6 +290,7 @@ export const templateSchema = z.object({
   run_rule: z.enum(runRules).nullable(),
   run_threshold: z.number().nullable(),
   off_after_minutes: z.number().int(),
+  idle_after_minutes: z.number().int(),
   output_metric_key: z.string().nullable(),
 });
 

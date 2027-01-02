@@ -101,7 +101,7 @@ export const updateTemplate = defineTool({
   title: 'Update template',
   access: 'write',
   description:
-    "Changes a template's name or description, its output (output_metric_key), or its running rule. The running rule says when a device counts as running: run_rule 'changes' (the reading changes, e.g. a counter going up) or 'above' (the reading is above run_threshold), using run_metric_key. Send run_metric_key, run_rule and run_threshold as null to turn it off. off_after_minutes (1 to 1440) is how long without readings before the device shows as off. Target, ideal rate and counts per unit are context (set_context); rejects come from job cards. None are template settings. OEE and Running timeline widgets need a running rule.",
+    "Changes a template's name or description, its output (output_metric_key), or its running rule. The running rule says when a device counts as running: run_rule 'changes' (the reading changes, e.g. a counter going up) or 'above' (the reading is above run_threshold), using run_metric_key. Send run_metric_key, run_rule and run_threshold as null to turn it off. off_after_minutes (1 to 1440) is how long without readings before the device shows as off. idle_after_minutes (1 to 1440) is how long it must not be working before it counts as idle; shorter pauses count as running. Target, ideal rate and counts per unit are context (set_context); rejects come from job cards. None are template settings. OEE and Running timeline widgets need a running rule.",
   input: z
     .object({
       organisation_id: organisationIdInput,
@@ -112,6 +112,7 @@ export const updateTemplate = defineTool({
       run_rule: z.enum(['changes', 'above']).nullable().optional(),
       run_threshold: z.number().finite().nullable().optional(),
       off_after_minutes: z.number().int().min(1).max(1440).optional(),
+      idle_after_minutes: z.number().int().min(1).max(1440).optional(),
       output_metric_key: metricKeyInput
         .nullable()
         .optional()

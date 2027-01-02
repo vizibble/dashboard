@@ -67,6 +67,8 @@ function RunRuleForm({ template, onClose }: { template: Template; onClose: () =>
 
   const [output, setOutput] = useState(template.output_metric_key ?? NONE);
 
+  const [idleAfter, setIdleAfter] = useState(String(template.idle_after_minutes));
+
   const [offAfter, setOffAfter] = useState(String(template.off_after_minutes));
 
   const { openParameters } = useTemplateActions();
@@ -111,6 +113,13 @@ function RunRuleForm({ template, onClose }: { template: Template; onClose: () =>
       ? 'Enter minutes from 1 to 1440.'
       : null;
 
+  const idleMinutes = Number(idleAfter);
+
+  const idleAfterError =
+    !isOff && !(Number.isInteger(idleMinutes) && idleMinutes >= 1 && idleMinutes <= 1440)
+      ? 'Enter minutes from 1 to 1440.'
+      : null;
+
   const save = async () => {
     try {
       const parameters = isOff ? null : stopFields.changedParameters();
@@ -125,6 +134,7 @@ function RunRuleForm({ template, onClose }: { template: Template; onClose: () =>
           run_rule: savedRule,
           run_threshold: savedThreshold,
           off_after_minutes: isOff ? template.off_after_minutes : minutes,
+          idle_after_minutes: isOff ? template.idle_after_minutes : idleMinutes,
           output_metric_key: isOff || output === NONE ? null : output,
         },
       });
@@ -147,7 +157,7 @@ function RunRuleForm({ template, onClose }: { template: Template; onClose: () =>
           noValidate
           onSubmit={(event) => {
             event.preventDefault();
-            if (thresholdError || offAfterError) {
+            if (thresholdError || idleAfterError || offAfterError) {
               return;
             }
             void save();
@@ -206,6 +216,22 @@ function RunRuleForm({ template, onClose }: { template: Template; onClose: () =>
                 onChange={(event) => setThreshold(event.target.value)}
               />
               <FieldError>{thresholdError}</FieldError>
+            </Field>
+          )}
+          {!isOff && (
+            <Field>
+              <FieldLabel htmlFor="run-idle-after">Show as idle after stopped for (minutes)</FieldLabel>
+              <Input
+                id="run-idle-after"
+                type="number"
+                min={1}
+                max={1440}
+                value={idleAfter}
+                disabled={isPending}
+                aria-invalid={Boolean(idleAfterError)}
+                onChange={(event) => setIdleAfter(event.target.value)}
+              />
+              <FieldError>{idleAfterError}</FieldError>
             </Field>
           )}
           {!isOff && (

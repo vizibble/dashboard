@@ -164,7 +164,10 @@ export function describeRunRule(template: Template) {
     return null;
   }
 
-  const off = `Off after ${template.off_after_minutes} minutes without data`;
+  const idle =
+    template.idle_after_minutes > 1 ? `Idle after ${template.idle_after_minutes} minutes stopped. ` : '';
+
+  const off = `${idle}Off after ${template.off_after_minutes} minutes without data`;
 
   // Saved as "above 0.5", which means nothing to a reader.
   if (metric.data_type === 'boolean') {

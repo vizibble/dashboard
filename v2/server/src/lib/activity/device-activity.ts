@@ -40,8 +40,12 @@ export async function deviceActivity(
 
   const offAfterMs = rule.offAfterMinutes * 60_000;
 
+  const idleAfterMs = rule.idleAfterMinutes * 60_000;
+
   const [minutes, output, facts, shifts, inForce, changes, stops] = await Promise.all([
-    hasRule && rule.metricKey ? listRunMinutesQuery(deviceId, rule.metricKey, from, to, offAfterMs) : [],
+    hasRule && rule.metricKey
+      ? listRunMinutesQuery(deviceId, rule.metricKey, from, to, Math.max(offAfterMs, idleAfterMs))
+      : [],
     rule.outputKey ? listOutputMinutesQuery(deviceId, rule.outputKey, from, to) : null,
     listJobRejectFactsQuery(deviceId, from, to),
     timezone ? listShiftWindowsQuery(organisationId, timezone, from, to) : null,
@@ -84,7 +88,7 @@ export async function deviceActivity(
   const activity = buildActivity({
     from,
     to,
-    rule: { kind: rule.rule ?? 'changes', threshold: rule.threshold, offAfterMs },
+    rule: { kind: rule.rule ?? 'changes', threshold: rule.threshold, offAfterMs, idleAfterMs },
     minutes,
     output,
     rejected: rejects.total,

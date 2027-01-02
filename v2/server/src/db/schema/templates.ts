@@ -35,6 +35,8 @@ export const deviceTemplate = pgTable(
     runThreshold: doublePrecision('run_threshold'),
     // No reading for this long means the device is off.
     offAfterMinutes: integer('off_after_minutes').default(3).notNull(),
+    // Not working for less than this is a normal pause and still counts as running.
+    idleAfterMinutes: integer('idle_after_minutes').default(1).notNull(),
     /** What the device makes: a parameter that adds up. OEE and output are counted in it. */
     outputMetricKey: text('output_metric_key'),
     createdAt: timestamp('created_at', { withTimezone: true }).defaultNow().notNull(),
@@ -53,6 +55,7 @@ export const deviceTemplate = pgTable(
         or (${table.runRule} = 'above' and ${table.runMetricKey} is not null and ${table.runThreshold} is not null)`,
     ),
     check('device_templates_off_after_check', sql`${table.offAfterMinutes} between 1 and 1440`),
+    check('device_templates_idle_after_check', sql`${table.idleAfterMinutes} between 1 and 1440`),
   ],
 );
 

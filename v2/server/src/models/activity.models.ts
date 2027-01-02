@@ -157,6 +157,7 @@ export async function findRunRuleQuery(deviceId: string, organisationId: string)
       rule: deviceTemplate.runRule,
       threshold: deviceTemplate.runThreshold,
       offAfterMinutes: deviceTemplate.offAfterMinutes,
+      idleAfterMinutes: deviceTemplate.idleAfterMinutes,
       outputKey: deviceTemplate.outputMetricKey,
     })
     .from(device)

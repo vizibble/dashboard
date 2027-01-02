@@ -13,6 +13,7 @@ const publicTemplateColumns = {
   run_rule: deviceTemplate.runRule,
   run_threshold: deviceTemplate.runThreshold,
   off_after_minutes: deviceTemplate.offAfterMinutes,
+  idle_after_minutes: deviceTemplate.idleAfterMinutes,
   output_metric_key: deviceTemplate.outputMetricKey,
 };
 
@@ -140,6 +141,7 @@ export async function updateTemplateQuery(
       | 'runRule'
       | 'runThreshold'
       | 'offAfterMinutes'
+      | 'idleAfterMinutes'
       | 'outputMetricKey'
     >
   >,

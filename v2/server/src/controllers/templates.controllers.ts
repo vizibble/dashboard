@@ -231,6 +231,9 @@ export async function updateTemplateController(req: Request, res: Response) {
   if (values.off_after_minutes !== undefined) {
     patch.offAfterMinutes = values.off_after_minutes;
   }
+  if (values.idle_after_minutes !== undefined) {
+    patch.idleAfterMinutes = values.idle_after_minutes;
+  }
 
   if (values.output_metric_key !== undefined) {
     const key = values.output_metric_key;

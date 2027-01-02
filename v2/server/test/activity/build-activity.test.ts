@@ -28,6 +28,28 @@ const stop = (reason: string, from: string, to: string) => ({
 });
 
 describe('buildActivity', () => {
+  test('a pause shorter than idle-after is running, a longer one is idle from its start', () => {
+    const { periods } = buildActivity({
+      from: at('10:00'),
+      to: at('10:07'),
+      rule: { kind: 'above', threshold: 0, offAfterMs: 180_000, idleAfterMs: 120_000 },
+      minutes: ['5', '0', '5', '0', '0', '0', '5'].map((value, i) =>
+        minute(`10:0${i}`, Number(value), Number(value)),
+      ),
+      output: null,
+      rejected: null,
+      shifts: null,
+      context: [],
+      stops: [],
+    });
+
+    expect(periods.map((p) => [p.state, p.from.toISOString().slice(11, 16)])).toEqual([
+      ['running', '10:00'],
+      ['idle', '10:03'],
+      ['running', '10:06'],
+    ]);
+  });
+
   test('every stop in shift time lowers availability, whatever its reason', () => {
     const { oee } = buildActivity({
       from: at('10:00'),

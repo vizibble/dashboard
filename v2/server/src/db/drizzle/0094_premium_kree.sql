@@ -1,0 +1,2 @@
+ALTER TABLE "device_templates" ADD COLUMN "idle_after_minutes" integer DEFAULT 1 NOT NULL;--> statement-breakpoint
+ALTER TABLE "device_templates" ADD CONSTRAINT "device_templates_idle_after_check" CHECK ("device_templates"."idle_after_minutes" between 1 and 1440);
