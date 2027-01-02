@@ -1,3 +1,4 @@
+import { oeeContextKeys } from '@vizibble/shared/context';
 import type { ListOption, PickList } from '@vizibble/shared/lists';
 import { useState } from 'react';
 
@@ -36,9 +37,13 @@ export function ListOptionDialog({
 
   const [name, setName] = useState(option?.name ?? initialName);
 
-  const [values, setValues] = useState<Record<string, string>>(() =>
-    Object.fromEntries((option?.values ?? []).map(({ key, value }) => [key, String(value)])),
-  );
+  // What has a usual value starts filled in; one count is one piece unless the item says otherwise.
+  const [values, setValues] = useState<Record<string, string>>(() => ({
+    ...(list.fills.some(({ key }) => key === oeeContextKeys.countsPerUnit)
+      ? { [oeeContextKeys.countsPerUnit]: '1' }
+      : {}),
+    ...Object.fromEntries((option?.values ?? []).map(({ key, value }) => [key, String(value)])),
+  }));
 
   const { save } = useListMutations(organisation.id);
 
