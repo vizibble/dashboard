@@ -1,6 +1,5 @@
 @import 'tailwindcss';
 @import 'tw-animate-css';
-@import 'timepicker-ui/main.css';
 
 /* Latin subset only: Bun inlines fonts into the CSS, so loading every subset would add ~400 KB. */
 @font-face {
@@ -254,41 +253,6 @@
   --status-neutral: oklch(0.6 0.008 252);
   --status-neutral-bg: oklch(0.22 0.01 252);
   --status-neutral-fg: oklch(0.82 0.008 252);
-}
-
-/* Clock time picker (timepicker-ui) drawn in the app's own colours, so it follows light and dark. */
-:root {
-  --tp-font-family: var(--font-sans);
-  --tp-bg: var(--popover);
-  --tp-surface: var(--muted);
-  --tp-surface-hover: var(--accent);
-  --tp-surface-container: var(--muted);
-  --tp-input-bg: var(--muted);
-  --tp-hover-bg: var(--accent);
-  --tp-text: var(--popover-foreground);
-  --tp-text-secondary: var(--muted-foreground);
-  --tp-text-type-time: var(--muted-foreground);
-  --tp-text-icon: var(--muted-foreground);
-  --tp-on-surface: var(--popover-foreground);
-  --tp-on-surface-variant: var(--muted-foreground);
-  --tp-primary: var(--primary);
-  --tp-on-primary: var(--primary-foreground);
-  --tp-primary-rgb: 63, 175, 213;
-  --tp-primary-container: var(--accent);
-  --tp-on-primary-container: var(--accent-foreground);
-  --tp-am-pm-active: var(--accent);
-  --tp-am-pm-text-selected: var(--accent-foreground);
-  --tp-am-pm-text-unselected: var(--muted-foreground);
-  --tp-border: var(--border);
-  --tp-outline: var(--ring);
-  --tp-outline-variant: var(--border);
-  --tp-error: var(--destructive);
-  --tp-shadow: var(--shadow-lg);
-  --tp-on-surface-rgb: 30, 35, 45;
-}
-
-.dark {
-  --tp-on-surface-rgb: 235, 238, 243;
 }
 
 /*
